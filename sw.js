@@ -1,5 +1,5 @@
 /* PAWCARE Service Worker：オフライン表示用。HTML/JS/CSSはネットワーク優先で常に最新を取得する */
-const CACHE = 'pawcare-v1.11.1';
+const CACHE = 'pawcare-v1.11.2';
 const ASSETS = [
   './',
   './index.html',

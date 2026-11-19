@@ -149,7 +149,7 @@ def run(device_name):
         # 問診フロー
         nav(page, 'interview')
         check(f'[{tag}] 問診の最初に危険な兆候を案内', 'けいれん' in page.inner_text('#app') and '診断' in page.inner_text('#app'))
-        page.click('text=当てはまらない → 問診を始める')
+        page.click('text=当てはまらない → 質問に答える')
         page.click('.choice:has-text("ポチ")')
         page.click('text=次へ')
         page.click('text=次へ')
@@ -173,7 +173,7 @@ def run(device_name):
         page.screenshot(path=f'{SHOT}/{tag}-05-interview-danger.png', full_page=True)
         page.click('text=次へ')
         page.fill('textarea[data-iv=notes]', '昨日新しいおやつ')
-        page.click('text=メモを作成')
+        page.click('text="メモを作る"')
         page.wait_for_selector('#memoText')
         check(f'[{tag}] 問診結果画面の危険案内文', '「すぐ動物病院へ連絡すべき様子」の一覧と同じ項目があります' in page.inner_text('#app'))
         memo = page.inner_text('#memoText')
@@ -298,7 +298,7 @@ def run(device_name):
         # 構造化した問診つき共有 → 要点カード
         page.evaluate('location.hash = "#/interview"')
         page.wait_for_timeout(150)
-        page.click('text=当てはまらない → 問診を始める')
+        page.click('text=当てはまらない → 質問に答える')
         page.click('.choice >> nth=0')
         page.click('text=次へ')
         page.click('.chip:has-text("下痢")')
@@ -306,7 +306,7 @@ def run(device_name):
         page.click('.choice:has-text("昨日")')
         for _ in range(5):
             page.click('text=次へ')
-        page.click('text=メモを作成')
+        page.click('text="メモを作る"')
         check(f'[{tag}] 問診結果に読み上げメモ', '下痢が昨日からあります' in page.inner_text('.phone-script'))
         page.click('text=病院への共有リンク・QRコードを作る')
         page.click('text=リンクとQRコードを作る')
@@ -918,7 +918,7 @@ def run_v11(device_name):
 
         # ---------- 問診結果からの共有（今作成したメモを含む） ----------
         nav(page, 'interview')
-        page.click('text=当てはまらない → 問診を始める')
+        page.click('text=当てはまらない → 質問に答える')
         page.click('text=次へ')
         page.click('.chip:has-text("誤食")')
         check(f'[{tag}] 誤食を選ぶと注意文（緊急度判定なし）', page.locator('#app .alert.warn').count() >= 1 and '緊急度' not in page.inner_text('#app .alert.warn >> nth=0'))
@@ -927,7 +927,7 @@ def run_v11(device_name):
         for _ in range(6):
             page.click('text=次へ')
         page.fill('textarea[data-iv=notes]', '共有テスト用メモQ7')
-        page.click('text=メモを作成')
+        page.click('text="メモを作る"')
         page.wait_for_selector('#memoText')
         check(f'[{tag}] 問診結果に「病院への共有リンク・QRコードを作る」', page.locator('text=病院への共有リンク・QRコードを作る').count() == 1)
         page.click('text=病院への共有リンク・QRコードを作る')

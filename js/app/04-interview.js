@@ -20,7 +20,7 @@ function interviewDanger(a) {
 }
 function dangerBox(compact) {
   const h = db.settings.hospital;
-  return '<div class="alert danger" role="alert"><strong>⚠️ 問診を待たずに、今すぐ動物病院へ連絡してください。</strong>' +
+  return '<div class="alert danger" role="alert"><strong>⚠️ メモを作るより先に、今すぐ動物病院へ連絡してください。</strong>' +
     (compact ? '' : '<p>入力内容に、「すぐ動物病院へ連絡すべき様子」の一覧と同じ項目があります。</p>') +
     '<div class="btn-row">' + (h.phone ? '<a class="btn danger small" href="tel:' + esc(h.phone.replace(/[^\d+]/g, '')) + '">📞 ' + esc(h.name || 'かかりつけ') + 'に電話</a>' : '') +
     '<button type="button" class="btn danger-ghost small" data-nav="emergency">緊急時の案内を開く</button></div></div>';
@@ -32,25 +32,25 @@ function choiceList(name, list, value) {
 
 function renderInterview() {
   if (!db.pets.length) {
-    return '<h1 class="page-title">症状問診</h1><section class="card"><p>問診メモを作成するには、まずペットを登録してください。</p><button type="button" class="btn primary block" data-action="newPet">＋ ペットを登録する</button></section>' +
+    return '<h1 class="page-title">体調が心配なとき</h1><section class="card"><p>病院に伝えるメモを作るには、まずペットを登録してください。</p><button type="button" class="btn primary block" data-action="newPet">＋ ペットを登録する</button></section>' +
       '<section class="card">' + dangerSignsHtml() + '</section>';
   }
   if (!iv) iv = newInterview();
   if (!getPet(iv.a.petId)) iv.a.petId = db.pets[0].id;
   const a = iv.a;
   const last = STEP_TITLES.length - 1;
-  let html = '<h1 class="page-title">症状問診</h1>';
+  let html = '<h1 class="page-title">体調が心配なとき</h1>';
   if (iv.step > 0 && iv.step < last) {
     html += '<div class="progress" aria-label="進捗"><div style="width:' + Math.round(iv.step / (last - 1) * 100) + '%"></div></div><p class="muted small">ステップ ' + iv.step + ' / ' + (last - 1) + '</p>';
   }
   html += '<section class="card"><h2>' + esc(STEP_TITLES[iv.step]) + '</h2>';
   switch (iv.step) {
     case 0:
-      html += '<p>症状を順番に入力すると、動物病院に伝えるための<strong>問診メモ</strong>を作成します。</p>' +
+      html += '<p>いくつかの質問に答えると、動物病院に電話や受付で伝えるメモ（<strong>問診メモ</strong>）ができます。</p>' +
         '<p class="muted small">※このアプリは病気の診断や緊急度の判定は行いません。判断は必ず獣医師に相談してください。</p>' +
         dangerSignsHtml() +
         '<div class="form-actions"><button type="button" class="btn danger block" data-nav="emergency">当てはまる → 緊急時の案内へ</button>' +
-        '<button type="button" class="btn primary block" data-action="ivNext">当てはまらない → 問診を始める</button></div>';
+        '<button type="button" class="btn primary block" data-action="ivNext">当てはまらない → 質問に答える</button></div>';
       break;
     case 1:
       html += '<div class="choice-list">' + db.pets.map((p) =>
@@ -97,18 +97,18 @@ function renderInterview() {
         (navigator.share ? '<button type="button" class="btn ghost block" data-action="shareMemo">LINE・メールなどで共有</button>' : '') +
         (iv.savedId ? '<p class="ok-text">✓ 保存済み（緊急時の案内からも確認できます）</p>' : '<button type="button" class="btn ghost block" data-action="saveMemo">この端末に保存</button>') +
         '<button type="button" class="btn ghost block" data-action="shareInterview">病院への共有リンク・QRコードを作る</button>' +
-        '<button type="button" class="btn ghost block" data-action="ivRestart">新しく問診をやり直す</button></div>' +
+        '<button type="button" class="btn ghost block" data-action="ivRestart">はじめから答えなおす</button></div>' +
         '<p class="disclaimer">このメモは飼い主様の入力内容を整理したものであり、診断ではありません。受診の要否や緊急度は動物病院にご相談ください。</p>';
     }
   }
   if (iv.step > 1 && a.symptoms.some((x) => D.CAUTION_SYMPTOMS.indexOf(x) >= 0)) {
-    html = html.replace('<section class="card">', '<div class="alert warn">有害なものを食べた可能性がある場合や、出血が止まらない場合は、問診を待たずに動物病院へ連絡してください。</div><section class="card">');
+    html = html.replace('<section class="card">', '<div class="alert warn">有害なものを食べた可能性がある場合や、出血が止まらない場合は、メモを作るより先に動物病院へ連絡してください。</div><section class="card">');
   }
   if (iv.step > 0 && iv.step < last && interviewDanger(a)) html = html.replace('<section class="card">', dangerBox(true) + '<section class="card">');
   if (iv.step === last && interviewDanger(a)) html = html.replace('<section class="card">', dangerBox(false) + '<section class="card">');
   if (iv.step > 0 && iv.step < last) {
     html += '<div class="wizard-nav"><button type="button" class="btn ghost" data-action="ivBack">戻る</button>' +
-      '<button type="button" class="btn primary" data-action="ivNext">' + (iv.step === last - 1 ? 'メモを作成' : '次へ') + '</button></div>';
+      '<button type="button" class="btn primary" data-action="ivNext">' + (iv.step === last - 1 ? 'メモを作る' : '次へ') + '</button></div>';
   }
   html += '</section>';
   if (iv.step === 0 && db.memos.length) {
@@ -119,7 +119,7 @@ function renderInterview() {
 }
 
 function dangerSignsHtml() {
-  return '<div class="alert danger"><strong>次のような様子があれば、問診を待たずにすぐ動物病院へ連絡してください</strong><ul>' +
+  return '<div class="alert danger"><strong>次のような様子があれば、すぐ動物病院へ連絡してください</strong><ul>' +
     D.DANGER_SIGNS.map((s) => '<li>' + esc(s) + '</li>').join('') + '</ul><p class="small">※この一覧は犬・猫を中心にした一般的な目安で、獣医師による監修を準備中です。迷ったら動物病院に電話で相談してください。</p>' + exoticNoteHtml() + '</div>';
 }
 

@@ -76,6 +76,14 @@ function optionsHtml(list, selected, placeholder) {
 /* ============================================================
  * データ保存（localStorage）
  * ============================================================ */
+/* 文字の大きさ（設定）。html の font-size を変えると rem で書いた文字がまとめて大きくなる */
+const TEXT_SIZES = [{ id: 'normal', label: 'ふつう' }, { id: 'large', label: '大きい' }, { id: 'xlarge', label: 'とても大きい' }];
+function applyTextSize() {
+  const t = db.settings.textSize || 'normal';
+  if (t === 'normal') document.documentElement.removeAttribute('data-text');
+  else document.documentElement.setAttribute('data-text', t);
+}
+
 function emptyDb() {
   return {
     version: 1,
@@ -86,7 +94,7 @@ function emptyDb() {
     foods: [],
     visits: [],
     care: [],
-    settings: { activePetId: null, hospital: { name: '', phone: '', note: '' }, night: { name: '', phone: '', note: '' }, owner: { name: '', phone: '' }, backupContact: { name: '', relation: '', phone: '' }, lastBackupAt: null }
+    settings: { activePetId: null, hospital: { name: '', phone: '', note: '' }, night: { name: '', phone: '', note: '' }, owner: { name: '', phone: '' }, backupContact: { name: '', relation: '', phone: '' }, lastBackupAt: null, textSize: 'normal' }
   };
 }
 let db = emptyDb();
@@ -111,6 +119,7 @@ function normalizeDb(raw) {
   base.care = Array.isArray(raw.care) ? raw.care.filter((c) => c && c.id && petIds.has(c.petId) && c.date) : [];
   base.visits = Array.isArray(raw.visits) ? raw.visits.filter((v) => v && v.id && petIds.has(v.petId) && v.date) : [];
   base.settings.lastBackupAt = s.lastBackupAt || null;
+  base.settings.textSize = TEXT_SIZES.some((t) => t.id === s.textSize) ? s.textSize : 'normal';
   return base;
 }
 
@@ -280,6 +289,7 @@ function render() {
     history.replaceState(null, '', location.pathname + location.search + '#/home');
     if (!db.pets.length) { loadSample(); return; }
   }
+  applyTextSize();
   currentView = viewFromHash();
   document.querySelectorAll('.bottom-nav [data-nav]').forEach((b) => {
     const on = b.dataset.nav === currentView;
@@ -291,6 +301,8 @@ function render() {
   document.querySelectorAll('.bottom-nav [data-nav]').forEach((b) => b.classList.toggle('active', b.dataset.nav === navView));
   const fn = { home: renderHome, logs: renderLogs, interview: renderInterview, pets: renderPets, emergency: renderEmergency, settings: renderSettings, reminders: renderReminders, nutrition: renderNutrition, view: renderSharedView, card: renderCard, cardview: renderCardView, visits: renderVisits, import: renderImport, book: renderBook, game: renderGame, plans: renderPlans, guide: renderGuide, avatar: renderAvatar }[currentView];
   $app.innerHTML = fn();
+  /* 危険の案内が出ているときは、ほかの色を控えめにして赤い案内に目が行くようにする（CSS の body.alerting） */
+  document.body.classList.toggle('alerting', !!$app.querySelector('.home-danger'));
   window.scrollTo(0, 0);
   if (['view', 'cardview'].indexOf(currentView) < 0) checkGameNews();
 }

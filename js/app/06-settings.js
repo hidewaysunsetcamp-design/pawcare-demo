@@ -14,6 +14,11 @@ function renderSettings() {
     '<p class="muted small">最終バックアップ：' + (db.settings.lastBackupAt ? esc(fmtDateTime(toLocalInput(new Date(db.settings.lastBackupAt)))) : 'まだありません') + '</p>' +
     (storageOk ? '' : '<p class="error-text">現在このブラウザでは保存できない状態です。</p>') + '</section>';
 
+  const ts = db.settings.textSize || 'normal';
+  html += '<section class="card"><h2>🔠 文字の大きさ</h2><p class="muted small">アプリ全体の文字を大きくします。押すとすぐに変わります。</p>' +
+    '<div class="chips wrap text-size-pick" role="group" aria-label="文字の大きさ">' +
+    TEXT_SIZES.map((t) => '<button type="button" class="chip ts-' + t.id + (t.id === ts ? ' active' : '') + '" aria-pressed="' + (t.id === ts) + '" data-action="setTextSize" data-size="' + t.id + '">' + esc(t.label) + '</button>').join('') + '</div></section>';
+
   html += '<section class="card"><h2>🏥 かかりつけの動物病院</h2>' +
     (h.name || h.phone ? '<p><strong>' + esc(h.name || '名称未登録') + '</strong><br>' + esc(h.phone || '電話番号未登録') + '</p>' + (h.note ? '<p class="muted small pre">' + esc(h.note) + '</p>' : '') : '<p class="muted">未登録です。</p>') +
     '<button type="button" class="btn ghost block" data-action="editHospital">' + (h.name || h.phone ? '編集する' : '登録する') + '</button></section>';

@@ -16,13 +16,16 @@
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
+/* 文字の大きさ（設定）：rem で書いた文字がまとめて大きくなる */
+html[data-text=large] { font-size: 115%; }
+html[data-text=xlarge] { font-size: 130%; }
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", Meiryo, sans-serif;
   background: var(--bg);
   color: var(--text);
   line-height: 1.6;
-  font-size: 16px;
+  font-size: 1rem;
   -webkit-tap-highlight-color: transparent;
   padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 16px);
 }
@@ -166,7 +169,7 @@ p { margin: 0 0 .6em; }
 label { display: block; font-weight: 600; font-size: .9rem; margin-bottom: 12px; }
 input:not([type=radio]):not([type=checkbox]):not([type=file]), select, textarea {
   display: block; width: 100%; margin-top: 6px; padding: 11px 12px; min-height: 46px;
-  border: 1px solid #cfdad6; border-radius: 10px; background: #fff; font-size: 16px; font-weight: 400;
+  border: 1px solid #cfdad6; border-radius: 10px; background: #fff; font-size: 1rem; font-weight: 400;
   -webkit-appearance: none; appearance: none;
 }
 select {
@@ -245,6 +248,8 @@ legend { font-weight: 600; font-size: .9rem; margin-bottom: 6px; padding: 0; }
 .bottom-nav button {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   background: none; border: 0; font-size: .7rem; font-weight: 700; color: var(--muted);
+  padding: 0 2px; white-space: nowrap; min-width: 0;
+  font-size: min(.7rem, 3.8vw); /* 文字を大きくしても、狭い画面で「体調が心配」が1行に収まるように */
 }
 .bottom-nav .ico { font-size: 1.35rem; line-height: 1; filter: grayscale(1); opacity: .7; }
 .bottom-nav button.active { color: var(--brand); }
@@ -547,3 +552,18 @@ body[data-view=home] .tile:active { transform: translateY(3px); box-shadow: none
 .stage-actions .pill { flex: 1; min-height: 44px; font-size: .95rem; padding: 0 10px; }
 .stage.small { text-align: center; }
 .stage.small .av-btn { margin: 0 auto; }
+
+/* 文字の大きさの選択肢は、それぞれの大きさで見せる */
+.text-size-pick .chip { min-height: 44px; }
+.text-size-pick .ts-large { font-size: 1.05rem; }
+.text-size-pick .ts-xlarge { font-size: 1.2rem; }
+
+/* 危険の案内が出ているホーム：ほかの色を控えめにし、赤い案内だけが目立つようにする。
+   ボタンは押せるまま（記録は続けられる）。着せかえ・じまんは今は不要なので隠す */
+body.alerting .stage,
+body.alerting .quick-grid,
+body.alerting .tiles-card,
+body.alerting .notice-row { filter: saturate(.2); }
+body.alerting .stage { background: #f4f6f6 !important; }
+body.alerting .stage-actions { display: none; }
+@media print { body.alerting * { filter: none !important; } }

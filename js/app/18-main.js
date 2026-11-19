@@ -24,6 +24,7 @@ const actions = {
     })) { toast('削除しました'); rerender(); }
   },
   selectPet: (el) => { if (commit(() => { db.settings.activePetId = el.dataset.id; })) rerender(); },
+  setTextSize: (el) => { if (commit(() => { db.settings.textSize = el.dataset.size; })) rerender(); },
   quick: (el) => {
     const pet = activePet();
     if (!pet) return openPetForm({});

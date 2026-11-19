@@ -104,7 +104,7 @@ function upsellHtml(kind) {
 const AD_SLOTS = ['home', 'logs'];
 function adSlotHtml(slot) {
   const ads = (D.ADS || []).filter((a) => a.slots && a.slots.indexOf(slot) >= 0 && /^https:\/\//.test(a.url));
-  if (AD_SLOTS.indexOf(slot) < 0 || !ads.length || currentPlan() !== 'free') return '';
+  if (AD_SLOTS.indexOf(slot) < 0 || !ads.length || currentPlan() !== 'free' || quietMode()) return '';
   const a = ads[(new Date().getDate()) % ads.length];
   return '<a class="card ad-card" href="' + esc(a.url) + '" target="_blank" rel="sponsored noopener noreferrer"><span class="ad-label">PR</span><span class="ad-title">' + esc(a.title) + '</span><span class="muted small">' + esc(a.text || '') + '</span><span class="ad-sponsor">提供：' + esc(a.sponsor || '') + '</span></a>';
 }

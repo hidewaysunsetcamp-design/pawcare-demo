@@ -54,7 +54,7 @@ function renderHome() {
   html += today.length ? '<ul class="log-list">' + today.slice(0, 3).map((l) => logItemHtml(l, false)).join('') + '</ul>' + (today.length > 3 ? '<button type="button" class="link" data-nav="logs">ほか' + (today.length - 3) + '件</button>' : '') : '<p class="empty">今日の記録はまだありません。</p>';
   html += '</section>';
   /* 6. そのほかの機能はアイコンのタイルにまとめる */
-  const tiles = [['interview', '🩺', '体調が\n気になる'], ['card', '🪪', 'もしも\nカード'], ['book', '📘', '健康手帳'], ['visits', '🏥', '受診の\n記録'],
+  const tiles = [['interview', '🩺', '体調が\n心配'], ['card', '🪪', 'もしも\nカード'], ['book', '📘', '健康手帳'], ['visits', '🏥', '受診の\n記録'],
     ['nutrition', '🍚', 'ごはん\nチェック'], ['reminders', '⏰', '予定'], ['@handoff', '👪', '家族に\n引き継ぐ'], ['guide', '📗', '飼い方']];
   html += '<section class="card tiles-card"><div class="tiles">' + tiles.map((t) => '<button type="button" class="tile" ' + (t[0][0] === '@' ? 'data-action="' + t[0].slice(1) + '"' : 'data-nav="' + t[0] + '"') + '><span aria-hidden="true">' + t[1] + '</span>' + esc(t[2]).replace('\n', '<br>') + '</button>').join('') + '</div></section>';
   html += adSlotHtml('home');
@@ -91,8 +91,8 @@ function homeDangerBanner(pet) {
   const ingest = logsSorted(db.logs.filter((l) => l.petId === pet.id && l.category === 'ingest' && l.datetime >= toLocalInput(new Date(Date.now() - 6 * 3600000))))[0];
   if (ingest) reasons.push('「誤食の疑い」を記録しています（' + agoText(ingest.datetime) + '）' + (ingest.ingest && ingest.ingest.what ? '：' + ingest.ingest.what : '') + '。');
   const memo = db.memos.filter((m) => m.petId === pet.id && m.answers && m.createdAt >= toLocalInput(new Date(Date.now() - 24 * 3600000))).slice(-1)[0];
-  if (!memo && iv && iv.a.petId === pet.id && iv.step >= 2 && interviewDanger(iv.a)) reasons.push('入力中の問診で、「すぐ動物病院へ連絡すべき様子」の一覧と同じ項目を選んでいます。');
-  if (memo && interviewDanger(Object.assign({ symptoms: [] }, memo.answers))) reasons.push('問診で、「すぐ動物病院へ連絡すべき様子」の一覧と同じ項目を選んでいます（' + agoText(memo.createdAt) + '）。');
+  if (!memo && iv && iv.a.petId === pet.id && iv.step >= 2 && interviewDanger(iv.a)) reasons.push('入力中の体調の質問で、「すぐ動物病院へ連絡すべき様子」の一覧と同じ項目を選んでいます。');
+  if (memo && interviewDanger(Object.assign({ symptoms: [] }, memo.answers))) reasons.push('体調の質問で、「すぐ動物病院へ連絡すべき様子」の一覧と同じ項目を選んでいます（' + agoText(memo.createdAt) + '）。');
   if (!reasons.length) return '';
   return '<section class="alert danger home-danger" role="alert"><strong>まだ病院に連絡していなければ、今すぐ電話してください。</strong>' +
     reasons.map((r) => '<p>' + esc(r) + '</p>').join('') + callButtonsHtml() + '</section>';

@@ -4,6 +4,13 @@
 /* ============================================================
  * 緊急時の案内
  * ============================================================ */
+/* 慌てているかもしれない場面：緊急時の画面・問診中・ホームに危険の案内が出ているとき。
+   この間は勲章・レベルアップのお知らせや広告を出さない（今やるべきことから目をそらさないため） */
+function quietMode() {
+  if (currentView === 'emergency' || currentView === 'interview') return true;
+  const pet = activePet();
+  return !!(pet && homeDangerBanner(pet));
+}
 function renderEmergency() {
   const h = db.settings.hospital;
   const pet = activePet();
@@ -43,7 +50,7 @@ function renderEmergency() {
     html += '<p class="sub">最新の問診メモ（' + esc(fmtDateTime(latest.createdAt)) + '）</p><pre class="memo">' + esc(latest.text) + '</pre>' +
       '<button type="button" class="btn primary block" data-action="copyLatestMemo">問診メモをコピー</button>';
   }
-  html += '<button type="button" class="btn ghost block" data-action="startInterview">問診メモを作成する</button></section>';
+  html += '<button type="button" class="btn ghost block" data-action="startInterview">📝 質問に答えて、病院に伝えるメモを作る</button></section>';
   if (pet) {
     html += '<section class="card"><h2>🔗 病院に情報を見せる</h2><p class="muted small">プロフィール・問診メモ・最近の記録をまとめたリンクとQRコードを作ります。受付で見せたり、LINEやメールで送ったりできます。</p>' +
       '<button type="button" class="btn primary block" data-action="openShare" data-id="' + esc(pet.id) + '">共有リンク・QRコードを作る</button></section>';

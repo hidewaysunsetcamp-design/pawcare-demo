@@ -110,11 +110,14 @@ function renderGame() {
 /* 新しく取った勲章・レベルアップをお知らせ（画面を描くたびに確認） */
 function toastWhenFree(msg, actions, tries) {
   tries = tries || 0;
+  /* 待つ間に緊急時の画面へ移ったら、落ち着くまで出さずに待つ（最長30分） */
+  if (quietMode()) { if (tries < 600) setTimeout(() => toastWhenFree(msg, actions, tries + 1), 3000); return; }
   if (!$toast.hidden && toastActions.length && tries < 8) { setTimeout(() => toastWhenFree(msg, actions, tries + 1), 1500); return; }
   toast(msg, actions);
 }
 function checkGameNews() {
   if (!storageOk || !db.pets.length) return;
+  if (quietMode()) return; /* 緊急時は知らせない。db.game を更新しないので、落ち着いてから知らせる */
   const g = gameStats();
   const L = levelOf(g.exp);
   const got = MEDALS.filter((m) => m.ok(g)).map((m) => m.id);
