@@ -1,22 +1,22 @@
 {
-  "updated_at": "2026-11-22T18:53:49+00:00",
-  "total": 2517,
-  "added": 2517,
-  "reusable_text": 1409,
+  "updated_at": "2026-11-29T18:57:40+00:00",
+  "total": 2925,
+  "added": 408,
+  "reusable_text": 1722,
   "by_species": {
-    "rabbit": 391,
-    "dog": 1618,
-    "cat": 1614,
-    "hamster": 200,
-    "other": 200,
-    "bird": 200
+    "rabbit": 480,
+    "cat": 1923,
+    "dog": 1927,
+    "hamster": 226,
+    "other": 226,
+    "bird": 211
   },
   "by_license": {
-    "unknown": 297,
-    "cc by-nc-nd": 418,
-    "cc by": 1427,
-    "cc by-nc": 365,
-    "cc by-nd": 2,
+    "unknown": 314,
+    "cc by-nc-nd": 475,
+    "cc by": 1741,
+    "cc by-nc": 383,
+    "cc by-nd": 4,
     "cc0": 4,
     "cc by-nc-sa": 4
   }
