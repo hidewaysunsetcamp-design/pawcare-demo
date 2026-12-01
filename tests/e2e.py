@@ -1165,8 +1165,10 @@ def run_v11(device_name):
         dctx.close()
         # v1.18 達成度のメーター
         page.goto(URL + '#/home'); page.reload(); wait_rendered(page)
-        gv = page.evaluate("() => { const g = document.querySelector('.care .gauge'); if (!g) return null; return { now: +g.getAttribute('aria-valuenow'), segs: g.querySelectorAll('.g-seg').length, on: g.querySelectorAll('.g-seg.on').length, txt: g.querySelector('.g-num strong').textContent }; }")
-        check(f'[{tag}] 今日のお世話に達成度のメーター（15本・％表示）', bool(gv) and gv['segs'] == 15 and gv['txt'] == str(gv['now']) + '%' and gv['on'] == round(gv['now'] / 100 * 15), str(gv))
+        gv = page.evaluate("() => { const g = document.querySelector('.care .gauge'); if (!g) return null; return { now: +g.getAttribute('aria-valuenow'), max: +g.getAttribute('aria-valuemax'), segs: g.querySelectorAll('.g-seg').length, on: g.querySelectorAll('.g-seg.on').length, txt: g.querySelector('.g-num strong').textContent.replace(/\\s/g, ''), note: g.querySelector('.g-num span').textContent }; }")
+        check(f'[{tag}] 達成度：バーの数がお世話の数と同じ', bool(gv) and gv['segs'] == gv['max'] and gv['on'] == gv['now'], str(gv))
+        check(f'[{tag}] 達成度：数字が「できた数/全部の数」', bool(gv) and gv['txt'] == f"{gv['now']}/{gv['max']}", str(gv))
+        check(f'[{tag}] 達成度：残りの数が出る', bool(gv) and gv['note'] == (f"あと{gv['max'] - gv['now']}つ" if gv['now'] < gv['max'] else 'ぜんぶできた！'), str(gv))
         # v1.18 シール帳
         sb = page.evaluate("() => { const b = document.querySelector('.sticker-book'); if (!b) return null; const now = new Date(); const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(); return { days: b.querySelectorAll('.sb-cell:not(.sb-pad)').length, dim: dim, has: b.querySelectorAll('.sb-cell.has').length, count: parseInt(b.querySelector('.sb-count').textContent), today: b.querySelectorAll('.sb-cell.today').length }; }")
         check(f'[{tag}] ホームにシール帳（今月の日数ぶんのマス・枚数が合う）', bool(sb) and sb['days'] == sb['dim'] and sb['has'] == sb['count'] and sb['today'] == 1, str(sb))

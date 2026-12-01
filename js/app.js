@@ -3,7 +3,7 @@
 
 (function () {
   const D = window.PAWCARE_DATA;
-  const APP_VERSION = '1.18.0';
+  const APP_VERSION = '1.18.1';
   const RESEARCH_TERMS_V = 1; // 研究・開発への協力の説明文の版。文を変えたら上げる（同意はやり直し）
   const STORAGE_KEY = 'pawcare.v1';
 
@@ -427,7 +427,7 @@
     const t = todayStr();
     const lastToday = (c) => logsSorted(db.logs.filter((l) => l.petId === pet.id && l.category === c && l.datetime.slice(0, 10) === t))[0];
     return '<div class="care' + (st.perfect ? ' perfect' : '') + '"><div class="row-between"><strong>' + (st.perfect ? '🐾 今日のお世話 パーフェクト！' : '今日のお世話') + '</strong>' +
-      '<span class="daily-count">' + st.done.length + ' / ' + st.goal.length + '</span></div>' +
+      '<span class="daily-count">' + (st.perfect ? '🏅' : 'あと' + (st.goal.length - st.done.length) + 'つ') + '</span></div>' +
       gaugeHtml(st.done.length, st.goal.length) +
       '<ul class="care-list">' + st.goal.map((c) => {
         const cat = categoryOf(c), done = st.done.indexOf(c) >= 0, l = done ? lastToday(c) : null;
@@ -437,17 +437,26 @@
       }).join('') + '</ul><button type="button" class="link small" data-action="editDaily">お世話の項目を変える</button></div>';
   }
   /* 達成度のメーター：半円に並んだ丸いバー（15本）。できた割合だけオレンジになる */
+  /* 達成度のメーター：お世話の数と同じ本数のバーを半円に並べる。できた数だけ色がつくので、残りが数えられる */
   function gaugeHtml(done, total) {
-    const N = 15, pct = total ? Math.round(done / total * 100) : 0, on = Math.round(pct / 100 * N);
+    const N = Math.max(1, Math.min(total, 8));
+    const cx = 100, cy = 100, r = 72;
+    const sw = N <= 4 ? 20 : N <= 6 ? 17 : 13;
+    const gap = N > 1 ? (N <= 6 ? 10 : 7) : 0;
+    const span = (180 - gap * (N - 1)) / N;
+    const cap = (sw / 2) / r * 180 / Math.PI;
+    const draw = Math.max(span - cap * 2, 0.5);
+    const at = (deg) => [cx + r * Math.cos(deg * Math.PI / 180), cy - r * Math.sin(deg * Math.PI / 180)];
     let segs = '';
     for (let i = 0; i < N; i++) {
-      const a = 180 - (i * 180 / (N - 1));
-      const r = 78, x = 100 + r * Math.cos(a * Math.PI / 180), y = 98 - r * Math.sin(a * Math.PI / 180);
-      segs += '<rect class="g-seg' + (i < on ? ' on' : '') + '" style="--i:' + i + '" x="' + (x - 6).toFixed(1) + '" y="' + (y - 15).toFixed(1) + '" width="12" height="30" rx="6" transform="rotate(' + (90 - a).toFixed(1) + ' ' + x.toFixed(1) + ' ' + y.toFixed(1) + ')"/>';
+      const a = at(180 - i * (span + gap) - cap), b = at(180 - i * (span + gap) - cap - draw);
+      segs += '<path class="g-seg' + (i < done ? ' on' : '') + '" style="--i:' + i + '" d="M' + a[0].toFixed(1) + ' ' + a[1].toFixed(1) +
+        'A' + r + ' ' + r + ' 0 0 1 ' + b[0].toFixed(1) + ' ' + b[1].toFixed(1) + '"/>';
     }
-    return '<div class="gauge" role="progressbar" aria-label="今日のお世話の達成度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '" aria-valuetext="' + pct + '%（' + done + ' / ' + total + '）">' +
-      '<svg viewBox="0 0 200 112" aria-hidden="true">' + segs + '</svg>' +
-      '<div class="g-num"><strong>' + pct + '<small>%</small></strong><span>達成度</span></div></div>';
+    const left = total - done;
+    return '<div class="gauge" role="progressbar" aria-label="今日のお世話の進み具合" aria-valuemin="0" aria-valuemax="' + total + '" aria-valuenow="' + done + '" aria-valuetext="' + total + '個のうち' + done + '個できました' + (left > 0 ? '。あと' + left + '個です' : '') + '">' +
+      '<svg viewBox="0 0 200 116" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-width="' + sw + '">' + segs + '</g></svg>' +
+      '<div class="g-num"><strong>' + done + '<small> / ' + total + '</small></strong><span>' + (left > 0 ? 'あと' + left + 'つ' : 'ぜんぶできた！') + '</span></div></div>';
   }
   function editDailyHtml(pet) {
     const goal = dailyGoal(pet);
