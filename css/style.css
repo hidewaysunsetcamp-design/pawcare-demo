@@ -835,17 +835,18 @@ input.haptic-input { -webkit-appearance: auto; appearance: auto; }
 @keyframes splash-out { to { opacity: 0; visibility: hidden; pointer-events: none; } }
 @media (prefers-reduced-motion: reduce) { .splash { display: none !important; } }
 
-/* v1.18 達成度のメーター（半円に並んだ丸いバー） */
-.gauge { position: relative; width: 220px; max-width: 80%; margin: 2px auto 6px; }
-.gauge svg { display: block; width: 100%; height: auto; }
-.g-seg { fill: #EFE4D9; }
-.g-seg.on { fill: var(--brand-bright); animation: g-in .35s cubic-bezier(.2, 1.5, .4, 1) both; animation-delay: calc(var(--i) * 30ms); transform-box: fill-box; transform-origin: center; }
-.care.perfect .g-seg.on { fill: #F5B417; }
-.g-num { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; line-height: 1.1; }
-.g-num strong { display: block; font-size: 2rem; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
-.g-num small { font-size: .55em; margin-left: 2px; }
-.g-num span { font-size: .78rem; color: var(--muted); font-weight: 700; }
-@keyframes g-in { from { opacity: 0; transform: scale(.4); } }
+/* v1.19 達成度のメーター（お世話1つにつきバー1本。できた分だけ色がつく） */
+.gauge { position: relative; width: 210px; max-width: 78%; margin: 4px auto 2px; }
+.gauge svg { display: block; width: 100%; height: auto; overflow: visible; }
+.g-seg { stroke: #EFE4D9; }
+.g-seg.on { stroke: var(--brand-bright); animation: g-in .3s ease-out both; animation-delay: calc(var(--i) * 70ms); }
+.care.perfect .g-seg.on { stroke: #F5B417; }
+.g-num { position: absolute; left: 0; right: 0; bottom: 2px; text-align: center; line-height: 1.15; }
+.g-num strong { display: block; font-size: 1.9rem; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
+.g-num small { font-size: .55em; color: var(--muted); font-weight: 700; }
+.g-num span { font-size: .84rem; color: var(--muted); font-weight: 700; }
+.care.perfect .g-num span { color: #9A6B00; }
+@keyframes g-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .g-seg.on { animation: none; } }
 
 /* v1.18 シール帳（市松もようのマスに、記録した日のシールが貼られていく） */
