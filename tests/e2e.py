@@ -155,6 +155,13 @@ def run(device_name):
         page.goto(URL + '#/home'); wait_rendered(page)
         # ---------- v1.27 アカウントと課金 ----------
         page.route(re.compile(r'https://api\.kotopost\.jp/.*'), lambda r: r.fulfill(status=200, content_type='application/json', body='{"sent":true}'))
+        # 事業者の情報が空のあいだは、申し込みの導線を出さない
+        page.goto(URL + '#/account'); wait_rendered(page)
+        check(f'[{tag}] 事業者の情報が空なら申し込みは出さない（準備中）', page.locator('form[data-form=acLogin]').count() == 0 and '準備中' in page.inner_text('#app'))
+        page.goto(URL + '#/plans'); wait_rendered(page)
+        check(f'[{tag}] 事業者の情報が空ならプラン画面にも申し込みを出さない', page.locator('[data-action=acBuy]').count() == 0)
+        # 以降は、事業者の情報が入ったときの動きを確かめる
+        page.evaluate("() => { const o = window.PAWCARE_PAGES.OWNER; o.name = 'テスト事業者'; o.address = '東京都テスト区1-1'; o.phone = '03-0000-0000'; }")
         page.goto(URL + '#/account'); wait_rendered(page)
         check(f'[{tag}] アカウント：メールでログインの欄が出る', page.locator('form[data-form=acLogin] input[name=email]').count() == 1)
         check(f'[{tag}] アカウント：健康の記録は端末だけと書いてある', '端末の中だけ' in page.inner_text('#app'))
@@ -174,7 +181,9 @@ def run(device_name):
         # 壊れた保存値を無視する
         page.evaluate("""() => { const d = JSON.parse(localStorage.getItem('pawcare.v1'));
           d.settings.account = { email: 123, session: {}, ent: { plan: '<img src=x>', exp: 'x' }, at: 'y' }; localStorage.setItem('pawcare.v1', JSON.stringify(d)); }""")
-        page.goto(URL + '#/account'); page.reload(); wait_rendered(page)
+        page.reload(); wait_rendered(page)
+        page.evaluate("() => { const o = window.PAWCARE_PAGES.OWNER; o.name = 'テスト事業者'; o.address = '東京都テスト区1-1'; o.phone = '03-0000-0000'; }")
+        page.goto(URL + '#/account'); wait_rendered(page)
         check(f'[{tag}] 壊れたアカウントの値は無視して無料プランに戻す',
               page.locator('form[data-form=acLogin]').count() == 1 and page.locator('#app img[src=x]').count() == 0)
         # プロの札があるときは広告を出さない

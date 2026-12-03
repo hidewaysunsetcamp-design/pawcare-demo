@@ -1462,8 +1462,8 @@
     html += '<section class="card"><h2>' + ic('clock', 'h-ic') + ' 予定・リマインダー</h2><p class="muted small">ワクチン・服薬・予防薬などの予定を管理し、スマホのカレンダーに登録して通知を受け取れます。</p><button type="button" class="btn ghost block" data-nav="reminders">予定を管理する</button></section>';
     html += '<section class="card"><h2>🔊 音と振動</h2><label class="check-row"><input type="checkbox" data-action-change="toggleSound"' + (soundOn() ? ' checked' : '') + '><span>記録したときに短い音を鳴らす</span></label><label class="check-row"><input type="checkbox" data-action-change="toggleHaptic"' + (hapticOn() ? ' checked' : '') + '><span>記録したときに軽く振動する</span></label><p class="muted small">音はマナーモードでは鳴らないことがあります。振動はAndroidと、iPhone（iOS 18以降）で使えます。</p></section>';
     html += '<section class="card"><h2>' + ic('card', 'h-ic') + ' アカウント・プラン</h2>' +
-      '<p class="muted small">' + (signedIn() ? esc(account().email) + '（' + (currentPlan() === 'free' ? '無料' : currentPlan() === 'pro' ? 'プロ' : 'ファミリー') + 'プラン）' : 'ログインしていません（無料プランでお使いいただけます）') + '</p>' +
-      '<div class="form-actions"><button type="button" class="btn ghost block" data-nav="account">' + (signedIn() ? 'アカウントを見る' : 'メールでログイン') + '</button>' +
+      '<p class="muted small">' + (!billingOpen() ? '有料プランは準備中です。いまの機能はログインなしでお使いいただけます。' : signedIn() ? esc(account().email) + '（' + (currentPlan() === 'free' ? '無料' : currentPlan() === 'pro' ? 'プロ' : 'ファミリー') + 'プラン）' : 'ログインしていません（無料プランでお使いいただけます）') + '</p>' +
+      '<div class="form-actions">' + (billingOpen() ? '<button type="button" class="btn ghost block" data-nav="account">' + (signedIn() ? 'アカウントを見る' : 'メールでログイン') + '</button>' : '') +
       '<button type="button" class="btn ghost block" data-nav="plans">料金プラン</button></div></section>';
     html += '<section class="card"><h2>' + ic('palette', 'h-ic') + ' 見た目</h2>' +
       '<p class="small">標準は暗い配色です。明るい配色にも切り替えられます。</p>' +
@@ -2999,6 +2999,7 @@
   /* プランごとの申し込みボタン。売るのは今のところプロだけ（ファミリーは同期の設計が先） */
   function planBuyHtml(id) {
     if (id === 'free') return '';
+    if (!billingOpen()) return '';
     if (id !== 'pro') return '<p class="muted small">準備中です。先行販売はプロプランのみです。</p>';
     if (currentPlan() === 'pro') return '<p class="tag ok">ご利用中です</p><button type="button" class="btn ghost block" data-action="acPortal">解約・お支払いの変更</button>';
     return '<div class="btn-row"><button type="button" class="btn primary" data-action="acBuy" data-plan="pro" data-period="month">月額ではじめる</button>' +
@@ -3027,6 +3028,12 @@
     if (signedIn()) refreshEntitlement(/(?:^|&)paid=1/.test(q));
     const plan = currentPlan();
     let html = '<h1 class="page-title">' + ic('card', 'h-ic') + ' アカウント</h1>';
+    if (!billingOpen()) {
+      return html + '<section class="card"><h2>準備中です</h2>' +
+        '<p>有料プランはまだ受け付けていません。いまの機能は、ログインなしでそのままお使いいただけます。</p>' +
+        '<p class="muted small">ことぽすとは、記録を端末の中だけに残す作りです。有料プランを始めても、健康の記録をサーバーに送ることはありません。</p>' +
+        '<button type="button" class="btn ghost block" data-nav="plans">料金プランを見る</button></section>';
+    }
     if (/(^|&)e=expired/.test(q)) html += '<div class="alert warn">ログインのリンクの期限が切れています。もう一度お送りします。</div>';
     if (/(^|&)paid=1/.test(q)) html += '<div class="alert ok">お申し込みありがとうございます。反映までに少し時間がかかることがあります。</div>';
     if (!signedIn()) {
@@ -3179,6 +3186,12 @@
    * ============================================================ */
   const AC = window.PAWCARE_ACCOUNT;
   const ENT_GRACE_DAYS = 14;   /* 圏外が続いても、この日数までは前の札で使える */
+  /* 事業者の情報（氏名・所在地・電話）が入るまで、申し込みの導線は出さない。
+   * 特定商取引法の表記がそろっていない状態で売り始めないための歯止め。 */
+  function billingOpen() {
+    const o = PG && PG.OWNER;
+    return !!(AC && o && o.name && o.address && o.phone);
+  }
   function account() { return (db.settings && db.settings.account) || { email: '', session: '', ent: null, at: 0 }; }
   function signedIn() { return !!account().session; }
   function currentPlan() {
