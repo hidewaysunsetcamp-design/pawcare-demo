@@ -1,5 +1,5 @@
 /* PAWCARE Service Worker：オフライン表示用。HTML/JS/CSSはネットワーク優先で常に最新を取得する */
-const CACHE = 'pawcare-v1.23.0';
+const CACHE = 'pawcare-v1.24.0';
 const ASSETS = [
   './',
   './index.html',
@@ -14,6 +14,7 @@ const ASSETS = [
   './js/motion.js',
   './img/splash-bg.webp',
   './img/splash-chick.webp',
+  /* うちの子の絵：既定のすがただけ先に保存し、ほかのすがたは使ったときに保存する（v1.24） */
   './img/avatars/dog.webp',
   './img/avatars/cat.webp',
   './img/avatars/rabbit.webp',
@@ -24,11 +25,6 @@ const ASSETS = [
   './img/avatars/squirrel.webp',
   './img/avatars/insect.webp',
   './img/avatars/other.webp',
-  './img/avatars/v_dog_hat.webp',
-  './img/avatars/v_cat_black.webp',
-  './img/avatars/v_rabbit_book.webp',
-  './img/avatars/v_bird_blue.webp',
-  './img/avatars/v_fish_crown.webp',
   './js/app.js',
   './manifest.webmanifest',
   './icons/icon-192.png',

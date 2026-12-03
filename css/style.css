@@ -476,7 +476,7 @@ body[data-view=book] .storage-banner { display: none; }
  * 原則：白とうすい空色、大きく丸いボタン、文字は少なく、押すと気持ちよく反応する
  * ============================================================ */
 :root { --soft-blue: #0E7569; --soft-blue-soft: #E3F2EF; --round-font: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Maru Gothic Pro", "M PLUS Rounded 1c", "Hiragino Sans", "Noto Sans JP", sans-serif; }
-body[data-view=home], body[data-view=avatar] { background: linear-gradient(#f7fafb, #eef3f5); }
+body[data-view=home], body[data-view=avatar] { background: linear-gradient(var(--bg), var(--surface2)); }
 body[data-view=home] #app, body[data-view=avatar] #app { font-family: var(--round-font); }
 .stage { position: relative; margin: 4px 0 14px; padding: 16px 16px 14px; border-radius: 28px; text-align: center;
   background: linear-gradient(180deg, var(--bg-a, #FFEBDD), var(--bg-b, var(--bg))); border: 2px solid #fff;
@@ -534,7 +534,8 @@ body[data-view=home] .tile:active { transform: translateY(3px); box-shadow: none
 .avatar-edit h2 { font-size: 1rem; margin: 14px 0 8px; }
 .avatar-edit h2:first-child { margin-top: 0; }
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
-.sw { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 2px solid var(--line); background: var(--sw, #fff); font: inherit; font-weight: 700; color: var(--text); }
+.sw { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 2px solid var(--line); background: var(--sw, var(--panel)); font: inherit; font-weight: 700; color: var(--text); }
+.sw.tint { color: #28231E; }
 .sw.on { border-color: var(--soft-blue); box-shadow: 0 0 0 3px var(--soft-blue-soft); }
 .sw.color { width: 44px; height: 44px; padding: 0; background: var(--panel); display: grid; place-items: center; }
 .sw.color span { width: 30px; height: 30px; border-radius: 50%; background: var(--sw); border: 2px solid var(--text); }
@@ -1097,6 +1098,14 @@ html:not([data-theme=light]) input, html:not([data-theme=light]) select,
 html:not([data-theme=light]) textarea { background: var(--surface2); color: var(--text); border-color: var(--line); }
 html:not([data-theme=light]) .tile, html:not([data-theme=light]) .species-btn,
 html:not([data-theme=light]) .choice, html:not([data-theme=light]) .check-row { background: var(--card); color: var(--text); }
+
+/* v1.24 うちの子のイラスト（線画）。暗いときは線を明るくして、紙の色のままでも読めるようにする */
+.av .av-body { filter: var(--av-filter, none); }
+html:not([data-theme=light]) { --av-filter: brightness(1.55) saturate(.95); }
+.look-sw { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; margin: 6px 0 14px; }
+.look-sw .sw { display: block; width: 100%; padding: 8px 4px 6px; border-radius: 14px; border: 2px solid var(--line); background: var(--surface2); font-weight: 700; font-size: .78rem; color: var(--ink2); line-height: 1.2; }
+.look-sw .sw.on { border-color: var(--brand); background: var(--brand-soft); color: var(--text); }
+.look-sw .sw .av { display: block; margin: 0 auto 2px; pointer-events: none; }
 
 /* v1.23 モックどおりのヘッダー：紙の色の上に、オレンジの角丸ロゴ＋ことぽすと／KOTOPOST */
 .app-header { background: var(--bg); border-bottom: 1px solid var(--line); }
