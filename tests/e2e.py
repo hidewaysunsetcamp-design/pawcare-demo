@@ -12,6 +12,8 @@ from playwright.sync_api import sync_playwright
 from playwright.sync_api import Browser
 
 # 起動画面（v1.18）は1回の起動につき1度だけ。ふつうのテストでは出ないようにしておき、専用のテストで確かめる
+INTERNAL_NAMES = ['胃拡張・胃捻転', '子宮蓄膿症', '尿閉', '動脈血栓塞栓症', '熱中症', '中毒・異物誤飲', 'けいれん発作', '出血・外傷', '呼吸困難', '脱水をともなう消化器症状', '眼の急性疾患', '整形外科・神経の異常']
+
 _raw_new_context = Browser.new_context
 def _orig_new_context(self, *a, **k):
     # テスト環境では外部（Google Fonts）に出られないので、空の返事にして読み込みエラーを出さない
@@ -186,9 +188,26 @@ def run(device_name):
         check(f'[{tag}] 危険な回答の案内は緊急度を判定しない中立的な表現', '緊急度' not in page.inner_text('.alert.danger >> nth=0'))
         page.screenshot(path=f'{SHOT}/{tag}-05-interview-danger.png', full_page=True)
         page.click('text=次へ')
+        # v1.19 追加の質問（答えに合わせて増える。病名は出さない）
+        check(f'[{tag}] 追加の質問の画面が出る', '追加の質問' in page.inner_text('#app') and page.locator('.tq').count() > 0)
+        qs = page.eval_on_selector_all('.tq legend', 'e=>e.map(x=>x.textContent)')
+        check(f'[{tag}] 追加の質問は症状に合わせて出る', 'お腹が急にふくれて、張っていますか？' in qs, str(qs))
+        check(f'[{tag}] 追加の質問の画面に病名を出さない', not any(nm in page.inner_text('#app') for nm in INTERNAL_NAMES))
+        page.click('.tq:nth-of-type(1) .choice:has-text("はい")')
+        page.wait_for_timeout(200)
+        page.click('text=次へ')
         page.fill('textarea[data-iv=notes]', '昨日新しいおやつ')
         page.click('text=メモを作成')
         page.wait_for_selector('#memoText')
+        # v1.19 結果：急ぎは2段階だけ。病名は出さない。「様子見」も出さない
+        lv = page.inner_text('.tri-level')
+        check(f'[{tag}] 結果に「いま電話」か「早めに相談」が出る', ('いま、動物病院に電話' in lv) or ('できるだけ早く、動物病院に相談' in lv), lv[:80])
+        body = page.inner_text('body')
+        check(f'[{tag}] 結果に病名を出さない', not any(nm in body for nm in INTERNAL_NAMES))
+        check(f'[{tag}] 「様子見でよい」と取れる案内を出さない', not any(w in body for w in ['様子を見てよい', '様子見で大丈夫', '受診は不要', '急ぐ必要はありません']))
+        check(f'[{tag}] 病院に着くまでにできることを出す', page.locator('.tri-before li').count() > 0)
+        check(f'[{tag}] 先生に伝えると役立つことを出す', page.locator('.tri-tell li').count() > 0)
+        check(f'[{tag}] メモに追加の質問の答えが入る', '追加の質問' in page.inner_text('#memoText'))
         check(f'[{tag}] 問診結果画面の危険案内文', '「すぐ動物病院へ連絡すべき様子」の一覧と同じ項目があります' in page.inner_text('#app'))
         memo = page.inner_text('#memoText')
         check(f'[{tag}] 問診メモ生成', all(x in memo for x in ['ポチ', '嘔吐、元気がない', '黄色い泡', '今日', '2〜3回', '昨日新しいおやつ', '診断ではありません']), memo[:200])
@@ -318,7 +337,8 @@ def run(device_name):
         page.click('.chip:has-text("下痢")')
         page.click('text=次へ')
         page.click('.choice:has-text("昨日")')
-        for _ in range(5):
+        # v1.19 追加の質問の分が1つ増えた
+        for _ in range(6):
             page.click('text=次へ')
         page.click('text=メモを作成')
         check(f'[{tag}] 問診結果に読み上げメモ', '下痢が昨日からあります' in page.inner_text('.phone-script'))
@@ -938,7 +958,8 @@ def run_v11(device_name):
         check(f'[{tag}] 誤食を選ぶと注意文（緊急度判定なし）', page.locator('#app .alert.warn').count() >= 1 and '緊急度' not in page.inner_text('#app .alert.warn >> nth=0'))
         page.click('.chip:has-text("誤食")')
         page.click('.chip:has-text("下痢")')
-        for _ in range(6):
+        # v1.19 追加の質問の分が1つ増えた
+        for _ in range(7):
             page.click('text=次へ')
         page.fill('textarea[data-iv=notes]', '共有テスト用メモQ7')
         page.click('text=メモを作成')

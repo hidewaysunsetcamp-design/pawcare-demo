@@ -1,11 +1,12 @@
 /* PAWCARE Service Worker：オフライン表示用。HTML/JS/CSSはネットワーク優先で常に最新を取得する */
-const CACHE = 'pawcare-v1.18.1';
+const CACHE = 'pawcare-v1.19.0';
 const ASSETS = [
   './',
   './index.html',
   './css/style.css',
   './js/vendor/qrcode.js',
   './js/data.js',
+  './js/triage.js',
   './js/care.js',
   './js/avatar.js',
   './js/motion.js',
