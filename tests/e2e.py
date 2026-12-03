@@ -1102,10 +1102,20 @@ def run_v11(device_name):
         page.click('.av-btn'); page.wait_for_timeout(120)
         check(f'[{tag}] 危険の案内中はなでても遊ばない', '上の案内' in page.inner_text('#avBubble'))
         page.evaluate("""() => { const d = JSON.parse(localStorage.getItem('pawcare.v1')); d.logs = d.logs.filter(l => l.id !== 'calmtest'); localStorage.setItem('pawcare.v1', JSON.stringify(d)); }""")
+        # v1.24 線画のすがた：犬は5種類からイラストを見て選べる
+        page.evaluate("""() => { const d = JSON.parse(localStorage.getItem('pawcare.v1')); const p = d.pets.find(x => x.id === d.settings.activePetId);
+          p._sp = p.species; p.species = 'dog'; p.avatar = {}; localStorage.setItem('pawcare.v1', JSON.stringify(d)); }""")
+        page.goto(URL + '#/avatar'); page.reload(); wait_rendered(page)
+        check(f'[{tag}] すがたを絵そのもので選べる', page.locator('.look-sw .sw').count() == 5 and page.locator('.look-sw .sw img[src*="img/avatars/dog"]').count() == 5)
+        page.click('.look-sw .sw[data-v=curly]'); page.wait_for_timeout(150)
+        check(f'[{tag}] 選んだすがたがプレビューに出る', 'dog_curly.webp' in page.inner_html('.stage .av'))
+        page.evaluate("""() => { const d = JSON.parse(localStorage.getItem('pawcare.v1')); const p = d.pets.find(x => x.id === d.settings.activePetId);
+          p.species = p._sp; delete p._sp; p.avatar = {}; localStorage.setItem('pawcare.v1', JSON.stringify(d)); }""")
+        page.goto(URL + '#/avatar'); page.reload(); wait_rendered(page)
         # 10種類すべてのアバターが描ける
         files = page.evaluate("() => window.PAWCARE_AVATAR.FILES")
         bad_img = page.evaluate("async (fs) => { const out = []; for (const f of fs) { const ok = await new Promise(r => { const i = new Image(); i.onload = () => r(i.naturalWidth > 100); i.onerror = () => r(false); i.src = f; }); if (!ok) out.push(f); } return out; }", files)
-        check(f'[{tag}] 10種類＋すがた違いのイラストがすべて読める', len(files) == 15 and not bad_img, str(bad_img))
+        check(f'[{tag}] 10種類＋すがた違い26枚のイラストがすべて読める', len(files) == 26 and not bad_img, f'{len(files)} {bad_img}')
         # ---------- v1.12 動きと手応え ----------
         page.goto(URL + '#/home'); page.reload(); wait_rendered(page)
         page.click('.quick-btn[data-cat=food]'); page.wait_for_timeout(60)

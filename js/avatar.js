@@ -7,23 +7,54 @@
 
   /* v1.12：オーナー提供のイラスト（img/avatars/*.webp）に差し替え。
    * 「すがた」は動物ごとの絵の種類、アクセサリーは頭の上に重ねるSVG。設定値は一覧のidだけ保存する。 */
+  /* v1.24：オーナー提供の線画シート（犬5・猫5・うさぎ3・ハムスター3・鳥3・魚3）に差し替え。
+   * head は「頭のてっぺんの位置（320×320の絵の中の座標）とアクセサリーの大きさ」。すがたごとに持つ。 */
   var LOOKS = {
-    dog: [{ id: 'base', label: 'いつもの', file: 'dog' }, { id: 'party', label: 'パーティー', file: 'v_dog_hat', acc: true }],
-    cat: [{ id: 'base', label: 'さばとら', file: 'cat' }, { id: 'black', label: 'くろねこ', file: 'v_cat_black' }],
-    rabbit: [{ id: 'base', label: 'いつもの', file: 'rabbit' }, { id: 'book', label: 'どくしょ', file: 'v_rabbit_book', acc: true }],
-    hamster: [{ id: 'base', label: 'いつもの', file: 'hamster' }],
-    bird: [{ id: 'base', label: 'きみどり', file: 'bird' }, { id: 'blue', label: 'みずいろ', file: 'v_bird_blue' }],
+    dog: [
+      { id: 'base', label: 'たれみみ', file: 'dog', head: [160, 10, 1.2] },
+      { id: 'curly', label: 'もこもこ', file: 'dog_curly', head: [160, 10, 1.07] },
+      { id: 'slim', label: 'すらっと', file: 'dog_slim', head: [160, 10, 1.11] },
+      { id: 'brown', label: 'たちみみ', file: 'dog_brown', head: [160, 29, 1.04] },
+      { id: 'fluff', label: 'ふわふわ', file: 'dog_fluff', head: [160, 13, 1.22] }
+    ],
+    cat: [
+      { id: 'base', label: 'まるねこ', file: 'cat', head: [160, 15, 1.22] },
+      { id: 'fluff', label: 'ふわふわ', file: 'cat_fluff', head: [160, 16, 1.22] },
+      { id: 'ear', label: 'とんがりみみ', file: 'cat_ear', head: [160, 43, 1.13] },
+      { id: 'round', label: 'まんまる', file: 'cat_round', head: [160, 38, 1.22] },
+      { id: 'slim', label: 'すらり', file: 'cat_slim', head: [76, 52, .72] }
+    ],
+    rabbit: [
+      { id: 'base', label: 'たちみみ', file: 'rabbit', head: [160, 40, .8] },
+      { id: 'lop', label: 'たれみみ', file: 'rabbit_lop', head: [160, 10, 1.21] },
+      { id: 'fluff', label: 'もこもこ', file: 'rabbit_fluff', head: [160, 43, .92] }
+    ],
+    hamster: [
+      { id: 'base', label: 'まるっと', file: 'hamster', head: [160, 33, 1.08] },
+      { id: 'seed', label: 'たねもぐもぐ', file: 'hamster_seed', head: [160, 27, 1.04] },
+      { id: 'fluff', label: 'ふわふわ', file: 'hamster_fluff', head: [160, 21, 1.15] }
+    ],
+    bird: [
+      { id: 'base', label: 'セキセイ', file: 'bird', head: [160, 10, .8] },
+      { id: 'buncho', label: 'ぶんちょう', file: 'bird_buncho', head: [160, 11, .95] },
+      { id: 'okame', label: 'オカメ', file: 'bird_okame', head: [160, 10, .8] }
+    ],
+    fish: [
+      { id: 'base', label: 'きんぎょ', file: 'fish', head: [258, 88, .8] },
+      { id: 'angel', label: 'エンゼル', file: 'fish_angel', head: [230, 80, .85] },
+      { id: 'betta', label: 'ベタ', file: 'fish_betta', head: [232, 78, .85] }
+    ],
     reptile: [{ id: 'base', label: 'いつもの', file: 'reptile' }],
-    fish: [{ id: 'base', label: 'いつもの', file: 'fish' }, { id: 'crown', label: 'おうさま', file: 'v_fish_crown', acc: true }],
     squirrel: [{ id: 'base', label: 'いつもの', file: 'squirrel' }],
     insect: [{ id: 'base', label: 'いつもの', file: 'insect' }],
     other: [{ id: 'base', label: 'いつもの', file: 'other' }]
   };
-  /* 頭のてっぺんの位置（320×320の絵の中の座標）と、アクセサリーの大きさ */
+  /* すがたに head がないとき（線画に差し替えていない動物）の既定値 */
   var HEAD = {
     dog: [168, 46, 1.35], cat: [132, 52, 1.2], rabbit: [152, 106, 1.05], hamster: [160, 36, 1.35], bird: [128, 30, 1.2],
     reptile: [228, 126, .95], fish: [126, 106, 1.05], squirrel: [112, 94, 1.05], insect: [160, 82, 1.2], other: [156, 78, 1.3]
   };
+  function headOf(pet) { var lk = look(pet); return (lk && lk.head) || HEAD[spOf(pet)]; }
   var COLORS = [
     { id: 'red', label: 'あか', hex: '#E8705F' }, { id: 'pink', label: 'ピンク', hex: '#F5A6BC' }, { id: 'blue', label: 'あお', hex: '#6FAEDB' },
     { id: 'green', label: 'みどり', hex: '#7CC47A' }, { id: 'yellow', label: 'きいろ', hex: '#F2CF4A' }, { id: 'purple', label: 'むらさき', hex: '#A98FDB' }
@@ -48,7 +79,7 @@
   }
   function look(pet) { var s = settings(pet); return find(LOOKS[spOf(pet)], s.look); }
 
-  var INK = '#4A3A35';
+  var INK = '#B4570A';
   var SW = 'stroke="' + INK + '" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"';
   function shade(hex, f) {
     var n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
@@ -60,7 +91,7 @@
   function accSvg(pet) {
     var s = settings(pet), lk = look(pet);
     if (s.acc === 'none' || lk.acc) return '';
-    var h = HEAD[spOf(pet)], c = find(COLORS, s.accColor).hex, dk = shade(c, -0.3);
+    var h = headOf(pet), c = find(COLORS, s.accColor).hex, dk = shade(c, -0.3);
     var g;
     if (s.acc === 'ribbon') g = '<path d="M0 0 l-26 -16 v32 z M0 0 l26 -16 v32 z" fill="' + c + '" ' + SW + '/><circle r="8" fill="' + dk + '" ' + SW + '/>';
     else if (s.acc === 'hat') g = '<path d="M-24 6 L0 -60 L24 6 Z" fill="' + c + '" ' + SW + '/><path d="M-14 -16 L12 -24 M-8 -36 L7 -41" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cy="-62" r="9" fill="#F7D95C" ' + SW + '/>';

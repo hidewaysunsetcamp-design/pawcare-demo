@@ -7,7 +7,7 @@
   const PG = window.PAWCARE_PAGES;
   const I = window.PAWCARE_ICONS;
   function catIcon(cat) { return I ? I.forCat(cat) : ''; }
-  const APP_VERSION = '1.23.0';
+  const APP_VERSION = '1.24.0';
   const RESEARCH_TERMS_V = 1; // 研究・開発への協力の説明文の版。文を変えたら上げる（同意はやり直し）
   const STORAGE_KEY = 'pawcare.v1';
 
@@ -2869,6 +2869,14 @@
       '<p class="plan-price">' + esc(p.price) + '</p><p class="muted small">' + esc(p.note) + '</p><ul class="plan-items">' + p.items.map((i) => '<li>' + esc(i) + '</li>').join('') + '</ul></section>').join('') + '</div>' +
       '<p class="notice-small">プロ・ファミリーは準備中です（クラウドファンディングでの先行受付を予定しています）。価格は予定で、変わることがあります。<br>AIは病気の診断や治療の指示はしません。</p>';
   }
+  /* すがたの選択（v1.24）：絵そのものを見て選べるようにする */
+  function lookSw(pet, A, s) {
+    return '<div class="swatches look-sw" role="radiogroup">' + A.LOOKS[pet.species].map((o) => {
+      const sample = Object.assign({}, pet, { avatar: Object.assign({}, pet.avatar, { look: o.id }) });
+      return '<button type="button" role="radio" aria-checked="' + (s.look === o.id) + '" class="sw' + (s.look === o.id ? ' on' : '') + '" data-action="avSet" data-k="look" data-v="' + esc(o.id) + '">' +
+        A.html(sample, { size: 56, static: true, label: o.label }) + esc(o.label) + '</button>';
+    }).join('') + '</div>';
+  }
   /* 着せかえ（v1.11）：選んだ値は一覧のidだけを保存する */
   function renderAvatar() {
     const A = window.PAWCARE_AVATAR;
@@ -2877,12 +2885,12 @@
     const s = A.settings(pet);
     const bg = A.find(A.BG, s.bg);
     const sw = (k, list, colors) => '<div class="swatches" role="radiogroup">' + list.map((o) =>
-      '<button type="button" role="radio" aria-checked="' + (s[k] === o.id) + '" class="sw' + (colors ? ' color' : '') + (s[k] === o.id ? ' on' : '') + '" data-action="avSet" data-k="' + k + '" data-v="' + o.id + '"' +
+      '<button type="button" role="radio" aria-checked="' + (s[k] === o.id) + '" class="sw' + (colors ? ' color' : '') + (!colors && o.a ? ' tint' : '') + (s[k] === o.id ? ' on' : '') + '" data-action="avSet" data-k="' + k + '" data-v="' + o.id + '"' +
       (colors ? ' style="--sw:' + o.hex + '" aria-label="' + esc(o.label) + '"><span></span>' : (o.a ? ' style="--sw:' + o.a + '">' : '>') + esc(o.label)) + '</button>').join('') + '</div>';
     return '<h1 class="page-title">🎨 きせかえ</h1>' +
       '<section class="stage small" style="--bg-a:' + bg.a + ';--bg-b:' + bg.b + '"><div class="av-btn">' + A.html(pet, { size: 160, label: pet.name + 'のアバター' }) + '</div><div class="stage-name"><h1>' + esc(pet.name) + '</h1></div></section>' +
       '<section class="card avatar-edit">' +
-      (A.LOOKS[pet.species] && A.LOOKS[pet.species].length > 1 ? '<h2>すがた</h2>' + sw('look', A.LOOKS[pet.species]) : '') +
+      (A.LOOKS[pet.species] && A.LOOKS[pet.species].length > 1 ? '<h2>すがた</h2>' + lookSw(pet, A, s) : '') +
       (A.look(pet).acc ? '<p class="small muted">このすがたは、はじめから小物をつけています。</p>' : '<h2>アクセサリー</h2>' + sw('acc', A.ACCS) +
       (s.acc !== 'none' ? '<h2>' + (s.acc === 'crown' ? '宝石の色' : 'アクセサリーの色') + '</h2>' + sw('accColor', A.COLORS, true) : '')) +
       '<h2>はいけい</h2>' + sw('bg', A.BG) + '</section>' +
