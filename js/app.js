@@ -3,7 +3,8 @@
 
 (function () {
   const D = window.PAWCARE_DATA;
-  const APP_VERSION = '1.18.1';
+  const T = window.PAWCARE_TRIAGE;
+  const APP_VERSION = '1.19.0';
   const RESEARCH_TERMS_V = 1; // 研究・開発への協力の説明文の版。文を変えたら上げる（同意はやり直し）
   const STORAGE_KEY = 'pawcare.v1';
 
@@ -879,13 +880,13 @@
   /* ============================================================
    * 症状問診
    * ============================================================ */
-  const STEP_TITLES = ['はじめに', 'どの子ですか？', 'どんな症状ですか？', 'いつからですか？', '頻度・続いている時間', '食欲と水分', '元気・意識の状態', '呼吸の状態', '補足情報', '問診メモ'];
+  const STEP_TITLES = ['はじめに', 'どの子ですか？', 'どんな症状ですか？', 'いつからですか？', '頻度・続いている時間', '食欲と水分', '元気・意識の状態', '呼吸の状態', '追加の質問', '補足情報', '問診メモ'];
   let iv = null;
   function newInterview() {
     const pet = activePet();
     return {
       step: 0,
-      a: { petId: pet ? pet.id : '', symptoms: [], symptomOther: '', onset: '', onsetDetail: '', frequency: '', duration: '', appetite: '', water: '', energy: '', breathing: '', notes: '', includeLogs: true },
+      a: { petId: pet ? pet.id : '', symptoms: [], symptomOther: '', onset: '', onsetDetail: '', frequency: '', duration: '', appetite: '', water: '', energy: '', breathing: '', extra: {}, notes: '', includeLogs: true },
       savedId: null
     };
   }
@@ -899,6 +900,49 @@
       (compact ? '' : '<p>入力内容に、「すぐ動物病院へ連絡すべき様子」の一覧と同じ項目があります。</p>') +
       '<div class="btn-row">' + (h.phone ? '<a class="btn danger small" href="tel:' + esc(h.phone.replace(/[^\d+]/g, '')) + '">📞 ' + esc(h.name || 'かかりつけ') + 'に電話</a>' : '') +
       '<button type="button" class="btn danger-ghost small" data-nav="emergency">緊急時の案内を開く</button></div></div>';
+  }
+  /* 追加の質問（js/triage.js）。病名は画面に出さない。質問の出し分けにだけ使う */
+  function triageQuestions() {
+    if (!T) return [];
+    return T.questionsFor(getPet(iv.a.petId), iv.a, iv.a.extra);
+  }
+  function triageAssess(pet, a) {
+    return T ? T.assess(pet, a, a.extra || {}) : null;
+  }
+  /* 結果の上に出す「いま電話」か「できるだけ早く相談」。『様子見でよい』は出さない */
+  function triageLevelHtml(pet, a) {
+    const r = triageAssess(pet, a);
+    if (!r) return '';
+    const h = db.settings.hospital, nt = db.settings.night;
+    const call = (ph, name, cls) => ph ? '<a class="btn ' + cls + ' block" href="tel:' + esc(ph.replace(/[^\d+]/g, '')) + '">📞 ' + esc(name) + 'に電話</a>' : '';
+    const now = r.level === 'now';
+    let html = '<div class="tri-level ' + (now ? 'tri-now' : 'tri-soon') + '" role="alert"><strong>' +
+      (now ? '📞 いま、動物病院に電話してください' : '📞 できるだけ早く、動物病院に相談してください') + '</strong>' +
+      '<p class="small">' + (now ? '答えていただいた内容には、急いで診てもらったほうがよいものが含まれています。' :
+        '急ぎかどうかを決められるのは獣医師だけです。自己判断で様子を見ず、電話で相談してください。') + '</p>' +
+      '<div class="btn-row">' + call(h.phone, h.name || 'かかりつけ', 'danger small') + call(nt.phone, nt.name || '夜間・救急', 'danger-ghost small') +
+      '<button type="button" class="btn danger-ghost small" data-nav="emergency">緊急時の案内を開く</button></div></div>';
+    return html;
+  }
+  function triageDetailHtml(pet, a) {
+    const r = triageAssess(pet, a);
+    if (!r) return '';
+    let html = '';
+    if (r.unanswered.length) {
+      html += '<section class="card tri-todo"><h2>まだ答えていない質問</h2><p class="small">電話の前に分かると、先生が判断しやすくなります。</p><ul class="small">' +
+        r.unanswered.map((q) => '<li>' + esc(q) + '</li>').join('') + '</ul>' +
+        '<button type="button" class="btn ghost block" data-action="ivGoExtra">追加の質問にもどる</button></section>';
+    }
+    if (r.before.length) {
+      html += '<section class="card tri-before"><h2>🚗 病院に着くまでにできること</h2>' + (D.EMERGENCY_REVIEWED ? '' :
+        '<p class="draft-note">📝 この案内は獣医師に確認していただいている途中の下書きです。迷ったら、まず電話してください。</p>') +
+        '<ol class="small">' + r.before.map((b) => '<li>' + esc(b) + '</li>').join('') + '</ol></section>';
+    }
+    if (r.tell.length) {
+      html += '<section class="card tri-tell"><h2>🗒 先生に伝えると役立つこと</h2><ul class="small">' +
+        r.tell.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul></section>';
+    }
+    return html;
   }
   function choiceList(name, list, value) {
     return '<div class="choice-list">' + list.map((o) =>
@@ -958,15 +1002,28 @@
       case 7:
         html += choiceList('breathing', D.BREATHING, a.breathing);
         break;
-      case 8:
+      case 8: {
+        const qs = triageQuestions();
+        if (!qs.length) { html += '<p>追加でうかがうことはありません。「次へ」に進んでください。</p>'; break; }
+        html += '<p class="muted small">答えに合わせて、先生が知りたいことをうかがいます。わからないときは「わからない」で大丈夫です。</p>';
+        html += qs.map((q) => '<fieldset class="tq"><legend>' + esc(q.q) + '</legend>' +
+          (q.hint ? '<p class="muted small tq-hint">' + esc(q.hint) + '</p>' : '') +
+          '<div class="choice-list row' + (q.choices.length <= 3 ? ' three' : '') + '">' + q.choices.map((c) =>
+            '<label class="choice"><input type="radio" name="tq-' + esc(q.id) + '" value="' + esc(c) + '"' + (iv.a.extra[q.id] === c ? ' checked' : '') +
+            ' data-tq="' + esc(q.id) + '"><span>' + esc(c) + '</span></label>').join('') + '</div></fieldset>').join('');
+        break;
+      }
+      case 9:
         html += '<label>補足情報（任意）<textarea rows="4" data-iv="notes" maxlength="1500" placeholder="例：昨日新しいおやつを食べた／持病で服薬中／吐いたものの写真あり">' + esc(a.notes) + '</textarea></label>' +
           '<label class="check"><input type="checkbox" data-iv="includeLogs"' + (a.includeLogs ? ' checked' : '') + '> 直近24時間の健康記録をメモに含める</label>';
         break;
       default: {
         const text = buildMemo(a);
         const pp = getPet(a.petId);
-        html += '<p class="muted small">内容を確認し、電話や受付で獣医師に伝える際に使ってください。</p>' +
+        html += triageLevelHtml(pp, a) +
+          '<p class="muted small">内容を確認し、電話や受付で獣医師に伝える際に使ってください。</p>' +
           (pp ? '<p class="sub">電話で読み上げるメモ（短い版）</p><pre class="memo phone-script">' + esc(phoneScript(pp, a)) + '</pre>' : '') +
+          triageDetailHtml(pp, a) +
           '<p class="sub">問診メモ（詳しい版）</p>' +
           '<pre class="memo" id="memoText">' + esc(text) + '</pre>' +
           '<div class="form-actions"><button type="button" class="btn primary block" data-action="copyMemo">メモをコピー</button>' +
@@ -1100,6 +1157,12 @@
     L.push('食欲：' + (a.appetite || '未回答') + '　飲水：' + (a.water || '未回答'));
     L.push('元気・意識：' + (a.energy || '未回答'));
     L.push('呼吸：' + (a.breathing || '未回答'));
+    const ex = T ? T.questionsFor(p, a, a.extra || {}) : [];
+    if (ex.length) {
+      L.push('');
+      L.push('■ 追加の質問');
+      ex.forEach((q) => L.push(q.q + ' → ' + ((a.extra || {})[q.id] || '未回答')));
+    }
     if (a.notes) { L.push(''); L.push('■ 補足'); L.push(a.notes); }
     if (a.includeLogs && p) {
       const logs = recentLogs(p.id, 24).reverse();
@@ -2962,9 +3025,15 @@
     ivNext: () => {
       if (iv.step === 2 && !iv.a.symptoms.length && !iv.a.symptomOther.trim()) { toast('症状を1つ以上選ぶか、様子を入力してください'); return; }
       iv.step = Math.min(iv.step + 1, STEP_TITLES.length - 1);
+      if (iv.step === 8 && !triageQuestions().length) iv.step++;
       render();
     },
-    ivBack: () => { iv.step = Math.max(iv.step - 1, 0); render(); },
+    ivBack: () => {
+      iv.step = Math.max(iv.step - 1, 0);
+      if (iv.step === 8 && !triageQuestions().length) iv.step = Math.max(iv.step - 1, 0);
+      render();
+    },
+    ivGoExtra: () => { iv.step = 8; render(); },
     ivRestart: () => { iv = newInterview(); render(); },
     ivSymptom: (el) => {
       const v = el.dataset.value;
@@ -3187,6 +3256,7 @@
     if (el.dataset.actionChange === 'toggleSound') { actions.toggleSound(); return; }
     if (el.dataset.actionChange === 'toggleHaptic') { actions.toggleHaptic(); return; }
     if (el.dataset.actionChange === 'toggleResearch') { actions.toggleResearch(); return; }
+    if (el.dataset.tq) { iv.a.extra[el.dataset.tq] = el.value; rerender(); return; }
     if (el.dataset.actionChange === 'importJson') {
       importJson(el.files && el.files[0]);
       el.value = '';

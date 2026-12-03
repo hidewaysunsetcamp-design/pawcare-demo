@@ -909,3 +909,19 @@ h1, h2, h3, .page-title { font-weight: 700; }
 .quick-btn .qs { font-size: .74rem; }
 .bottom-nav button { font-size: .78rem; }
 .brand img { border-radius: 9px; box-shadow: 0 0 0 2px rgba(255, 255, 255, .6); }
+
+/* v1.19 問診の追加の質問と、結果の案内 */
+.tq { border: 2px solid var(--line); border-radius: 14px; padding: 12px 14px; margin: 0 0 12px; }
+.tq legend { font-weight: 700; padding: 0 6px; font-size: 1rem; }
+.tq-hint { margin: 0 0 8px; }
+.choice-list.row { display: flex; flex-wrap: wrap; gap: 8px; }
+.choice-list.row .choice { flex: 1 1 auto; min-width: 96px; margin: 0; }
+.choice-list.row.three .choice { flex: 1 1 0; min-width: 0; text-align: center; padding-left: 8px; padding-right: 8px; }
+.tri-level { border-radius: 16px; padding: 14px 16px; margin: 0 0 14px; }
+.tri-level strong { display: block; font-size: 1.12rem; line-height: 1.4; }
+.tri-level .small { margin: 6px 0 10px; }
+.tri-now { background: var(--danger-soft); border: 2px solid var(--danger); color: #7A1230; }
+.tri-soon { background: var(--brand-soft); border: 2px solid var(--brand); color: #7A3206; }
+.tri-level .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.tri-todo ol, .tri-todo ul, .tri-before ol, .tri-tell ul { padding-left: 1.3em; margin: 8px 0 10px; }
+.tri-todo li, .tri-before li, .tri-tell li { margin: .3em 0; line-height: 1.6; }
