@@ -1,27 +1,30 @@
 /* PAWCARE スタイル（スマートフォン最優先） */
 :root {
-  /* モックに合わせた配色（2026-12-03）。オレンジ＝主役、ティール＝安心、深い赤＝緊急 */
-  --brand: #C2430F;        /* 文字・ボタン（白い文字が読める濃さ） */
-  --brand-dark: #9E3509;
-  --brand-bright: #E4571D; /* ヘッダー・起動画面・メーター */
-  --brand-soft: #FFEEDD;
-  --teal: #0E7569;
-  --teal-dark: #0A5A51;
-  --teal-soft: #E3F2EF;
-  --gold: #E9A13B;
-  --bg: #FFF8F0;
+  /* v2「森のポスト」の配色（2026-12-03）。森の緑＝主役、砂色＝余白、コーラル＝行動を促す所だけ */
+  --brand: #1F5C46;        /* フォレストグリーン：見出し・ナビの選択・もしもカード */
+  --brand-dark: #173F30;
+  --brand-bright: #1F5C46;
+  --brand-soft: #E3EDE6;
+  --teal: #3E7D63;         /* グリーン中間：安心・達成 */
+  --teal-dark: #1F5C46;
+  --teal-soft: #E3EDE6;
+  --coral: #FF7A59;        /* コーラル：記録ボタン・今やること・進捗だけ */
+  --coral-dark: #E85D3D;
+  --coral-soft: #FFE9E2;
+  --gold: #E85D3D;
+  --bg: #FAF6EF;           /* ウォームサンド */
   --card: #FFFFFF;
-  --surface2: #FFF4E8;
-  --text: #28231E;
-  --ink2: #4C463F;
-  --muted: #7A7268;
-  --line: #EFE5D8;
-  --danger: #A61B3F;
-  --danger-soft: #FCE8EE;
+  --surface2: #F1E9DA;
+  --text: #2B2B28;         /* チャコール */
+  --ink2: #4A4740;
+  --muted: #6E6A5E;
+  --line: #E4DCCB;
+  --danger: #B3371F;       /* 緊急専用の深い赤（コーラルと混同させない） */
+  --danger-soft: #F7E3DE;
   --radius: 20px;
   --nav-h: 64px;
   --panel: #FFFFFF;
-  --shadow: 0 6px 18px rgba(84, 48, 20, .10);
+  --shadow: 0 6px 18px rgba(31, 92, 70, .10);
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; background: var(--bg); }
@@ -475,7 +478,7 @@ body[data-view=book] .storage-banner { display: none; }
  * v1.11 うちの子ステージ・Wiiのようにシンプルで子どもも触れるホーム
  * 原則：白とうすい空色、大きく丸いボタン、文字は少なく、押すと気持ちよく反応する
  * ============================================================ */
-:root { --soft-blue: #0E7569; --soft-blue-soft: #E3F2EF; --round-font: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Maru Gothic Pro", "M PLUS Rounded 1c", "Hiragino Sans", "Noto Sans JP", sans-serif; }
+:root { --soft-blue: #1F5C46; --soft-blue-soft: #E3EDE6; --round-font: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Maru Gothic Pro", "M PLUS Rounded 1c", "Hiragino Sans", "Noto Sans JP", sans-serif; }
 body[data-view=home], body[data-view=avatar] { background: linear-gradient(var(--bg), var(--surface2)); }
 body[data-view=home] #app, body[data-view=avatar] #app { font-family: var(--round-font); }
 .stage { position: relative; margin: 4px 0 14px; padding: 16px 16px 14px; border-radius: 28px; text-align: center;
@@ -535,7 +538,7 @@ body[data-view=home] .tile:active { transform: translateY(3px); box-shadow: none
 .avatar-edit h2:first-child { margin-top: 0; }
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
 .sw { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 2px solid var(--line); background: var(--sw, var(--panel)); font: inherit; font-weight: 700; color: var(--text); }
-.sw.tint { color: #28231E; }
+.sw.tint { color: #2B2B28; }
 .sw.on { border-color: var(--soft-blue); box-shadow: 0 0 0 3px var(--soft-blue-soft); }
 .sw.color { width: 44px; height: 44px; padding: 0; background: var(--panel); display: grid; place-items: center; }
 .sw.color span { width: 30px; height: 30px; border-radius: 50%; background: var(--sw); border: 2px solid var(--text); }
@@ -936,7 +939,7 @@ h1, h2, h3, .page-title { font-weight: 700; }
 .tri-todo li, .tri-before li, .tri-tell li { margin: .3em 0; line-height: 1.6; }
 
 /* v1.20 紹介ページ・フッター・規約 */
-:root { --teal: #0E7569; --teal-soft: #E3F2EF; }
+:root { --teal: #3E7D63; --teal-soft: #E3EDE6; }
 .pg-ic { width: 1.05em; height: 1.05em; vertical-align: -.15em; flex: none; }
 .pg-ic.ok { color: var(--teal); }
 .pg-hero { padding: 8px 0 4px; }
@@ -1040,31 +1043,34 @@ h1, h2, h3, .page-title { font-weight: 700; }
 
 /* v1.22 見た目はダークが標準。設定から明るい配色（data-theme="light"）にも切り替えられる */
   html:not([data-theme=light]) {
-    --panel: #201B17;
-    --brand: #FF7D45;        /* 暗い背景で読める明るいオレンジ（文字にも使える） */
-    --brand-dark: #FF9566;
-    --brand-bright: #C2430F; /* ヘッダーなど「面」に使う濃いオレンジ */
-    --brand-soft: #3A2417;
-    --teal: #3EC2B2;
-    --teal-dark: #6FD6C9;
-    --teal-soft: #173330;
-    --gold: #E9A13B;
-    --bg: #141110;
-    --card: #201B17;
-    --surface2: #2A211A;
-    --text: #F5EDE3;
-    --ink2: #DDD2C4;
-    --muted: #A89A89;
-    --line: #372D24;
-    --danger: #F2869D;       /* 暗い背景で読めるピンク寄りの赤 */
-    --danger-soft: #3A1620;
-    --soft-blue: #3EC2B2;
-    --soft-blue-soft: #173330;
+    --panel: #1B2520;
+    --brand: #6FC79F;        /* 暗い背景で読める明るい森の緑（文字にも使える） */
+    --brand-dark: #8FD9B6;
+    --brand-bright: #1F5C46; /* 「面」に使う深い森の緑 */
+    --brand-soft: #1B342A;
+    --teal: #6FC79F;
+    --teal-dark: #8FD9B6;
+    --teal-soft: #16322A;
+    --coral: #FF8F70;
+    --coral-dark: #FF7A59;
+    --coral-soft: #3A221B;
+    --gold: #F0A984;
+    --bg: #121A16;
+    --card: #1B2520;
+    --surface2: #233029;
+    --text: #ECF2EE;
+    --ink2: #CBD8D1;
+    --muted: #93A49B;
+    --line: #2E3B34;
+    --danger: #FF8A70;       /* 暗い背景で読める緊急の赤 */
+    --danger-soft: #3A1A14;
+    --soft-blue: #6FC79F;
+    --soft-blue-soft: #16322A;
     --shadow: 0 10px 28px rgba(0, 0, 0, .45);
   }
   /* 面に置く濃いオレンジの上は、明るい文字にする */
   html:not([data-theme=light]) .app-header { background: var(--brand-bright); border-bottom-color: #4A2512; }
-  html:not([data-theme=light]) .brand, html:not([data-theme=light]) .app-header .btn, html:not([data-theme=light]) .header-emergency { color: #FFF3EA; }
+  html:not([data-theme=light]) .brand, html:not([data-theme=light]) .app-header .btn, html:not([data-theme=light]) .header-emergency { color: #EDF6F1; }
   html:not([data-theme=light]) .splash { background: var(--brand-bright); }
   /* 白を直に指定している所を、暗い面に合わせる */
   html:not([data-theme=light]) .card, html:not([data-theme=light]) .pg-card, html:not([data-theme=light]) .pg-plan, html:not([data-theme=light]) .pg-faq details, html:not([data-theme=light]) .fchip, html:not([data-theme=light]) .quick-btn, html:not([data-theme=light]) .tq, html:not([data-theme=light]) .step, html:not([data-theme=light]) .sb-wd { background: var(--card); }
@@ -1078,16 +1084,16 @@ h1, h2, h3, .page-title { font-weight: 700; }
   html:not([data-theme=light]) .sb-cell { background: #3A2417; }
   html:not([data-theme=light]) .sb-cell.alt { background: var(--brand-bright); }
   html:not([data-theme=light]) .sb-sticker { background: var(--card); box-shadow: 0 0 0 2px var(--text), 0 3px 0 rgba(0, 0, 0, .5); }
-  html:not([data-theme=light]) .sb-today { border-color: var(--text); background: rgba(245, 237, 227, .08); color: var(--text); }
-  html:not([data-theme=light]) .g-seg { stroke: #3A3029; }
-  html:not([data-theme=light]) .tri-now { background: var(--danger-soft); border-color: var(--danger); color: #FFD9E2; }
-  html:not([data-theme=light]) .tri-soon { background: var(--brand-soft); border-color: var(--brand); color: #FFD9C4; }
+  html:not([data-theme=light]) .sb-today { border-color: var(--text); background: rgba(236, 242, 238, .08); color: var(--text); }
+  html:not([data-theme=light]) .g-seg { stroke: #2E3B34; }
+  html:not([data-theme=light]) .tri-now { background: var(--danger-soft); border-color: var(--danger); color: #FFD9CE; }
+  html:not([data-theme=light]) .tri-soon { background: var(--brand-soft); border-color: var(--brand); color: #D9EFE3; }
   html:not([data-theme=light]) .memo, html:not([data-theme=light]) pre.memo { background: var(--surface2); color: var(--text); }
   html:not([data-theme=light]) .pg-hero-art { background: var(--brand-soft); }
   html:not([data-theme=light]) .care.perfect .g-num span { color: var(--gold); }
 
 /* v1.22 暗いときに、イラストのまわりと今日のお世話も暗い面にそろえる（文字が読めなくなるのを防ぐ） */
-html:not([data-theme=light]) .stage { background: linear-gradient(180deg, #2A211A, #201B17) !important; }
+html:not([data-theme=light]) .stage { background: linear-gradient(180deg, #233029, #1B2520) !important; }
 html:not([data-theme=light]) .care { background: var(--card); }
 html:not([data-theme=light]) .care-row { background: var(--surface2); border-color: var(--line); color: var(--text); }
 html:not([data-theme=light]) .care-row.done { background: var(--teal-soft); border-color: var(--teal); }
@@ -1101,7 +1107,7 @@ html:not([data-theme=light]) .choice, html:not([data-theme=light]) .check-row { 
 
 /* v1.24 うちの子のイラスト（線画）。暗いときは線を明るくして、紙の色のままでも読めるようにする */
 .av .av-body { filter: var(--av-filter, none); }
-html:not([data-theme=light]) { --av-filter: brightness(1.55) saturate(.95); }
+html:not([data-theme=light]) { --av-filter: brightness(1.85) saturate(1.05); }
 .look-sw { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; margin: 6px 0 14px; }
 .look-sw .sw { display: block; width: 100%; padding: 8px 4px 6px; border-radius: 14px; border: 2px solid var(--line); background: var(--surface2); font-weight: 700; font-size: .78rem; color: var(--ink2); line-height: 1.2; }
 .look-sw .sw.on { border-color: var(--brand); background: var(--brand-soft); color: var(--text); }
@@ -1117,7 +1123,7 @@ html:not([data-theme=light]) { --av-filter: brightness(1.55) saturate(.95); }
 .header-emergency { background: var(--danger); color: #fff; border: 0; border-radius: 999px; padding: 8px 16px; font-weight: 800; min-height: 40px; }
 html:not([data-theme=light]) .app-header { background: var(--bg); border-bottom-color: var(--line); }
 html:not([data-theme=light]) .brand, html:not([data-theme=light]) .logo-name { color: var(--text); }
-html:not([data-theme=light]) .header-emergency { background: var(--danger); color: #1F1410; }
+html:not([data-theme=light]) .header-emergency { background: var(--danger); color: #2B1410; }
 
 /* ホームの見出し：モックの「〇〇の今日」 */
 .today-head { display: flex; align-items: center; gap: 11px; margin: 2px 0 12px; }

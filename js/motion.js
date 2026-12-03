@@ -49,7 +49,7 @@
   /* 4. 紙吹雪：レベルアップや勲章など、がんばりを祝うときだけ */
   function confetti() {
     if (reduced()) return;
-    var colors = ['#0E7569', '#E4571D', '#58B3A4', '#F0B49A', '#E9A13B', '#C2A7D6'];
+    var colors = ['#1F5C46', '#FF7A59', '#3E7D63', '#FFC4B0', '#E85D3D', '#A7C8B5'];
     document.querySelectorAll('.confetti').forEach(function (x) { x.remove(); });
     var box = document.createElement('div');
     box.className = 'confetti'; box.setAttribute('aria-hidden', 'true');

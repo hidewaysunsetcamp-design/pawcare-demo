@@ -153,21 +153,21 @@ window.PAWCARE_DATA = (function () {
   ];
 
   var CATEGORIES = [
-    { id: 'food', label: 'ごはん', emoji: '🍚', color: '#E4571D' },
+    { id: 'food', label: 'ごはん', emoji: '🍚', color: '#E85D3D' },
     { id: 'water', label: '飲水', emoji: '💧', color: '#2E86C1' },
     { id: 'regurgitate', label: '吐き戻し', emoji: '🌀', color: '#9B6FC4' },
     { id: 'vomit', label: '嘔吐', emoji: '🤢', color: '#C0453F' },
     { id: 'stool', label: '排便', emoji: '💩', color: '#8A6A4A' },
     { id: 'urine', label: '排尿', emoji: '🚽', color: '#C79A2E' },
-    { id: 'walk', label: '散歩', emoji: '🦮', color: '#0E7569' },
+    { id: 'walk', label: '散歩', emoji: '🦮', color: '#1F5C46' },
     { id: 'medicine', label: '服薬', emoji: '💊', color: '#D1588A' },
     { id: 'weight', label: '体重', emoji: '⚖️', color: '#4A6FB5' },
-    { id: 'ingest', label: '誤食の疑い', emoji: '⚠️', color: '#A61B3F' },
+    { id: 'ingest', label: '誤食の疑い', emoji: '⚠️', color: '#B3371F' },
     { id: 'groom', label: 'ブラッシング', emoji: '🧼', color: '#B5793F' },
     { id: 'shed', label: '脱皮', emoji: '✨', color: '#8A6FC4' },
     { id: 'temp', label: '温度・湿度', emoji: '🌡️', color: '#E07A3D' },
-    { id: 'tank', label: '掃除・水換え', emoji: '🫧', color: '#2F93AE' },
-    { id: 'other', label: 'その他', emoji: '📌', color: '#7A7268' }
+    { id: 'tank', label: '掃除・水換え', emoji: '🫧', color: '#3E7D63' },
+    { id: 'other', label: 'その他', emoji: '📌', color: '#6E6A5E' }
   ];
 
   /* 問診を待たずに動物病院へ連絡すべき兆候（診断ではなく受診の目安として表示） */

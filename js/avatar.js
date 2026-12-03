@@ -61,9 +61,9 @@
   ];
   var ACCS = [{ id: 'none', label: 'なし' }, { id: 'ribbon', label: 'リボン' }, { id: 'hat', label: 'パーティー帽' }, { id: 'crown', label: 'おうかん' }];
   var BG = [
-    { id: 'sky', label: 'そら', a: '#E9F6FD', b: '#FFFFFF' }, { id: 'grass', label: 'はらっぱ', a: '#EAF7E4', b: '#FFFFFF' },
-    { id: 'sunset', label: 'ゆうやけ', a: '#FFEBDD', b: '#FFF9F3' }, { id: 'night', label: 'よぞら', a: '#E4E3F6', b: '#F8F7FF' },
-    { id: 'water', label: 'みずべ', a: '#DDF1F7', b: '#F3FBFD' }
+    { id: 'sky', label: 'そら', a: '#E6F0EC', b: '#FFFFFF' }, { id: 'grass', label: 'はらっぱ', a: '#E3EDE6', b: '#F6FAF8' },
+    { id: 'sunset', label: 'ゆうやけ', a: '#FFE9E2', b: '#FFF6F2' }, { id: 'night', label: 'よぞら', a: '#CBD8D1', b: '#EDF2EF' },
+    { id: 'water', label: 'みずべ', a: '#DEEAE9', b: '#F3F9F8' }
   ];
   var DEFAULT_ACC = { dog: 'none', cat: 'none', rabbit: 'ribbon', hamster: 'none', bird: 'none', reptile: 'none', fish: 'none', squirrel: 'none', insect: 'none', other: 'none' };
 
@@ -79,7 +79,7 @@
   }
   function look(pet) { var s = settings(pet); return find(LOOKS[spOf(pet)], s.look); }
 
-  var INK = '#B4570A';
+  var INK = '#1F5C46';
   var SW = 'stroke="' + INK + '" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"';
   function shade(hex, f) {
     var n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
