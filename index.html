@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>ことぽすと｜うちの子の“いつも”を、先生へ。</title>
   <meta name="description" content="ペットの毎日の健康記録と、体調不良・緊急時に動物病院へ伝える問診メモを整理するアプリ（デモ版）。">
-  <meta name="theme-color" content="#E4571D" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#C2430F" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#FAF6EF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121A16" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="ことぽすと">
   <meta property="og:title" content="ことぽすと｜うちの子の“いつも”を、先生へ。">
@@ -64,6 +64,7 @@
       <span class="logo-name">ことぽすと<small>KOTOPOST</small></span>
     </button>
     <button type="button" class="header-emergency" data-nav="emergency" aria-label="緊急時の案内を開く">緊急時</button>
+    <button type="button" class="header-set" data-nav="settings" aria-label="設定を開く"><span class="ico" data-icon="settings" aria-hidden="true"></span></button>
   </header>
 
   <div id="storageBanner" class="storage-banner" hidden></div>
@@ -71,13 +72,14 @@
   <main id="app" class="app-main" aria-live="polite">
     <p class="loading">読み込み中…</p>
   </main>
+  <button type="button" id="fab" class="fab" data-action="quickSheet" aria-label="記録する" hidden><span aria-hidden="true">＋</span></button>
 
   <nav class="bottom-nav" aria-label="メインメニュー">
     <button type="button" data-nav="home"><span class="ico" data-icon="home" aria-hidden="true"></span><span>ホーム</span></button>
     <button type="button" data-nav="logs"><span class="ico" data-icon="logs" aria-hidden="true"></span><span>記録</span></button>
     <button type="button" data-nav="interview"><span class="ico" data-icon="interview" aria-hidden="true"></span><span>問診</span></button>
-    <button type="button" data-nav="pets"><span class="ico" data-icon="pets" aria-hidden="true"></span><span>ペット</span></button>
-    <button type="button" data-nav="settings"><span class="ico" data-icon="settings" aria-hidden="true"></span><span>設定</span></button>
+    <button type="button" data-nav="pets"><span class="ico" data-icon="pets" aria-hidden="true"></span><span>うちの子</span></button>
+    <button type="button" class="nav-em" data-nav="emergency"><span class="ico" data-icon="emergency" aria-hidden="true"></span><span>緊急</span></button>
   </nav>
 
   <div id="sheet" class="sheet" hidden>
