@@ -142,6 +142,17 @@ def run(device_name):
         check(f'[{tag}] 案1 いちばん新しい記録が先頭', '散歩' in page.inner_text('.tl .tl-item >> nth=0'))
         check(f'[{tag}] 案4 今週の様子は7日ぶんのバー', page.locator('.wk-bars .wk-col').count() == 7 and page.locator('.wk-bar.now').count() == 1)
         check(f'[{tag}] 案4 体調の良し悪しは書かない', '安定' not in page.inner_text('.wk-card') and 'スコア' not in page.inner_text('.wk-card'))
+        # v1.26 絵文字をやめて単色SVGにそろえた
+        check(f'[{tag}] タイル8つがすべて単色アイコン', page.locator('.tiles .tile .tile-ic svg').count() == 8)
+        check(f'[{tag}] レベル・きせかえ・じまんも単色アイコン', page.locator('.streak-chip svg').count() == 1 and page.locator('.icon-pill svg').count() == 2)
+        home_txt = page.inner_text('#app')
+        bad = [e for e in '🩺🪪📘🏥🍚⏰👪📗🎨📸🔔🧰🚨🔥' if e in home_txt]
+        check(f'[{tag}] ホームに絵文字のアイコンが残っていない', not bad, str(bad))
+        for v, sel in [('guide', '.page-title'), ('nutrition', '.page-title'), ('card', '.page-title'), ('emergency', '.page-title')]:
+            page.goto(URL + '#/' + v); wait_rendered(page)
+            t = page.inner_text(sel)
+            check(f'[{tag}] {v} の見出しが単色アイコン', page.locator(sel + ' svg').count() >= 1 and not [e for e in '🩺🪪📘🏥🍚📗🚨' if e in t], t)
+        page.goto(URL + '#/home'); wait_rendered(page)
         # 案2「＋」のクイックシート／案3 種類ごとの反応
         check(f'[{tag}] 案2 ホームに「＋」が出る', page.locator('#fab').is_visible())
         page.click('#fab'); page.wait_for_timeout(250)
