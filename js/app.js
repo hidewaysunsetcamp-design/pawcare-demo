@@ -7,7 +7,9 @@
   const PG = window.PAWCARE_PAGES;
   const I = window.PAWCARE_ICONS;
   function catIcon(cat) { return I ? I.forCat(cat) : ''; }
-  const APP_VERSION = '1.25.0';
+  /* 絵文字のかわりに使う単色アイコン（v1.26） */
+  function ic(name, cls) { return I ? I.svg(name, cls) : ''; }
+  const APP_VERSION = '1.26.0';
   const RESEARCH_TERMS_V = 1; // 研究・開発への協力の説明文の版。文を変えたら上げる（同意はやり直し）
   const STORAGE_KEY = 'pawcare.v1';
 
@@ -402,8 +404,8 @@
     const reacting = avReact && avReact.petId === pet.id && Date.now() < avReact.until && !calm;
     html += '<section class="stage finch' + (calm ? ' calm' : '') + '" style="--bg-a:' + bg.a + ';--bg-b:' + bg.b + '">' +
       '<div class="stage-top"><button type="button" class="lv-chip game-bar" data-nav="game" aria-label="レベル' + L.lv + '、がんばり記録を開く"><span class="lv-n">Lv.' + L.lv + '</span><span class="gb-track"><span style="width:' + Math.round(L.cur / L.need * 100) + '%"></span></span></button>' +
-      '<span class="streak-chip' + (g.streak.current ? '' : ' off') + '" aria-label="連続記録' + g.streak.current + '日">🔥 ' + g.streak.current + '</span>' +
-      '<span class="spacer"></span><button type="button" class="icon-pill" data-nav="avatar" aria-label="きせかえ">🎨</button><button type="button" class="icon-pill" data-action="shareAvatar" aria-label="じまんする">📸</button></div>' +
+      '<span class="streak-chip' + (g.streak.current ? '' : ' off') + '" aria-label="連続記録' + g.streak.current + '日">' + ic('flame') + ' ' + g.streak.current + '</span>' +
+      '<span class="spacer"></span><button type="button" class="icon-pill" data-nav="avatar" aria-label="きせかえ">' + ic('palette') + '</button><button type="button" class="icon-pill" data-action="shareAvatar" aria-label="じまんする">' + ic('camera') + '</button></div>' +
       '<p class="bubble" id="avBubble" aria-live="polite">' + esc(reacting ? avReact.text : said[0]) + '</p>' +
       '<button type="button" class="av-btn' + (reacting ? ' react react-' + (avReact.kind || 'joy') : '') + '" data-action="petTap" aria-label="' + esc(pet.name) + 'をなでる">' + A.html(pet, { size: 128, label: pet.name + 'のアバター' }) + '</button>' +
       '<div class="stage-name"><h1>' + esc(pet.name) + '</h1><p class="muted">' +
@@ -419,19 +421,19 @@
     html += timelineHtml(pet);
     html += weekBarsHtml(pet);
     /* そのほかの機能（体調が気になる・もしもカードなど）は、スクロールしすぎずに届く位置に */
-    const tiles = [['interview', '🩺', '体調が\n気になる'], ['card', '🪪', 'もしも\nカード'], ['book', '📘', '健康手帳'], ['visits', '🏥', '受診の\n記録'],
-      ['nutrition', '🍚', 'ごはん\nチェック'], ['reminders', '⏰', '予定'], ['@handoff', '👪', '家族に\n引き継ぐ'], ['guide', '📗', '飼い方']];
-    html += '<section class="card tiles-card"><div class="tiles">' + tiles.map((t) => '<button type="button" class="tile" ' + (t[0][0] === '@' ? 'data-action="' + t[0].slice(1) + '"' : 'data-nav="' + t[0] + '"') + '><span aria-hidden="true">' + t[1] + '</span>' + esc(t[2]).replace('\n', '<br>') + '</button>').join('') + '</div></section>';
+    const tiles = [['interview', 'stetho', '体調が\n気になる'], ['card', 'card', 'もしも\nカード'], ['book', 'book', '健康手帳'], ['visits', 'hospital', '受診の\n記録'],
+      ['nutrition', 'bowl', 'ごはん\nチェック'], ['reminders', 'clock', '予定'], ['@handoff', 'family', '家族に\n引き継ぐ'], ['guide', 'guide', '飼い方']];
+    html += '<section class="card tiles-card"><div class="tiles">' + tiles.map((t) => '<button type="button" class="tile" ' + (t[0][0] === '@' ? 'data-action="' + t[0].slice(1) + '"' : 'data-nav="' + t[0] + '"') + '><span class="tile-ic" aria-hidden="true">' + ic(t[1]) + '</span>' + esc(t[2]).replace('\n', '<br>') + '</button>').join('') + '</div></section>';
     html += stickerBookHtml(pet);
     html += weekMapHtml(pet);
     /* 4. 期限が近い予定・もしもの準備は、あるときだけ1行で */
     const due = sortedReminders(db.reminders.filter((r) => r.petId === pet.id && !r.done && r.dueAt <= toLocalInput(new Date(Date.now() + 24 * 3600000))));
-    if (due.length) html += '<button type="button" class="notice-row" data-nav="reminders"><span aria-hidden="true">⏰</span><span><strong>' + esc(due[0].title || reminderTypeOf(due[0].type).label) + '</strong> ' + esc(fmtShort(due[0].dueAt)) + (due.length > 1 ? '　ほか' + (due.length - 1) + '件' : '') + '</span><span class="chev" aria-hidden="true">›</span></button>';
-    if (!db.settings.dailyTime && db.logs.some((l) => l.petId === pet.id)) html += '<button type="button" class="notice-row" data-action="dailyReminder"><span aria-hidden="true">🔔</span><span class="grow"><strong>毎日のお知らせ</strong> 記録の時間をカレンダーに登録</span><span class="chev" aria-hidden="true">›</span></button>';
+    if (due.length) html += '<button type="button" class="notice-row" data-nav="reminders"><span class="nr-ic" aria-hidden="true">' + ic('clock') + '</span><span><strong>' + esc(due[0].title || reminderTypeOf(due[0].type).label) + '</strong> ' + esc(fmtShort(due[0].dueAt)) + (due.length > 1 ? '　ほか' + (due.length - 1) + '件' : '') + '</span><span class="chev" aria-hidden="true">›</span></button>';
+    if (!db.settings.dailyTime && db.logs.some((l) => l.petId === pet.id)) html += '<button type="button" class="notice-row" data-action="dailyReminder"><span class="nr-ic" aria-hidden="true">' + ic('bell') + '</span><span class="grow"><strong>毎日のお知らせ</strong> 記録の時間をカレンダーに登録</span><span class="chev" aria-hidden="true">›</span></button>';
     const prep = preparednessHtml(pet);
     if (prep) {
       const m = /(\d+) \/ (\d+)/.exec(prep);
-      html += '<button type="button" class="notice-row" data-action="openPrep"><span aria-hidden="true">🧰</span><span class="grow"><strong>もしもの準備</strong> ' + (m ? m[1] + ' / ' + m[2] + '　あと' + (m[2] - m[1]) + 'つ' : '') + (m ? '<span class="progress slim" aria-hidden="true"><span style="width:' + Math.round(m[1] / m[2] * 100) + '%"></span></span>' : '') + '</span><span class="chev" aria-hidden="true">›</span></button>';
+      html += '<button type="button" class="notice-row" data-action="openPrep"><span class="nr-ic" aria-hidden="true">' + ic('kit') + '</span><span class="grow"><strong>もしもの準備</strong> ' + (m ? m[1] + ' / ' + m[2] + '　あと' + (m[2] - m[1]) + 'つ' : '') + (m ? '<span class="progress slim" aria-hidden="true"><span style="width:' + Math.round(m[1] / m[2] * 100) + '%"></span></span>' : '') + '</span><span class="chev" aria-hidden="true">›</span></button>';
     }
     html += adSlotHtml('home');
     return html + localNotice;
@@ -650,7 +652,7 @@
       '<div class="cel-card"><p class="cel-title">パーフェクト！</p><p class="cel-sub">' + esc(pet.name) + 'の今日のお世話、全部できたね</p>' +
       '<ul class="cel-done">' + dailyGoal(pet).map((c) => '<li>' + categoryOf(c).emoji + ' ' + esc(categoryOf(c).label) + '</li>').join('') + '</ul>' +
       '<span class="paw-stamp" aria-hidden="true"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="5"/><ellipse cx="50" cy="62" rx="17" ry="14" fill="currentColor"/><ellipse cx="29" cy="42" rx="7" ry="9" fill="currentColor"/><ellipse cx="42" cy="30" rx="7" ry="9" fill="currentColor"/><ellipse cx="58" cy="30" rx="7" ry="9" fill="currentColor"/><ellipse cx="71" cy="42" rx="7" ry="9" fill="currentColor"/></svg></span></div>' +
-      '<div class="cel-stats"><div><span class="cel-n">+20</span><small>XP</small></div><div><span class="cel-n">🔥' + g.streak.current + '</span><small>日連続</small></div><div><span class="cel-n">💯' + g.perfectDays + '</span><small>パーフェクト</small></div></div>' +
+      '<div class="cel-stats"><div><span class="cel-n">+20</span><small>XP</small></div><div><span class="cel-n">' + ic('flame') + '' + g.streak.current + '</span><small>日連続</small></div><div><span class="cel-n">💯' + g.perfectDays + '</span><small>パーフェクト</small></div></div>' +
       '<button type="button" class="btn primary block cel-next">つづける</button></div>';
     document.body.appendChild(box);
     const close = () => { box.classList.add('out'); document.querySelectorAll('.confetti').forEach((x) => x.remove()); setTimeout(() => box.remove(), 220); };
@@ -749,7 +751,7 @@
     ];
     const n = items.filter((i) => i.done).length;
     if (n === items.length) return '';
-    return '<section class="card prep"><div class="row-between"><h2>🧰 もしもの準備</h2><span class="tag">' + n + ' / ' + items.length + '</span></div>' +
+    return '<section class="card prep"><div class="row-between"><h2>' + ic('kit', 'h-ic') + ' もしもの準備</h2><span class="tag">' + n + ' / ' + items.length + '</span></div>' +
       '<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="' + items.length + '" aria-valuenow="' + n + '" aria-label="もしもの準備の進み具合"><span style="width:' + Math.round(n / items.length * 100) + '%"></span></div>' +
       '<p class="muted small">元気なうちに済ませておくと、いざという時に迷わずに済みます。</p><ul class="prep-list">' +
       items.map((i) => '<li class="' + (i.done ? 'done' : '') + '"><span aria-hidden="true">' + (i.done ? '✅' : '⬜') + '</span><span class="prep-label">' + esc(i.label) + '</span>' + (i.done ? '' : i.btn) + '</li>').join('') + '</ul></section>';
@@ -926,7 +928,7 @@
         (p.id === db.settings.activePetId ? '<span class="badge">ホームに表示中</span>' : '<button type="button" class="btn ghost small" data-action="selectPet" data-id="' + esc(p.id) + '">ホームに表示</button>') +
         '<button type="button" class="btn ghost small" data-action="editPet" data-id="' + esc(p.id) + '">編集</button>' +
         '<button type="button" class="btn ghost small" data-action="openShare" data-id="' + esc(p.id) + '">病院に共有</button>' +
-        '<button type="button" class="btn ghost small" data-action="openBook" data-id="' + esc(p.id) + '">📘 健康手帳</button>' +
+        '<button type="button" class="btn ghost small" data-action="openBook" data-id="' + esc(p.id) + '">' + ic('book') + ' 健康手帳</button>' +
         '<button type="button" class="btn danger-ghost small" data-action="deletePet" data-id="' + esc(p.id) + '">削除</button></div></section>';
     });
     return html;
@@ -1208,13 +1210,13 @@
       const maybeIntact = !pet || ['female', 'unknown', '', undefined].indexOf(pet.sex) >= 0;
       const ordered = D.WATCH.filter((w) => (!pet || w.species.indexOf(pet.species) >= 0) && (!w.femaleIntact || maybeIntact));
       if (ordered.length) {
-        html += '<section class="card em-guide"><h2>🚨 見逃したくない様子</h2><p class="muted small">下のような様子は、急いで受診が必要なことがあります。当てはまるか迷ったら電話してください（このアプリは病気を判断しません）。</p>' + draft +
+        html += '<section class="card em-guide"><h2>' + ic('emergency', 'h-ic') + ' 見逃したくない様子</h2><p class="muted small">下のような様子は、急いで受診が必要なことがあります。当てはまるか迷ったら電話してください（このアプリは病気を判断しません）。</p>' + draft +
           ordered.map((w) => '<details class="em-item"><summary><span class="em-ic" aria-hidden="true">' + w.icon + '</span><span><strong>' + esc(w.title) + '</strong><small>' + esc(w.who) + '・' + esc(w.name) + 'のおそれ</small></span></summary>' +
             '<p class="sub">こんな様子</p><ul>' + w.signs.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
             '<p class="em-action">' + esc(w.action) + '</p><p class="sub">病院に着くまで</p><ul>' + w.before.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' + callButtonsHtml().replace('<button type="button" class="btn danger-ghost small" data-nav="emergency">緊急時の案内を開く</button>', '') + '</details>').join('') + '</section>';
       }
     }
-    html += '<section class="card em-guide"><h2>🧰 病院に着くまでにできること</h2>' + draft +
+    html += '<section class="card em-guide"><h2>' + ic('kit', 'h-ic') + ' 病院に着くまでにできること</h2>' + draft +
       D.FIRST_AID.map((f) => '<details class="em-item"' + (f.id === 'common' ? ' open' : '') + '><summary><span class="em-ic" aria-hidden="true">' + f.icon + '</span><span><strong>' + esc(f.title) + '</strong></span></summary><ol>' +
         f.steps.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ol></details>').join('') + '</section>';
     return html;
@@ -1354,7 +1356,7 @@
   function renderEmergency() {
     const h = db.settings.hospital;
     const pet = activePet();
-    let html = '<h1 class="page-title emergency-title">🚨 緊急時の案内</h1>';
+    let html = '<h1 class="page-title emergency-title">' + ic('emergency', 'h-ic') + ' 緊急時の案内</h1>';
     /* 電話のボタンを最初の画面に（v1.14.1）。危険な様子の一覧はそのあと */
     html += '<section class="card call-first"><h2>📞 動物病院へ連絡する</h2>';
     if (h.phone) {
@@ -1371,7 +1373,7 @@
       html += '<button type="button" class="btn ghost block" data-action="editHospital" data-kind="night">🌙 夜間・救急の病院を登録する</button>';
     }
     html += '<p class="muted small">診療時間外や受け入れ可否は病院ごとに異なります。<strong>向かう前に必ず電話で確認してください。</strong></p>' +
-      (pet ? '<button type="button" class="btn ghost block" data-nav="card">🪪 もしもカードを見せる（持病・アレルギー・薬）</button>' : '') + '</section>';
+      (pet ? '<button type="button" class="btn ghost block" data-nav="card">' + ic('card') + ' もしもカードを見せる（持病・アレルギー・薬）</button>' : '') + '</section>';
     html += emergencyGuidesHtml(pet);
     html += dangerSignsHtml();
     /* 下にスクロールして上の電話ボタンが見えなくなったら、下に電話の帯を出す（v1.18） */
@@ -1436,7 +1438,7 @@
       '<p class="muted small">最終バックアップ：' + (db.settings.lastBackupAt ? esc(fmtDateTime(toLocalInput(new Date(db.settings.lastBackupAt)))) : 'まだありません') + '</p>' +
       (storageOk ? '' : '<p class="error-text">現在このブラウザでは保存できない状態です。</p>') + '</section>';
 
-    html += '<section class="card"><h2>🏥 かかりつけの動物病院</h2>' +
+    html += '<section class="card"><h2>' + ic('hospital', 'h-ic') + ' かかりつけの動物病院</h2>' +
       (h.name || h.phone ? '<p><strong>' + esc(h.name || '名称未登録') + '</strong><br>' + esc(h.phone || '電話番号未登録') + '</p>' + (h.note ? '<p class="muted small pre">' + esc(h.note) + '</p>' : '') : '<p class="muted">未登録です。</p>') +
       '<button type="button" class="btn ghost block" data-action="editHospital">' + (h.name || h.phone ? '編集する' : '登録する') + '</button></section>';
     const nt = db.settings.night;
@@ -1444,17 +1446,17 @@
       (nt.name || nt.phone ? '<p><strong>' + esc(nt.name || '名称未登録') + '</strong><br>' + esc(nt.phone || '電話番号未登録') + '</p>' + (nt.note ? '<p class="muted small pre">' + esc(nt.note) + '</p>' : '') : '<p class="muted">未登録です。</p>') +
       '<button type="button" class="btn ghost block" data-action="editHospital" data-kind="night">' + (nt.name || nt.phone ? '編集する' : '登録する') + '</button></section>';
 
-    html += '<section class="card"><h2>🪪 もしもカード・受診の記録・健康手帳</h2><div class="form-actions"><button type="button" class="btn ghost block" data-nav="card">もしもカード</button><button type="button" class="btn ghost block" data-nav="book">📘 健康手帳</button><button type="button" class="btn ghost block" data-nav="visits">受診の記録</button></div></section>';
-    html += '<section class="card"><h2>⏰ 予定・リマインダー</h2><p class="muted small">ワクチン・服薬・予防薬などの予定を管理し、スマホのカレンダーに登録して通知を受け取れます。</p><button type="button" class="btn ghost block" data-nav="reminders">予定を管理する</button></section>';
+    html += '<section class="card"><h2>' + ic('card', 'h-ic') + ' もしもカード・受診の記録・健康手帳</h2><div class="form-actions"><button type="button" class="btn ghost block" data-nav="card">もしもカード</button><button type="button" class="btn ghost block" data-nav="book">📘 健康手帳</button><button type="button" class="btn ghost block" data-nav="visits">受診の記録</button></div></section>';
+    html += '<section class="card"><h2>' + ic('clock', 'h-ic') + ' 予定・リマインダー</h2><p class="muted small">ワクチン・服薬・予防薬などの予定を管理し、スマホのカレンダーに登録して通知を受け取れます。</p><button type="button" class="btn ghost block" data-nav="reminders">予定を管理する</button></section>';
     html += '<section class="card"><h2>🔊 音と振動</h2><label class="check-row"><input type="checkbox" data-action-change="toggleSound"' + (soundOn() ? ' checked' : '') + '><span>記録したときに短い音を鳴らす</span></label><label class="check-row"><input type="checkbox" data-action-change="toggleHaptic"' + (hapticOn() ? ' checked' : '') + '><span>記録したときに軽く振動する</span></label><p class="muted small">音はマナーモードでは鳴らないことがあります。振動はAndroidと、iPhone（iOS 18以降）で使えます。</p></section>';
-    html += '<section class="card"><h2>🎨 見た目</h2>' +
+    html += '<section class="card"><h2>' + ic('palette', 'h-ic') + ' 見た目</h2>' +
       '<p class="small">標準は暗い配色です。明るい配色にも切り替えられます。</p>' +
       '<div class="choice-list row three">' +
       [['dark', '暗い（標準）'], ['light', '明るい']].map((t) =>
         '<label class="choice"><input type="radio" name="theme" value="' + t[0] + '"' + (db.settings.theme === t[0] ? ' checked' : '') +
         ' data-action-change="setTheme"><span>' + t[1] + '</span></label>').join('') + '</div></section>';
     html += researchCardHtml();
-    html += '<section class="card"><h2>🔔 毎日のお知らせ</h2><p class="muted small">' + (db.settings.dailyTime ? '毎日' + esc(db.settings.dailyTime) + 'に登録しました（カレンダーのお知らせ）。' : '毎日決まった時間に、記録のお知らせをカレンダーから受け取れます。') + '</p><button type="button" class="btn ghost block" data-action="dailyReminder">' + (db.settings.dailyTime ? '時間を変えて登録しなおす' : 'お知らせを設定する') + '</button></section>';
+    html += '<section class="card"><h2>' + ic('bell', 'h-ic') + ' 毎日のお知らせ</h2><p class="muted small">' + (db.settings.dailyTime ? '毎日' + esc(db.settings.dailyTime) + 'に登録しました（カレンダーのお知らせ）。' : '毎日決まった時間に、記録のお知らせをカレンダーから受け取れます。') + '</p><button type="button" class="btn ghost block" data-action="dailyReminder">' + (db.settings.dailyTime ? '時間を変えて登録しなおす' : 'お知らせを設定する') + '</button></section>';
     html += '<section class="card"><h2>💾 バックアップ</h2><p class="muted small">すべてのデータ（ペット・記録・問診メモ・設定）を1つのファイルに書き出します。機種変更時はこのファイルを読み込んでください。</p>' +
       '<div class="form-actions"><button type="button" class="btn primary block" data-action="exportJson">バックアップを書き出す（JSON）</button>' +
       '<label class="btn ghost block file-btn">バックアップ・健康手帳ファイルを読み込む<input type="file" accept="application/json,.json" data-action-change="importJson"></label>' +
@@ -1596,7 +1598,7 @@
   function renderReminders() {
     let html = '<div class="row-between"><h1 class="page-title">予定・リマインダー</h1><button type="button" class="btn primary small" data-action="newReminder">＋ 予定</button></div>';
     if (!db.pets.length) return html + '<section class="card"><p>予定を登録するには、まずペットを登録してください。</p><button type="button" class="btn primary block" data-action="newPet">＋ ペットを登録する</button></section>';
-    html += '<p class="notice-small">🔔 通知はスマホのカレンダーから届きます。予定ごとに「カレンダーに登録」を押してください（アプリを閉じていても通知されます）。</p>';
+    html += '<p class="notice-small">' + ic('bell') + ' 通知はスマホのカレンダーから届きます。予定ごとに「カレンダーに登録」を押してください（アプリを閉じていても通知されます）。</p>';
     const multi = db.pets.length > 1;
     const active = sortedReminders(db.reminders.filter((r) => !r.done));
     const done = sortedReminders(db.reminders.filter((r) => r.done)).reverse();
@@ -2068,7 +2070,7 @@
   }
 
   function renderNutrition() {
-    let html = '<h1 class="page-title">🍚 ごはんチェック</h1>';
+    let html = '<h1 class="page-title">' + ic('bowl', 'h-ic') + ' ごはんチェック</h1>';
     const pet = activePet();
     if (!pet) return html + '<section class="card"><p>ペットを登録すると使えます。</p><button type="button" class="btn primary block" data-action="newPet">＋ ペットを登録する</button></section>';
     html += petChips(pet.id, 'selectPet');
@@ -2256,7 +2258,7 @@
   function cardHtml(c, opts) {
     const telLink = (p) => (p ? '<a class="card-tel" href="tel:' + esc(p.replace(/[^\d+]/g, '')) + '">📞 ' + esc(p) + '</a>' : '');
     const field = (label, f) => '<dt>' + esc(label) + '</dt><dd class="cf-' + f.state + '">' + esc(f.text) + '</dd>';
-    return '<section class="card moshimo"><div class="moshimo-head"><span>🪪 もしもカード</span><strong>' + esc(c.name) + '</strong></div><dl class="kp-dl">' +
+    return '<section class="card moshimo"><div class="moshimo-head"><span>' + ic('card') + ' もしもカード</span><strong>' + esc(c.name) + '</strong></div><dl class="kp-dl">' +
       c.rows.filter((r) => r[1]).map((r) => '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>').join('') +
       field('持病・手術', c.conditions) + field('アレルギー', c.allergies) + field('服用中の薬', c.meds) +
       (c.life ? '<dt>暮らし</dt><dd>' + esc(c.life) + '</dd>' : '') +
@@ -2267,7 +2269,7 @@
   }
   function renderCard() {
     const pet = activePet();
-    let html = '<h1 class="page-title">🪪 もしもカード</h1>';
+    let html = '<h1 class="page-title">' + ic('card', 'h-ic') + ' もしもカード</h1>';
     if (!pet) return html + '<section class="card"><button type="button" class="btn primary block" data-action="newPet">＋ ペットを登録する</button></section>';
     html += petChips(pet.id, 'selectPet');
     if (pet.memo && !pet.conditions && !pet.allergies && !pet.conditionsNone && !pet.allergiesNone) {
@@ -2279,7 +2281,7 @@
       '<p class="muted small">写真アプリの「お気に入り」に入れておくと、電波がないときでもすぐ見せられます。</p>' +
       '<button type="button" class="btn ghost block" data-action="printView">印刷</button>' +
       '<button type="button" class="btn ghost block" data-action="sendCard">家族・預け先に送る</button>' +
-      '<button type="button" class="btn ghost block" data-nav="book">📘 健康手帳（これまでの記録を1冊に）</button></div>';
+      '<button type="button" class="btn ghost block" data-nav="book">' + ic('book') + ' 健康手帳（これまでの記録を1冊に）</button></div>';
     return html;
   }
   function cardFormHtml(pet) {
@@ -2559,7 +2561,7 @@
    * ============================================================ */
   function renderVisits() {
     const pet = activePet();
-    let html = '<div class="row-between"><h1 class="page-title">🏥 受診の記録</h1>' + (pet ? '<button type="button" class="btn primary small" data-action="newVisit">＋ 記録</button>' : '') + '</div>';
+    let html = '<div class="row-between"><h1 class="page-title">' + ic('hospital', 'h-ic') + ' 受診の記録</h1>' + (pet ? '<button type="button" class="btn primary small" data-action="newVisit">＋ 記録</button>' : '') + '</div>';
     if (!pet) return html + '<section class="card"><button type="button" class="btn primary block" data-action="newPet">＋ ペットを登録する</button></section>';
     html += petChips(pet.id, 'selectPet');
     html += '<p class="notice-small">先生から聞いたことを、聞いたとおりに残すメモです。分からないことは病院に確認してください。</p>';
@@ -2757,7 +2759,7 @@
   }
   function renderBook() {
     const pet = activePet();
-    let html = '<h1 class="page-title no-print">📘 健康手帳</h1>';
+    let html = '<h1 class="page-title no-print">' + ic('book', 'h-ic') + ' 健康手帳</h1>';
     if (!pet) return html + '<section class="card"><button type="button" class="btn primary block" data-action="newPet">＋ ペットを登録する</button></section>';
     html += '<div class="no-print">' + petChips(pet.id, 'selectPet') + '<p class="notice-small">' + esc(pet.name) + 'の記録を1冊にまとめます。病院を変えるとき・引っ越しのとき・預けるときに見せたり渡したりできます。</p>' +
       '<div class="form-actions"><button type="button" class="btn primary block" data-action="printView">PDFで保存・印刷</button>' +
@@ -2928,7 +2930,7 @@
     const pet = activePet();
     let html = '<h1 class="page-title">🎖 がんばり記録</h1>';
     html += '<section class="card game-hero"><p class="gh-lv">Lv.' + L.lv + '</p><p class="gh-title">' + esc(L.title) + '</p><div class="gb-track big"><span style="width:' + Math.round(L.cur / L.need * 100) + '%"></span></div><p class="muted small">次のレベルまで ' + (L.need - L.cur) + ' EXP（合計 ' + g.exp + ' EXP）</p>' +
-      '<p>🔥 いまの連続記録：<strong>' + g.streak.current + '日</strong>（最長 ' + g.streak.max + '日）</p>' + (pet ? '<p class="gh-say">' + speciesOf(pet.species).emoji + ' ' + esc(pet.name) + '「' + esc(petLine(pet)) + '」</p>' : '') + '</section>';
+      '<p>' + ic('flame') + ' いまの連続記録：<strong>' + g.streak.current + '日</strong>（最長 ' + g.streak.max + '日）</p>' + (pet ? '<p class="gh-say">' + speciesOf(pet.species).emoji + ' ' + esc(pet.name) + '「' + esc(petLine(pet)) + '」</p>' : '') + '</section>';
     html += '<section class="card"><h2>勲章</h2><div class="medals">' + MEDALS.map((m) => {
       const ok = m.ok(g);
       return '<div class="medal' + (ok ? ' got' : '') + '"><span class="m-icon" aria-hidden="true">' + m.icon + '</span><span class="m-name">' + esc(m.name) + '</span><span class="m-how">' + (ok ? '獲得済み' : esc(m.how)) + '</span></div>';
@@ -2996,7 +2998,7 @@
     const sw = (k, list, colors) => '<div class="swatches" role="radiogroup">' + list.map((o) =>
       '<button type="button" role="radio" aria-checked="' + (s[k] === o.id) + '" class="sw' + (colors ? ' color' : '') + (!colors && o.a ? ' tint' : '') + (s[k] === o.id ? ' on' : '') + '" data-action="avSet" data-k="' + k + '" data-v="' + o.id + '"' +
       (colors ? ' style="--sw:' + o.hex + '" aria-label="' + esc(o.label) + '"><span></span>' : (o.a ? ' style="--sw:' + o.a + '">' : '>') + esc(o.label)) + '</button>').join('') + '</div>';
-    return '<h1 class="page-title">🎨 きせかえ</h1>' +
+    return '<h1 class="page-title">' + ic('palette', 'h-ic') + ' きせかえ</h1>' +
       '<section class="stage small" style="--bg-a:' + bg.a + ';--bg-b:' + bg.b + '"><div class="av-btn">' + A.html(pet, { size: 160, label: pet.name + 'のアバター' }) + '</div><div class="stage-name"><h1>' + esc(pet.name) + '</h1></div></section>' +
       '<section class="card avatar-edit">' +
       (A.LOOKS[pet.species] && A.LOOKS[pet.species].length > 1 ? '<h2>すがた</h2>' + lookSw(pet, A, s) : '') +
@@ -3004,7 +3006,7 @@
       (s.acc !== 'none' ? '<h2>' + (s.acc === 'crown' ? '宝石の色' : 'アクセサリーの色') + '</h2>' + sw('accColor', A.COLORS, true) : '')) +
       '<h2>はいけい</h2>' + sw('bg', A.BG) + '</section>' +
       '<button type="button" class="btn primary block" data-nav="home">できた！</button>' +
-      '<button type="button" class="btn ghost block" data-action="shareAvatar">📸 この子をじまんする</button>';
+      '<button type="button" class="btn ghost block" data-action="shareAvatar">' + ic('camera') + ' この子をじまんする</button>';
   }
 
   /* じまん画像：アバター・名前・レベル・連続記録だけを載せる（健康の情報は入れない） */
@@ -3039,13 +3041,13 @@
     const breeds = Object.keys(C.BREEDS[sp] || {});
     const g = C.get(sp, guideSel.breed);
     const sLabel = speciesOf(sp).label;
-    let html = '<h1 class="page-title">📗 飼い方のめやす</h1>';
+    let html = '<h1 class="page-title">' + ic('guide', 'h-ic') + ' 飼い方のめやす</h1>';
     html += '<section class="card"><div class="guide-pick"><label>動物<select data-guide="species">' + optionsHtml(D.SPECIES, sp) + '</select></label>' +
       '<label>品種<select data-guide="breed">' + optionsHtml(breeds.map((b) => ({ id: b, label: b })), guideSel.breed, '（動物の基本だけ見る）') + '</select></label></div>' +
       (pet ? '<p class="small muted">はじめは「' + esc(pet.name) + '」の種類・品種を表示しています。</p>' : '') + '</section>';
-    const rows = [['🌡️', '温度', g.temp], ['💧', '湿度', g.humid], ['🍚', 'ごはん', g.food], ['🛏️', '寝床・住まい', g.bed], ['🐾', '習性', g.habit]];
+    const rows = [['temp', '温度', g.temp], ['water', '湿度', g.humid], ['bowl', 'ごはん', g.food], ['bed', '寝床・住まい', g.bed], ['🐾', '習性', g.habit]];
     html += '<section class="card guide-env"><h2>' + esc(speciesOf(sp).emoji + ' ' + (guideSel.breed || sLabel)) + 'の基本の環境（おすすめ）</h2><dl class="guide-dl">' +
-      rows.map((r) => '<div><dt><span aria-hidden="true">' + r[0] + '</span>' + esc(r[1]) + '</dt><dd>' + esc(r[2]) + '</dd></div>').join('') + '</dl></section>';
+      rows.map((r) => '<div><dt><span class="care-ic" aria-hidden="true">' + ic(r[0]) + '</span>' + esc(r[1]) + '</dt><dd>' + esc(r[2]) + '</dd></div>').join('') + '</dl></section>';
     if (g.breed) {
       html += '<section class="card guide-breed"><h2>' + esc(guideSel.breed) + 'について</h2>' +
         '<p><strong>原産・ルーツ：</strong>' + esc(g.breed.origin) + '</p><p><strong>歴史：</strong>' + esc(g.breed.history) + '</p>' +
@@ -3062,8 +3064,8 @@
   function renderLegal() { return PG ? PG.legalHtml() : ''; }
   function renderPlans() { return '<h1 class="page-title">💎 プラン</h1>' + plansHtml(); }
   function upsellHtml(kind) {
-    const t = kind === 'family' ? ['👪', 'ファミリープラン（準備中）なら、家族4人で記録を自動で共有できます。'] : ['💎', 'プロプラン（準備中）なら、AIがフードの写真から成分を読み取り、毎日のごはんを見守ります。'];
-    return '<button type="button" class="upsell" data-nav="plans"><span aria-hidden="true">' + t[0] + '</span><span>' + esc(t[1]) + '</span><span class="chev" aria-hidden="true">›</span></button>';
+    const t = kind === 'family' ? [ic('family'), 'ファミリープラン（準備中）なら、家族4人で記録を自動で共有できます。'] : [ic('star'), 'プロプラン（準備中）なら、AIがフードの写真から成分を読み取り、毎日のごはんを見守ります。'];
+    return '<button type="button" class="upsell" data-nav="plans"><span class="nr-ic" aria-hidden="true">' + t[0] + '</span><span>' + esc(t[1]) + '</span><span class="chev" aria-hidden="true">›</span></button>';
   }
 
   /* 広告枠（無料プランだけ・必ず「PR」表示・命に関わる画面やAIの結果には出さない） */

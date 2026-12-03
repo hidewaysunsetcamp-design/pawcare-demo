@@ -1117,6 +1117,22 @@ html:not([data-theme=light]) { --av-filter: brightness(1.85) saturate(1.05); }
 
 
 
+
+/* v1.26：絵文字をやめて単色SVGにそろえた分の大きさ・色 */
+.h-ic { width: 1.15em; height: 1.15em; vertical-align: -.17em; margin-right: .28em; color: var(--brand); }
+.emergency-title .h-ic { color: var(--danger); }
+.tile-ic { display: grid; place-items: center; margin: 0 auto 4px; color: var(--brand); }
+.tile-ic svg { width: 26px; height: 26px; }
+.nr-ic { display: grid; place-items: center; flex: none; color: var(--brand); }
+.nr-ic svg { width: 22px; height: 22px; }
+.streak-chip svg { width: 17px; height: 17px; vertical-align: -.2em; color: var(--coral-dark); }
+.icon-pill svg { width: 21px; height: 21px; color: var(--brand); }
+.btn svg.ic { width: 1.05em; height: 1.05em; vertical-align: -.16em; margin-right: .3em; }
+.cel-n svg { width: 24px; height: 24px; vertical-align: -.18em; color: var(--coral); }
+.moshimo-head svg { width: 18px; height: 18px; vertical-align: -.16em; margin-right: .2em; }
+.upsell .nr-ic svg { width: 20px; height: 20px; }
+html:not([data-theme=light]) .streak-chip svg { color: var(--coral); }
+
 /* v2：下のタブは5つ（ホーム／記録／問診／うちの子／緊急）。設定はヘッダーの歯車へ */
 .nav-em.active, .nav-em.active .ico svg { color: var(--danger); }
 .header-set { background: none; border: 0; padding: 6px; margin-left: 2px; color: var(--muted); display: grid; place-items: center; min-width: 40px; min-height: 40px; }
