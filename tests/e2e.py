@@ -153,6 +153,56 @@ def run(device_name):
             t = page.inner_text(sel)
             check(f'[{tag}] {v} の見出しが単色アイコン', page.locator(sel + ' svg').count() >= 1 and not [e for e in '🩺🪪📘🏥🍚📗🚨' if e in t], t)
         page.goto(URL + '#/home'); wait_rendered(page)
+        # ---------- v1.27 アカウントと課金 ----------
+        page.route(re.compile(r'https://api\.kotopost\.jp/.*'), lambda r: r.fulfill(status=200, content_type='application/json', body='{"sent":true}'))
+        # 事業者の情報が空のあいだは、申し込みの導線を出さない
+        page.goto(URL + '#/account'); wait_rendered(page)
+        check(f'[{tag}] 事業者の情報が空なら申し込みは出さない（準備中）', page.locator('form[data-form=acLogin]').count() == 0 and '準備中' in page.inner_text('#app'))
+        page.goto(URL + '#/plans'); wait_rendered(page)
+        check(f'[{tag}] 事業者の情報が空ならプラン画面にも申し込みを出さない', page.locator('[data-action=acBuy]').count() == 0)
+        # 以降は、事業者の情報が入ったときの動きを確かめる
+        page.evaluate("() => { const o = window.PAWCARE_PAGES.OWNER; o.name = 'テスト事業者'; o.address = '東京都テスト区1-1'; o.phone = '03-0000-0000'; }")
+        page.goto(URL + '#/account'); wait_rendered(page)
+        check(f'[{tag}] アカウント：メールでログインの欄が出る', page.locator('form[data-form=acLogin] input[name=email]').count() == 1)
+        check(f'[{tag}] アカウント：健康の記録は端末だけと書いてある', '端末の中だけ' in page.inner_text('#app'))
+        page.fill('form[data-form=acLogin] input[name=email]', 'test@example.com')
+        page.click('form[data-form=acLogin] button[type=submit]'); page.wait_for_timeout(500)
+        check(f'[{tag}] アカウント：リンクを送ったことを知らせる', page.locator('#sheet').is_visible() and 'メール' in page.inner_text('#sheetTitle'))
+        page.click('#sheet [data-close-sheet] >> nth=0'); page.wait_for_timeout(200)
+        page.goto(URL + '#/plans'); wait_rendered(page)
+        check(f'[{tag}] プラン：申し込みは月額・年額の2つ（プロのみ）', page.locator('[data-action=acBuy]').count() == 2 and page.locator('[data-action=acBuy][data-plan=pro]').count() == 2)
+        check(f'[{tag}] プラン：ファミリーは準備中のまま', '準備中' in page.inner_text('.plan-family'))
+        page.click('[data-action=acBuy][data-period=month]'); page.wait_for_timeout(300)
+        buy = page.inner_text('#sheet')
+        for word in ['480円（税込）', '自動で決済', 'すぐに使えます', 'いつでも解約', '日割りの返金はありません']:
+            check(f'[{tag}] 最終確認に「{word}」がある（特商法）', word in buy, buy[:120])
+        check(f'[{tag}] 最終確認：カード番号は受け取らないと書いてある', 'カード番号を受け取りません' in buy)
+        page.click('#sheet button:has-text("やめる")'); page.wait_for_selector('#sheet', state='hidden')
+        # 壊れた保存値を無視する
+        page.evaluate("""() => { const d = JSON.parse(localStorage.getItem('pawcare.v1'));
+          d.settings.account = { email: 123, session: {}, ent: { plan: '<img src=x>', exp: 'x' }, at: 'y' }; localStorage.setItem('pawcare.v1', JSON.stringify(d)); }""")
+        page.reload(); wait_rendered(page)
+        page.evaluate("() => { const o = window.PAWCARE_PAGES.OWNER; o.name = 'テスト事業者'; o.address = '東京都テスト区1-1'; o.phone = '03-0000-0000'; }")
+        page.goto(URL + '#/account'); wait_rendered(page)
+        check(f'[{tag}] 壊れたアカウントの値は無視して無料プランに戻す',
+              page.locator('form[data-form=acLogin]').count() == 1 and page.locator('#app img[src=x]').count() == 0)
+        # プロの札があるときは広告を出さない
+        page.evaluate("""() => { const d = JSON.parse(localStorage.getItem('pawcare.v1'));
+          d.settings.account = { email: 'a@b.jp', session: 's', at: Math.floor(Date.now()/1000), ent: { plan: 'pro', status: 'active', periodEnd: Math.floor(Date.now()/1000) + 86400*30, exp: Math.floor(Date.now()/1000) + 86400*7 } };
+          localStorage.setItem('pawcare.v1', JSON.stringify(d)); }""")
+        page.goto(URL + '#/home'); page.reload(); wait_rendered(page)
+        check(f'[{tag}] プロのときは広告を出さない', page.locator('.ad-card').count() == 0)
+        page.goto(URL + '#/emergency'); wait_rendered(page)
+        check(f'[{tag}] 課金に関係なく緊急時の案内は出る', '緊急' in page.inner_text('#app'))
+        page.evaluate("""() => { const d = JSON.parse(localStorage.getItem('pawcare.v1'));
+          d.settings.account = { email: '', session: '', ent: null, at: 0 }; localStorage.setItem('pawcare.v1', JSON.stringify(d)); }""")
+        page.goto(URL + '#/legal'); page.reload(); wait_rendered(page)
+        lg = page.inner_text('#app')
+        check(f'[{tag}] 法務ページに特商法表記と有料プランの条件がある', '特定商取引法に基づく表記' in lg and '有料プランの利用条件' in lg)
+        check(f'[{tag}] 事業者名が空なら「販売しません」と断っている', '記入までは有料プランを販売しません' in lg)
+        page.unroute(re.compile(r'https://api\.kotopost\.jp/.*'))
+        page.goto(URL + '#/home'); page.reload(); wait_rendered(page)
+
         # 案2「＋」のクイックシート／案3 種類ごとの反応
         check(f'[{tag}] 案2 ホームに「＋」が出る', page.locator('#fab').is_visible())
         page.click('#fab'); page.wait_for_timeout(250)

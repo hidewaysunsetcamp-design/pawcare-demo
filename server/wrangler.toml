@@ -1,0 +1,22 @@
+name = "kotopost-api"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+# 本番で使うドメイン（Cloudflareにkotopost.jpを載せてから有効にする）
+# routes = [{ pattern = "api.kotopost.jp/*", custom_domain = true }]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "kotopost"
+database_id = "ここにwranglerが出すIDを貼る"
+
+[vars]
+APP_ORIGIN = "https://kotopost.jp"
+MAIL_FROM = "ことぽすと <no-reply@kotopost.jp>"
+PRICE_PRO_MONTH = "price_xxx"
+PRICE_PRO_YEAR = "price_xxx"
+PRICE_FAMILY_MONTH = "price_xxx"
+PRICE_FAMILY_YEAR = "price_xxx"
+
+# 秘密はここに書かない。wrangler secret put で入れる：
+#   STRIPE_SECRET_KEY / STRIPE_WEBHOOK_SECRET / RESEND_API_KEY / TOKEN_SECRET

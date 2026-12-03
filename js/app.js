@@ -9,7 +9,7 @@
   function catIcon(cat) { return I ? I.forCat(cat) : ''; }
   /* 絵文字のかわりに使う単色アイコン（v1.26） */
   function ic(name, cls) { return I ? I.svg(name, cls) : ''; }
-  const APP_VERSION = '1.26.0';
+  const APP_VERSION = '1.27.0';
   const RESEARCH_TERMS_V = 1; // 研究・開発への協力の説明文の版。文を変えたら上げる（同意はやり直し）
   const STORAGE_KEY = 'pawcare.v1';
 
@@ -94,7 +94,7 @@
       foods: [],
       visits: [],
       care: [],
-      settings: { activePetId: null, hospital: { name: '', phone: '', note: '' }, night: { name: '', phone: '', note: '' }, owner: { name: '', phone: '' }, backupContact: { name: '', relation: '', phone: '' }, lastBackupAt: null }
+      settings: { activePetId: null, hospital: { name: '', phone: '', note: '' }, night: { name: '', phone: '', note: '' }, owner: { name: '', phone: '' }, backupContact: { name: '', relation: '', phone: '' }, lastBackupAt: null, account: { email: '', session: '', ent: null, at: 0 } }
     };
   }
   let db = emptyDb();
@@ -119,7 +119,19 @@
     base.settings.theme = s.theme === 'light' ? 'light' : 'dark';
     const rc = s.research || {};
     base.settings.research = (rc.agreed === true && rc.v === RESEARCH_TERMS_V && typeof rc.at === 'string' && !isNaN(Date.parse(rc.at))) ? { agreed: true, at: rc.at, v: RESEARCH_TERMS_V } : { agreed: false, at: null, v: RESEARCH_TERMS_V };
-    /* 問診の下書き（v2案5）。保存データも「外から来た値」として形を確かめてから使う */
+    /* アカウント（v1.27）。保存データも外から来た値として形を確かめる */
+    const ac = s.account;
+    if (ac && typeof ac === 'object') {
+      const e = ac.ent, st = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+      base.settings.account = {
+        email: st(ac.email, 254), session: st(ac.session, 200),
+        at: typeof ac.at === 'number' && isFinite(ac.at) ? Math.round(ac.at) : 0,
+        ent: (e && typeof e === 'object' && (e.plan === 'pro' || e.plan === 'family' || e.plan === 'free'))
+          ? { plan: e.plan, status: st(e.status, 30), periodEnd: typeof e.periodEnd === 'number' ? Math.round(e.periodEnd) : 0, exp: typeof e.exp === 'number' ? Math.round(e.exp) : 0 }
+          : null
+      };
+    } else base.settings.account = { email: '', session: '', ent: null, at: 0 };
+    /* 問診の下書き（v2案5）。保存データも「外から来た値」として形を確かめて使う */
     const dr = s.ivDraft;
     if (dr && typeof dr === 'object' && typeof dr.step === 'number' && dr.step >= 1 && dr.step <= 9 &&
         dr.a && typeof dr.a === 'object' && typeof dr.at === 'string' && !isNaN(Date.parse(dr.at))) {
@@ -296,7 +308,7 @@
   /* ============================================================
    * ルーティング
    * ============================================================ */
-  const VIEWS = ['home', 'logs', 'interview', 'pets', 'emergency', 'settings', 'reminders', 'nutrition', 'card', 'visits', 'book', 'game', 'plans', 'guide', 'avatar', 'about', 'legal'];
+  const VIEWS = ['home', 'logs', 'interview', 'pets', 'emergency', 'settings', 'reminders', 'nutrition', 'card', 'visits', 'book', 'game', 'plans', 'guide', 'avatar', 'about', 'legal', 'account'];
   let currentView = 'home';
   let lastView = '';
   let isRerender = false;
@@ -307,7 +319,7 @@
     else render();
   }
   function viewFromHash() {
-    const v = (location.hash || '').replace(/^#\/?/, '');
+    const v = (location.hash || '').replace(/^#\/?/, '').split('?')[0];
     if (v.indexOf('view/') === 0) return 'view';
     if (v.indexOf('card/') === 0) return 'cardview';
     if (v.indexOf('import/') === 0) return 'import';
@@ -346,9 +358,9 @@
     });
     document.body.dataset.view = currentView;
     paintFab(currentView);
-    const navView = ['reminders', 'nutrition', 'card', 'visits', 'import', 'book', 'game', 'plans', 'guide', 'avatar', 'about', 'legal'].indexOf(currentView) >= 0 ? 'home' : currentView;
+    const navView = ['reminders', 'nutrition', 'card', 'visits', 'import', 'book', 'game', 'plans', 'guide', 'avatar', 'about', 'legal', 'account'].indexOf(currentView) >= 0 ? 'home' : currentView;
     document.querySelectorAll('.bottom-nav [data-nav]').forEach((b) => b.classList.toggle('active', b.dataset.nav === navView));
-    const fn = { home: renderHome, logs: renderLogs, interview: renderInterview, pets: renderPets, emergency: renderEmergency, settings: renderSettings, reminders: renderReminders, nutrition: renderNutrition, view: renderSharedView, card: renderCard, cardview: renderCardView, visits: renderVisits, import: renderImport, book: renderBook, game: renderGame, plans: renderPlans, guide: renderGuide, avatar: renderAvatar, about: renderAbout, legal: renderLegal }[currentView];
+    const fn = { home: renderHome, logs: renderLogs, interview: renderInterview, pets: renderPets, emergency: renderEmergency, settings: renderSettings, reminders: renderReminders, nutrition: renderNutrition, view: renderSharedView, card: renderCard, cardview: renderCardView, visits: renderVisits, import: renderImport, book: renderBook, game: renderGame, plans: renderPlans, guide: renderGuide, avatar: renderAvatar, about: renderAbout, legal: renderLegal, account: renderAccount }[currentView];
     if (CALM_VIEWS.indexOf(currentView) >= 0) stopCelebrations();
     else if (currentView !== lastView) { const c = document.getElementById('celebrate'); if (c) c.remove(); document.querySelectorAll('.confetti').forEach((x) => x.remove()); }
     $app.innerHTML = fn() + (PG && currentView !== 'emergency' ? PG.footerHtml() : '');
@@ -1449,6 +1461,10 @@
     html += '<section class="card"><h2>' + ic('card', 'h-ic') + ' もしもカード・受診の記録・健康手帳</h2><div class="form-actions"><button type="button" class="btn ghost block" data-nav="card">もしもカード</button><button type="button" class="btn ghost block" data-nav="book">📘 健康手帳</button><button type="button" class="btn ghost block" data-nav="visits">受診の記録</button></div></section>';
     html += '<section class="card"><h2>' + ic('clock', 'h-ic') + ' 予定・リマインダー</h2><p class="muted small">ワクチン・服薬・予防薬などの予定を管理し、スマホのカレンダーに登録して通知を受け取れます。</p><button type="button" class="btn ghost block" data-nav="reminders">予定を管理する</button></section>';
     html += '<section class="card"><h2>🔊 音と振動</h2><label class="check-row"><input type="checkbox" data-action-change="toggleSound"' + (soundOn() ? ' checked' : '') + '><span>記録したときに短い音を鳴らす</span></label><label class="check-row"><input type="checkbox" data-action-change="toggleHaptic"' + (hapticOn() ? ' checked' : '') + '><span>記録したときに軽く振動する</span></label><p class="muted small">音はマナーモードでは鳴らないことがあります。振動はAndroidと、iPhone（iOS 18以降）で使えます。</p></section>';
+    html += '<section class="card"><h2>' + ic('card', 'h-ic') + ' アカウント・プラン</h2>' +
+      '<p class="muted small">' + (!billingOpen() ? '有料プランは準備中です。いまの機能はログインなしでお使いいただけます。' : signedIn() ? esc(account().email) + '（' + (currentPlan() === 'free' ? '無料' : currentPlan() === 'pro' ? 'プロ' : 'ファミリー') + 'プラン）' : 'ログインしていません（無料プランでお使いいただけます）') + '</p>' +
+      '<div class="form-actions">' + (billingOpen() ? '<button type="button" class="btn ghost block" data-nav="account">' + (signedIn() ? 'アカウントを見る' : 'メールでログイン') + '</button>' : '') +
+      '<button type="button" class="btn ghost block" data-nav="plans">料金プラン</button></div></section>';
     html += '<section class="card"><h2>' + ic('palette', 'h-ic') + ' 見た目</h2>' +
       '<p class="small">標準は暗い配色です。明るい配色にも切り替えられます。</p>' +
       '<div class="choice-list row three">' +
@@ -2970,14 +2986,101 @@
   /* ============================================================
    * 料金プラン（ADR-012）。課金はクラウド化のあと。今は案内と準備中の表示だけ
    * ============================================================ */
+  /* 定期購入の最終確認（特定商取引法 第12条の6）で必ず出す内容 */
+  const PLAN_PRICE = {
+    pro: { month: { yen: 480, label: '月480円（税込）', cycle: '1か月ごと' }, year: { yen: 4800, label: '年4,800円（税込）', cycle: '1年ごと' } },
+    family: { month: { yen: 780, label: '月780円（税込）', cycle: '1か月ごと' }, year: { yen: 7800, label: '年7,800円（税込）', cycle: '1年ごと' } }
+  };
   const PLANS = [
     { id: 'free', name: '無料', price: '0円', note: '命に関わる機能は、ずっと無料です', items: ['毎日の記録・ワンタップ記録', '緊急時の案内・電話の読み上げメモ', '病院に渡すQRの要点', 'もしもカード・問診メモ', 'ごはんチェック（計算）', '健康手帳（直近3か月）'] },
     { id: 'pro', name: 'プロ', price: '月480円（年4,800円）', note: 'AIの栄養管理で、毎日のごはんを見守る', items: ['無料プランのすべて', 'AIの栄養管理（フードの写真から成分を読み取り・月30回まで）', '体重目標の見守り・補える食品タイプの提案', 'AIの問診補助（追加の質問・要点の整理）', '月1回の振り返りレポート', '健康手帳のフル版', '広告なし'] },
     { id: 'family', name: 'ファミリー', price: '月780円（年7,800円）', note: '家族4人で、同じ子を一緒に見守る', items: ['プロのすべて', '家族4人で共有（自動で同期）', '服薬の担当を決める・家族へのお知らせ', '広告なし'] }
   ];
+  /* プランごとの申し込みボタン。売るのは今のところプロだけ（ファミリーは同期の設計が先） */
+  function planBuyHtml(id) {
+    if (id === 'free') return '';
+    if (!billingOpen()) return '';
+    if (id !== 'pro') return '<p class="muted small">準備中です。先行販売はプロプランのみです。</p>';
+    if (currentPlan() === 'pro') return '<p class="tag ok">ご利用中です</p><button type="button" class="btn ghost block" data-action="acPortal">解約・お支払いの変更</button>';
+    return '<div class="btn-row"><button type="button" class="btn primary" data-action="acBuy" data-plan="pro" data-period="month">月額ではじめる</button>' +
+      '<button type="button" class="btn ghost" data-action="acBuy" data-plan="pro" data-period="year">年額ではじめる</button></div>' +
+      '<p class="muted small">自動で更新されます。いつでもアプリから解約できます。</p>';
+  }
+  /* アカウント画面（v1.27）：メールでログイン・いまのプラン・解約 */
+  let exchanging = false;
+  function renderAccount() {
+    const q = (location.hash.split('?')[1] || '');
+    const a = account();
+    /* メールのリンクから戻ってきたとき：合言葉をログインの札に替える */
+    const m = /(?:^|&)c=([^&]+)/.exec(q);
+    if (m && AC && !exchanging) {
+      exchanging = true;
+      AC.exchange(decodeURIComponent(m[1])).then((res) => {
+        applyAuth(res);
+        history.replaceState(null, '', location.pathname + location.search + '#/account');
+        toast('ログインしました');
+      }).catch((err) => {
+        history.replaceState(null, '', location.pathname + location.search + '#/account?e=expired');
+        if (err && err.code === 'offline') toast('いまサーバーにつながりません');
+      }).then(() => { exchanging = false; rerender(); });
+      return '<h1 class="page-title">アカウント</h1><section class="card"><p>確認しています…</p></section>';
+    }
+    if (signedIn()) refreshEntitlement(/(?:^|&)paid=1/.test(q));
+    const plan = currentPlan();
+    let html = '<h1 class="page-title">' + ic('card', 'h-ic') + ' アカウント</h1>';
+    if (!billingOpen()) {
+      return html + '<section class="card"><h2>準備中です</h2>' +
+        '<p>有料プランはまだ受け付けていません。いまの機能は、ログインなしでそのままお使いいただけます。</p>' +
+        '<p class="muted small">ことぽすとは、記録を端末の中だけに残す作りです。有料プランを始めても、健康の記録をサーバーに送ることはありません。</p>' +
+        '<button type="button" class="btn ghost block" data-nav="plans">料金プランを見る</button></section>';
+    }
+    if (/(^|&)e=expired/.test(q)) html += '<div class="alert warn">ログインのリンクの期限が切れています。もう一度お送りします。</div>';
+    if (/(^|&)paid=1/.test(q)) html += '<div class="alert ok">お申し込みありがとうございます。反映までに少し時間がかかることがあります。</div>';
+    if (!signedIn()) {
+      html += '<section class="card"><h2>メールでログイン</h2>' +
+        '<p class="muted small">パスワードはありません。入力したメールに、ログイン用のリンクをお送りします。機種を変えても、同じメールでプランを引き継げます。</p>' +
+        '<form data-form="acLogin"><label class="field"><span>メールアドレス</span>' +
+        '<input type="email" name="email" inputmode="email" autocomplete="email" required maxlength="254" value="' + esc(a.email) + '"></label>' +
+        '<button type="submit" class="btn primary block">ログインのリンクを送る</button></form>' +
+        '<p class="muted small">サーバーに保存するのは、メールアドレスとお支払いの状態だけです。<strong>ペットの健康の記録は、この端末の中だけ</strong>に残ります。</p></section>';
+    } else {
+      html += '<section class="card"><div class="row-between"><h2>' + esc(a.email) + '</h2><span class="tag' + (plan === 'free' ? '' : ' ok') + '">' +
+        (plan === 'pro' ? 'プロ' : plan === 'family' ? 'ファミリー' : '無料') + 'プラン</span></div>';
+      const e = a.ent;
+      if (e && e.periodEnd) {
+        const d = new Date(e.periodEnd * 1000);
+        html += '<p class="muted small">' + (e.status === 'canceled' ? '利用できるのは ' : '次のお支払いは ') + (d.getMonth() + 1) + '月' + d.getDate() + '日' + (e.status === 'canceled' ? ' までです。' : ' の予定です。') + '</p>';
+      }
+      html += '<div class="form-actions">' +
+        (plan === 'free' ? '<button type="button" class="btn primary block" data-nav="plans">プランを見る</button>'
+          : '<button type="button" class="btn ghost block" data-action="acPortal">解約・お支払いの変更</button>') +
+        '<button type="button" class="btn ghost block" data-action="acLogout">ログアウト</button></div></section>';
+    }
+    html += '<section class="card"><h2>よくある質問</h2>' +
+      '<details><summary>解約はどうしますか？</summary><p class="small">このページの「解約・お支払いの変更」から、いつでも解約できます。解約しても、次の更新日までは使えます。日割りの返金はありません。</p></details>' +
+      '<details><summary>機種を変えたら？</summary><p class="small">新しい端末で同じメールでログインすれば、プランは引き継がれます。<strong>記録そのものは引き継がれません</strong>（端末の中にしかないため）。設定の「バックアップ」で書き出して、新しい端末で読み込んでください。</p></details>' +
+      '<details><summary>ログインしないと使えませんか？</summary><p class="small">いいえ。無料の機能と、緊急時の案内など命に関わる機能は、ログインなしでこれまでどおり使えます。</p></details></section>';
+    return html;
+  }
+  /* 申し込みの最終確認（特定商取引法 第12条の6）。これを出してからStripeへ送る */
+  function openBuyConfirm(plan, period) {
+    const pr = (PLAN_PRICE[plan] || {})[period];
+    if (!pr) return;
+    const name = plan === 'pro' ? 'プロプラン' : 'ファミリープラン';
+    openSheet('お申し込みの内容', '<dl class="kp-dl buy-dl">' +
+      '<dt>内容</dt><dd>' + esc(name) + '（' + esc(pr.cycle) + 'の自動更新）</dd>' +
+      '<dt>料金</dt><dd><strong>' + esc(pr.label) + '</strong></dd>' +
+      '<dt>支払い時期・方法</dt><dd>お申し込み時にクレジットカードで決済し、以降は' + esc(pr.cycle) + 'に同じ額を自動で決済します。</dd>' +
+      '<dt>いつから使えるか</dt><dd>決済が完了した時点からすぐに使えます。</dd>' +
+      '<dt>解約</dt><dd>アプリの「アカウント」からいつでも解約できます。解約しても期間の終わりまで使えます。<strong>日割りの返金はありません。</strong></dd>' +
+      '<dt>価格の変更</dt><dd>変更するときは、事前にアプリとメールでお知らせします。</dd>' +
+      '</dl><p class="muted small">カード番号はStripe（ストライプ）社の画面で入力します。ことぽすとはカード番号を受け取りません。</p>' +
+      '<button type="button" class="btn primary block" data-action="acCheckout" data-plan="' + esc(plan) + '" data-period="' + esc(period) + '">この内容で申し込む</button>' +
+      '<button type="button" class="btn ghost block" data-close-sheet>やめる</button>');
+  }
   function plansHtml() {
     return '<div class="plans">' + PLANS.map((p) => '<section class="card plan plan-' + p.id + '"><div class="row-between"><h2>' + esc(p.name) + '</h2>' + (p.id === 'free' ? '<span class="tag">利用中</span>' : '<span class="tag warn">準備中</span>') + '</div>' +
-      '<p class="plan-price">' + esc(p.price) + '</p><p class="muted small">' + esc(p.note) + '</p><ul class="plan-items">' + p.items.map((i) => '<li>' + esc(i) + '</li>').join('') + '</ul></section>').join('') + '</div>' +
+      '<p class="plan-price">' + esc(p.price) + '</p><p class="muted small">' + esc(p.note) + '</p><ul class="plan-items">' + p.items.map((i) => '<li>' + esc(i) + '</li>').join('') + '</ul>' + planBuyHtml(p.id) + '</section>').join('') + '</div>' +
       '<p class="notice-small">プロ・ファミリーは準備中です（クラウドファンディングでの先行受付を予定しています）。価格は予定で、変わることがあります。<br>AIは病気の診断や治療の指示はしません。</p>';
   }
   /* すがたの選択（v1.24）：絵そのものを見て選べるようにする */
@@ -3076,7 +3179,57 @@
     const a = ads[(new Date().getDate()) % ads.length];
     return '<a class="card ad-card" href="' + esc(a.url) + '" target="_blank" rel="sponsored noopener noreferrer"><span class="ad-label">PR</span><span class="ad-title">' + esc(a.title) + '</span><span class="muted small">' + esc(a.text || '') + '</span><span class="ad-sponsor">提供：' + esc(a.sponsor || '') + '</span></a>';
   }
-  function currentPlan() { return 'free'; /* 課金の実装まではすべて無料プラン */ }
+  /* ============================================================
+   * アカウントと課金（v1.27）
+   * ・サーバーが持つのは「このメールの人のプラン」だけ。健康の記録は送らない。
+   * ・札（エンタイトルメント）は控え。切れても無料の機能と命に関わる機能は必ず使える。
+   * ============================================================ */
+  const AC = window.PAWCARE_ACCOUNT;
+  const ENT_GRACE_DAYS = 14;   /* 圏外が続いても、この日数までは前の札で使える */
+  /* 事業者の情報（氏名・所在地・電話）が入るまで、申し込みの導線は出さない。
+   * 特定商取引法の表記がそろっていない状態で売り始めないための歯止め。 */
+  function billingOpen() {
+    const o = PG && PG.OWNER;
+    return !!(AC && o && o.name && o.address && o.phone);
+  }
+  function account() { return (db.settings && db.settings.account) || { email: '', session: '', ent: null, at: 0 }; }
+  function signedIn() { return !!account().session; }
+  function currentPlan() {
+    const a = account();
+    const e = a.ent;
+    if (!e || (e.plan !== 'pro' && e.plan !== 'family')) return 'free';
+    const t = Math.floor(Date.now() / 1000);
+    if (e.exp && t > e.exp + ENT_GRACE_DAYS * 86400) return 'free';
+    return e.plan;
+  }
+  function isPaid() { return currentPlan() !== 'free'; }
+  function saveAccount(patch) {
+    return commit(() => {
+      const a = Object.assign({ email: '', session: '', ent: null, at: 0 }, db.settings.account || {}, patch);
+      db.settings.account = a;
+    });
+  }
+  function applyAuth(res) {
+    const e = res && res.entitlement;
+    return saveAccount({
+      email: String((res && res.email) || ''),
+      session: String((res && res.session) || ''),
+      ent: e ? { plan: e.plan, status: e.status, periodEnd: e.periodEnd || 0, exp: e.exp || 0 } : null,
+      at: Math.floor(Date.now() / 1000)
+    });
+  }
+  /* 1日に1回、静かに札を更新する（失敗しても何も言わない） */
+  let refreshing = false;
+  function refreshEntitlement(force) {
+    const a = account();
+    if (!AC || !a.session || refreshing) return;
+    const t = Math.floor(Date.now() / 1000);
+    if (!force && a.at && t - a.at < 86400) return;
+    refreshing = true;
+    AC.refresh(a.session).then((res) => { applyAuth(res); rerender(); })
+      .catch((err) => { if (err && err.status === 401) saveAccount({ session: '', ent: null }); })
+      .then(() => { refreshing = false; });
+  }
 
   /* ============================================================
    * イベント処理
@@ -3101,6 +3254,32 @@
       })) { toast('削除しました'); rerender(); }
     },
     selectPet: (el) => { if (commit(() => { db.settings.activePetId = el.dataset.id; })) rerender(); },
+    acBuy: (el) => openBuyConfirm(el.dataset.plan, el.dataset.period),
+    acCheckout: (el) => {
+      if (!AC) return;
+      if (!signedIn()) { closeSheet(); toast('先にメールでログインしてください'); go('account'); return; }
+      el.disabled = true; el.textContent = 'お支払いの画面を開いています…';
+      AC.checkout(account().session, el.dataset.plan, el.dataset.period)
+        .then((r) => { if (r && /^https:\/\/(checkout\.stripe\.com|billing\.stripe\.com)\//.test(r.url)) location.href = r.url; else toast('お支払いの画面を開けませんでした'); })
+        .catch((err) => {
+          el.disabled = false; el.textContent = 'この内容で申し込む';
+          toast(err && err.status === 401 ? 'もう一度ログインしてください' : 'いまお申し込みできません。時間をおいてお試しください');
+        });
+    },
+    acPortal: (el) => {
+      if (!AC || !signedIn()) { go('account'); return; }
+      el.disabled = true;
+      AC.portal(account().session)
+        .then((r) => { if (r && /^https:\/\/billing\.stripe\.com\//.test(r.url)) location.href = r.url; else toast('画面を開けませんでした'); })
+        .catch(() => { el.disabled = false; toast('いま開けません。時間をおいてお試しください'); });
+    },
+    acLogout: () => {
+      const a = account();
+      if (AC && a.session) AC.logout(a.session).catch(() => {});
+      saveAccount({ session: '', ent: null, at: 0 });
+      toast('ログアウトしました');
+      rerender();
+    },
     quickSheet: () => openQuickSheet(),
     quick: (el) => {
       const pet = activePet();
@@ -3346,6 +3525,19 @@
     else if (type === 'visit') saveVisitForm(form);
     else if (type === 'handoff') createHandoff(form);
     else if (type === 'care') saveCareForm(form);
+    else if (type === 'acLogin') {
+      const email = String(form.email.value || '').trim();
+      if (!AC) { toast('この版では受け付けできません'); return; }
+      const btn = form.querySelector('button[type=submit]');
+      if (btn) { btn.disabled = true; btn.textContent = '送信中…'; }
+      AC.requestLogin(email).then(() => {
+        openSheet('メールをお送りしました', '<p>' + esc(email) + ' に、ログイン用のリンクを送りました。<strong>15分以内</strong>にリンクを開いてください。</p>' +
+          '<p class="muted small">届かないときは、迷惑メールのフォルダもご確認ください。</p><button type="button" class="btn primary block" data-close-sheet>閉じる</button>');
+        saveAccount({ email: email });
+      }).catch((err) => {
+        toast(err && err.code === 'too_many' ? '少し時間をおいてから、もう一度お試しください' : err && err.code === 'offline' ? 'いまサーバーにつながりません' : 'メールアドレスをご確認ください');
+      }).then(() => { if (btn) { btn.disabled = false; btn.textContent = 'ログインのリンクを送る'; } });
+    }
     else if (type === 'daily') {
       const p = activePet(); if (!p) return;
       const q = D.QUICK[p.species] || D.QUICK.other;
