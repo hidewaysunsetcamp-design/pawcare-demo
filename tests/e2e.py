@@ -69,8 +69,12 @@ def run(device_name):
         wait_rendered(page)
         body = page.inner_text('body')
         check(f'[{tag}] アプリ画面が表示される（コード文字列ではない）', 'ことぽすと' in body and '<!DOCTYPE' not in body and '!doctype' not in body.lower())
-        check(f'[{tag}] 初回はようこそ画面', 'ようこそ' in body)
+        # v1.20 はじめての人はサービスの紹介ページに着地する
+        check(f'[{tag}] 初回は紹介ページ', page.evaluate('location.hash') == '#/about' and 'ちゃんと届ける' in body)
         page.screenshot(path=f'{SHOT}/{tag}-01-welcome.png', full_page=True)
+        page.evaluate('location.hash="#/home"')
+        wait_rendered(page)
+        check(f'[{tag}] ホームはようこそ画面', 'ようこそ' in page.inner_text('body'))
 
         # ペット登録（品種選択 + その他自由入力）
         page.click('text=＋ ペットを登録する')
@@ -188,6 +192,21 @@ def run(device_name):
         check(f'[{tag}] 危険な回答の案内は緊急度を判定しない中立的な表現', '緊急度' not in page.inner_text('.alert.danger >> nth=0'))
         page.screenshot(path=f'{SHOT}/{tag}-05-interview-danger.png', full_page=True)
         page.click('text=次へ')
+        # v1.20 紹介ページ・フッター・規約
+        page.evaluate('location.hash="#/about"'); wait_rendered(page)
+        ab = page.inner_text('#app')
+        check(f'[{tag}] 紹介ページに見出し・料金・無料の約束', 'ちゃんと届ける' in ab and '¥480' in ab and '緊急時の機能はずっと無料' in ab)
+        check(f'[{tag}] 紹介ページの有料プランは「準備中」のまま', ab.count('有料プランは準備中です') >= 2, ab.count('有料プランは準備中です'))
+        check(f'[{tag}] 紹介ページで診断をしないと明示', '診断や治療の判断は、必ず動物病院' in page.locator('#app').text_content())
+        page.evaluate('location.hash="#/legal"'); wait_rendered(page)
+        lg = page.inner_text('#app')
+        check(f'[{tag}] 規約ページに5つの項目', all(x in lg for x in ['運営者情報', '利用規約', 'プライバシーポリシー', 'お問い合わせ', '特定商取引法に基づく表記']))
+        check(f'[{tag}] 規約は下書きと明記', '下書き' in lg)
+        check(f'[{tag}] 運営者の氏名・住所は未記入のまま（オーナーが入れる）', lg.count('（準備中）') >= 3, lg.count('（準備中）'))
+        check(f'[{tag}] 全ページにフッターと運営情報への導線', page.locator('.pg-foot [data-nav=legal]').count() >= 3)
+        page.evaluate('location.hash="#/emergency"'); wait_rendered(page)
+        check(f'[{tag}] 緊急時だけはフッターを出さない', page.locator('.pg-foot').count() == 0)
+        page.evaluate('location.hash="#/interview"'); wait_rendered(page)
         # v1.19 追加の質問（答えに合わせて増える。病名は出さない）
         check(f'[{tag}] 追加の質問の画面が出る', '追加の質問' in page.inner_text('#app') and page.locator('.tq').count() > 0)
         qs = page.eval_on_selector_all('.tq legend', 'e=>e.map(x=>x.textContent)')
@@ -567,7 +586,7 @@ def run(device_name):
         # 新しい端末：最初の記録で勲章のお知らせ
         nctx = browser.new_context(**dev, locale='ja-JP', timezone_id='Asia/Tokyo')
         np_ = nctx.new_page(); np_.on('pageerror', lambda e: errors.append('game:' + str(e)))
-        np_.goto(URL); np_.wait_for_selector('.bottom-nav')
+        np_.goto(URL + '#/home'); np_.wait_for_selector('.bottom-nav')
         np_.click('text=＋ ペットを登録する'); np_.fill('input[name=name]', 'テン'); np_.click('form[data-form=pet] button[type=submit]'); np_.wait_for_timeout(300)
         np_.click('.quick-btn[data-cat=food]'); np_.wait_for_timeout(200)
         np_.click('#toast button:has-text("取消")') if False else None
@@ -587,7 +606,7 @@ def run(device_name):
         # ---------- ホームの緊急時：ふだんは出さず、誤食の記録があるときだけ ----------
         hctx = browser.new_context(**dev, locale='ja-JP', timezone_id='Asia/Tokyo')
         hp = hctx.new_page(); hp.on('pageerror', lambda e: errors.append('home:' + str(e)))
-        hp.goto(URL); hp.wait_for_selector('.bottom-nav')
+        hp.goto(URL + '#/home'); hp.wait_for_selector('.bottom-nav')
         hp.click('text=＋ ペットを登録する'); hp.fill('input[name=name]', 'ハナ'); hp.click('form[data-form=pet] button[type=submit]'); hp.wait_for_timeout(300)
         check(f'[{tag}] ふだんのホームに大きな緊急時の案内は出ない', hp.locator('#app .home-danger, #app .emergency-card').count() == 0 and hp.locator('.header-emergency').is_visible())
         hp.click('.quick-btn[data-cat=ingest]'); hp.wait_for_timeout(200)
@@ -693,7 +712,7 @@ def run_v11(device_name):
         tag = device_name.split()[0]
         ios = 'iPhone' in device_name
 
-        page.goto(URL)
+        page.goto(URL + '#/home')
         wait_rendered(page)
         page.click('text=＋ ペットを登録する')
         page.fill('input[name=name]', 'ポチ')

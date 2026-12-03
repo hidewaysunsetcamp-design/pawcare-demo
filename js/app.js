@@ -4,7 +4,8 @@
 (function () {
   const D = window.PAWCARE_DATA;
   const T = window.PAWCARE_TRIAGE;
-  const APP_VERSION = '1.19.0';
+  const PG = window.PAWCARE_PAGES;
+  const APP_VERSION = '1.20.0';
   const RESEARCH_TERMS_V = 1; // 研究・開発への協力の説明文の版。文を変えたら上げる（同意はやり直し）
   const STORAGE_KEY = 'pawcare.v1';
 
@@ -270,7 +271,7 @@
   /* ============================================================
    * ルーティング
    * ============================================================ */
-  const VIEWS = ['home', 'logs', 'interview', 'pets', 'emergency', 'settings', 'reminders', 'nutrition', 'card', 'visits', 'book', 'game', 'plans', 'guide', 'avatar'];
+  const VIEWS = ['home', 'logs', 'interview', 'pets', 'emergency', 'settings', 'reminders', 'nutrition', 'card', 'visits', 'book', 'game', 'plans', 'guide', 'avatar', 'about', 'legal'];
   let currentView = 'home';
   let lastView = '';
   let isRerender = false;
@@ -303,6 +304,8 @@
       history.replaceState(null, '', location.pathname + location.search + '#/home');
       if (!db.pets.length) { loadSample(); return; }
     }
+    /* はじめて来た人（ペット未登録・行き先の指定なし）には、先にサービスの紹介を見せる */
+    if (!location.hash && !db.pets.length) { history.replaceState(null, '', location.pathname + location.search + '#/about'); }
     currentView = viewFromHash();
     document.querySelectorAll('.bottom-nav [data-nav]').forEach((b) => {
       const on = b.dataset.nav === currentView;
@@ -310,12 +313,12 @@
       if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
     document.body.dataset.view = currentView;
-    const navView = ['reminders', 'nutrition', 'card', 'visits', 'import', 'book', 'game', 'plans', 'guide', 'avatar'].indexOf(currentView) >= 0 ? 'home' : currentView;
+    const navView = ['reminders', 'nutrition', 'card', 'visits', 'import', 'book', 'game', 'plans', 'guide', 'avatar', 'about', 'legal'].indexOf(currentView) >= 0 ? 'home' : currentView;
     document.querySelectorAll('.bottom-nav [data-nav]').forEach((b) => b.classList.toggle('active', b.dataset.nav === navView));
-    const fn = { home: renderHome, logs: renderLogs, interview: renderInterview, pets: renderPets, emergency: renderEmergency, settings: renderSettings, reminders: renderReminders, nutrition: renderNutrition, view: renderSharedView, card: renderCard, cardview: renderCardView, visits: renderVisits, import: renderImport, book: renderBook, game: renderGame, plans: renderPlans, guide: renderGuide, avatar: renderAvatar }[currentView];
+    const fn = { home: renderHome, logs: renderLogs, interview: renderInterview, pets: renderPets, emergency: renderEmergency, settings: renderSettings, reminders: renderReminders, nutrition: renderNutrition, view: renderSharedView, card: renderCard, cardview: renderCardView, visits: renderVisits, import: renderImport, book: renderBook, game: renderGame, plans: renderPlans, guide: renderGuide, avatar: renderAvatar, about: renderAbout, legal: renderLegal }[currentView];
     if (CALM_VIEWS.indexOf(currentView) >= 0) stopCelebrations();
     else if (currentView !== lastView) { const c = document.getElementById('celebrate'); if (c) c.remove(); document.querySelectorAll('.confetti').forEach((x) => x.remove()); }
-    $app.innerHTML = fn();
+    $app.innerHTML = fn() + (PG && currentView !== 'emergency' ? PG.footerHtml() : '');
     window.scrollTo(0, 0);
     afterRender();
     if (currentView !== lastView && currentView !== 'emergency' && !isRerender) M.enter($app);
@@ -339,7 +342,8 @@
       html += '<section class="card welcome"><h1>ことぽすとへようこそ</h1>' +
         '<p>毎日の健康記録をつけておくと、体調が悪いときに動物病院へ正確に伝えられます。まずはペットを登録しましょう。</p>' +
         '<button type="button" class="btn primary block" data-action="newPet">＋ ペットを登録する</button>' +
-        '<button type="button" class="btn ghost block" data-action="loadSample">サンプルデータで試してみる</button></section>';
+        '<button type="button" class="btn ghost block" data-action="loadSample">サンプルデータで試してみる</button>' +
+        '<button type="button" class="btn ghost block" data-nav="about">ことぽすとについて（できること・料金）</button></section>';
       return html + localNotice;
     }
     /* 1. 緊急時は細い帯で常に見える位置に（ヘッダーの「緊急時」ボタンもある） */
@@ -2901,6 +2905,8 @@
     return html;
   }
 
+  function renderAbout() { return PG ? PG.aboutHtml() : ''; }
+  function renderLegal() { return PG ? PG.legalHtml() : ''; }
   function renderPlans() { return '<h1 class="page-title">💎 プラン</h1>' + plansHtml(); }
   function upsellHtml(kind) {
     const t = kind === 'family' ? ['👪', 'ファミリープラン（準備中）なら、家族4人で記録を自動で共有できます。'] : ['💎', 'プロプラン（準備中）なら、AIがフードの写真から成分を読み取り、毎日のごはんを見守ります。'];
