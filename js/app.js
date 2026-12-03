@@ -5,7 +5,9 @@
   const D = window.PAWCARE_DATA;
   const T = window.PAWCARE_TRIAGE;
   const PG = window.PAWCARE_PAGES;
-  const APP_VERSION = '1.20.0';
+  const I = window.PAWCARE_ICONS;
+  function catIcon(cat) { return I ? I.forCat(cat) : ''; }
+  const APP_VERSION = '1.22.1';
   const RESEARCH_TERMS_V = 1; // 研究・開発への協力の説明文の版。文を変えたら上げる（同意はやり直し）
   const STORAGE_KEY = 'pawcare.v1';
 
@@ -112,6 +114,7 @@
     base.settings.dailyTime = /^\d\d:\d\d$/.test(s.dailyTime || '') ? s.dailyTime : '';
     base.settings.sound = s.sound === 'off' ? 'off' : 'on';
     base.settings.haptic = s.haptic === 'off' ? 'off' : 'on';
+    base.settings.theme = s.theme === 'light' ? 'light' : 'dark';
     const rc = s.research || {};
     base.settings.research = (rc.agreed === true && rc.v === RESEARCH_TERMS_V && typeof rc.at === 'string' && !isNaN(Date.parse(rc.at))) ? { agreed: true, at: rc.at, v: RESEARCH_TERMS_V } : { agreed: false, at: null, v: RESEARCH_TERMS_V };
     base.settings.owner = Object.assign(base.settings.owner, s.owner || {});
@@ -239,7 +242,7 @@
     if (l.memo) detail += '<span class="log-memo">' + esc(l.memo) + '</span>';
     return '<li' + (swipe ? ' class="swipe-row"' : '') + '>' + (swipe ? '<button type="button" class="swipe-del" data-action="swipeDeleteLog" data-id="' + esc(l.id) + '" tabindex="-1">削除</button>' : '') + '<button type="button" class="log-item" data-action="editLog" data-id="' + esc(l.id) + '">' +
       '<span class="log-time">' + esc(l.datetime.slice(11, 16)) + '</span>' +
-      '<span class="log-dot" style="--c:' + c.color + '" aria-hidden="true">' + c.emoji + '</span>' +
+      '<span class="log-dot" style="--c:' + c.color + '" aria-hidden="true">' + catIcon(c.id) + '</span>' +
       '<span class="log-main"><span class="log-cat">' + esc(c.label) +
       (showPet && pet ? '<small class="log-pet">' + esc(pet.name) + '</small>' : '') + '</span>' + detail + '</span>' +
       '<span class="chev" aria-hidden="true">›</span></button></li>';
@@ -298,7 +301,14 @@
       dockObserver.observe(top);
     } else if (dock) dock.classList.add('show');
   }
+  /* ボトムナビのアイコンを1度だけ描く */
+  function paintNavIcons() {
+    if (!I) return;
+    document.querySelectorAll('.bottom-nav .ico[data-icon]').forEach((el) => { if (!el.firstChild) el.innerHTML = I.svg(el.dataset.icon); });
+  }
   function render() {
+    paintNavIcons();
+    applyTheme();
     /* デモ用リンク（#/demo）：まだデータがない端末ではサンプルデータを入れてホームを開く */
     if ((location.hash || '').replace(/^#\/?/, '') === 'demo') {
       history.replaceState(null, '', location.pathname + location.search + '#/home');
@@ -373,7 +383,7 @@
     const ds = dailyState(pet);
     html += '<section class="card quick-card"><h2>ワンタップで記録</h2><div class="quick-grid channels">';
     (D.QUICK[pet.species] || D.QUICK.other).map(categoryOf).forEach((c, n) => {
-      html += '<button type="button" class="quick-btn" data-action="quick" data-cat="' + c.id + '"' + (ds.goal.indexOf(c.id) >= 0 ? ' data-goal="' + (ds.done.indexOf(c.id) >= 0 ? 'done' : 'todo') + '"' : '') + ' style="--c:' + c.color + ';--n:' + n + '"><span aria-hidden="true">' + c.emoji + '</span>' + esc(c.id === 'ingest' ? '誤食かも' : c.label) + '<small class="qs">' + esc(quickStatText(pet.id, c.id)) + '</small></button>';
+      html += '<button type="button" class="quick-btn" data-action="quick" data-cat="' + c.id + '"' + (ds.goal.indexOf(c.id) >= 0 ? ' data-goal="' + (ds.done.indexOf(c.id) >= 0 ? 'done' : 'todo') + '"' : '') + ' style="--c:' + c.color + ';--n:' + n + '"><span class="qi" aria-hidden="true">' + catIcon(c.id) + '</span>' + esc(c.id === 'ingest' ? '誤食かも' : c.label) + '<small class="qs">' + esc(quickStatText(pet.id, c.id)) + '</small></button>';
     });
     html += '</div><button type="button" class="link" data-action="newLog">＋ 日時・メモを入力して記録</button></section>';
     /* そのほかの機能（体調が気になる・もしもカードなど）は、スクロールしすぎずに届く位置に */
@@ -436,7 +446,7 @@
       gaugeHtml(st.done.length, st.goal.length) +
       '<ul class="care-list">' + st.goal.map((c) => {
         const cat = categoryOf(c), done = st.done.indexOf(c) >= 0, l = done ? lastToday(c) : null;
-        return '<li><button type="button" class="care-row' + (done ? ' done' : '') + '" data-action="quick" data-cat="' + c + '"><span class="care-ic" aria-hidden="true">' + cat.emoji + '</span>' +
+        return '<li><button type="button" class="care-row' + (done ? ' done' : '') + '" data-action="quick" data-cat="' + c + '"><span class="care-ic" aria-hidden="true">' + catIcon(c) + '</span>' +
           '<span class="care-label">' + esc(cat.label) + (l ? '<small>' + esc(l.datetime.slice(11, 16)) + 'に記録</small>' : '') + '</span>' +
           '<span class="care-check" aria-label="' + (done ? '記録ずみ' : 'まだ') + '">' + (done ? '✓' : '') + '</span></button></li>';
       }).join('') + '</ul><button type="button" class="link small" data-action="editDaily">お世話の項目を変える</button></div>';
@@ -521,7 +531,7 @@
         note = '最後の記録は' + lastTxt + (c === 'weight' && last.value ? '（' + last.value + 'kg）' : '') + (nPrev && n7 !== nPrev ? '・記録は先週より' + Math.abs(n7 - nPrev) + '回' + (n7 > nPrev ? '多い' : '少ない') : '');
       }
       const cat = categoryOf(c);
-      return '<li><span class="wm-ic" aria-hidden="true">' + cat.emoji + '</span><span class="wm-main"><span class="wm-title">' + esc(cat.label) + 'の記録 <b>今週' + n7 + '回</b></span><small>' + esc(note) + '</small></span>' +
+      return '<li><span class="wm-ic" aria-hidden="true">' + catIcon(cat.id) + '</span><span class="wm-main"><span class="wm-title">' + esc(cat.label) + 'の記録 <b>今週' + n7 + '回</b></span><small>' + esc(note) + '</small></span>' +
         '<span class="wm-dots" aria-hidden="true">' + days.map((d) => '<i class="' + (set.has(d) ? 'on' : '') + '"></i>').join('') + '</span></li>';
     }).join('');
     return '<section class="card week-map"><div class="row-between"><h2>今週の記録</h2><span class="small muted">' + esc(wk[new Date(days[0] + 'T12:00').getDay()]) + '〜' + esc(wk[new Date(days[6] + 'T12:00').getDay()]) + '</span></div><ul class="wm-list">' + rows + '</ul></section>';
@@ -582,6 +592,12 @@
   let avReact = null;
   function soundOn() { return db.settings.sound !== 'off'; }
   function hapticOn() { return db.settings.haptic !== 'off'; }
+  /* 見た目：ダークが標準。明るい配色を選んだときだけ html に印を付ける */
+  function applyTheme() {
+    const light = db.settings.theme === 'light';
+    if (light) document.documentElement.dataset.theme = 'light';
+    else document.documentElement.removeAttribute('data-theme');
+  }
   function researchAgreed() { const r = db.settings.research; return !!(r && r.agreed && r.v === RESEARCH_TERMS_V); }
   function researchCardHtml() {
     const r = db.settings.research || {};
@@ -669,15 +685,21 @@
     if (logFilter.petId !== 'all' && !getPet(logFilter.petId)) logFilter.petId = 'all';
     const list = filteredLogs();
     let html = '<div class="row-between"><h1 class="page-title">健康記録</h1><button type="button" class="btn primary small" data-action="newLog">＋ 記録</button></div>';
-    html += '<section class="card filters"><div class="filter-grid">' +
-      '<label>ペット<select data-filter="petId"><option value="all">すべて</option>' + optionsHtml(db.pets.map((p) => ({ id: p.id, label: p.name })), logFilter.petId) + '</select></label>' +
-      '<label>カテゴリ<select data-filter="category"><option value="all">すべて</option>' + optionsHtml(D.CATEGORIES, logFilter.category) + '</select></label>' +
-      '<label class="span2">日付<input type="date" data-filter="date" value="' + esc(logFilter.date) + '"></label>' +
-      '</div>';
-    if (logFilter.petId !== 'all' || logFilter.date || logFilter.category !== 'all') {
-      html += '<button type="button" class="link" data-action="clearFilter">絞り込みを解除</button>';
+    /* v1.21 絞り込みは小さなチップに。記録の一覧をすぐ見られるようにする */
+    const chip = (kind, val, label, on) => '<button type="button" class="fchip' + (on ? ' active' : '') + '" aria-pressed="' + (on ? 'true' : 'false') +
+      '" data-action="setFilter" data-kind="' + kind + '" data-value="' + esc(val) + '">' + esc(label) + '</button>';
+    let chips = '';
+    if (db.pets.length > 1) {
+      chips += '<div class="fchips" role="group" aria-label="ペットで絞り込む">' + chip('petId', 'all', 'すべての子', logFilter.petId === 'all') +
+        db.pets.map((p) => chip('petId', p.id, p.name, logFilter.petId === p.id)).join('') + '</div>';
     }
-    html += '<p class="muted small">' + list.length + '件</p></section>';
+    chips += '<div class="fchips" role="group" aria-label="種類で絞り込む">' + chip('category', 'all', 'すべて', logFilter.category === 'all') +
+      D.CATEGORIES.map((c) => chip('category', c.id, c.label, logFilter.category === c.id)).join('') + '</div>';
+    const on = logFilter.petId !== 'all' || logFilter.date || logFilter.category !== 'all';
+    html += '<div class="filter-bar">' + chips +
+      '<div class="fchips end"><label class="fdate">日付<input type="date" data-filter="date" value="' + esc(logFilter.date) + '"></label>' +
+      '<span class="fcount">' + list.length + '件</span>' +
+      (on ? '<button type="button" class="link small" data-action="clearFilter">絞り込みを解除</button>' : '') + '</div></div>';
     html += groupedLogsHtml(list, logFilter.petId === 'all' && db.pets.length > 1, true);
     if (list.length) html += '<p class="small muted swipe-hint">記録を左にずらすと削除できます（あとで取り消せます）。</p>';
     if (list.length) {
@@ -1308,6 +1330,12 @@
     html += '<section class="card"><h2>🪪 もしもカード・受診の記録・健康手帳</h2><div class="form-actions"><button type="button" class="btn ghost block" data-nav="card">もしもカード</button><button type="button" class="btn ghost block" data-nav="book">📘 健康手帳</button><button type="button" class="btn ghost block" data-nav="visits">受診の記録</button></div></section>';
     html += '<section class="card"><h2>⏰ 予定・リマインダー</h2><p class="muted small">ワクチン・服薬・予防薬などの予定を管理し、スマホのカレンダーに登録して通知を受け取れます。</p><button type="button" class="btn ghost block" data-nav="reminders">予定を管理する</button></section>';
     html += '<section class="card"><h2>🔊 音と振動</h2><label class="check-row"><input type="checkbox" data-action-change="toggleSound"' + (soundOn() ? ' checked' : '') + '><span>記録したときに短い音を鳴らす</span></label><label class="check-row"><input type="checkbox" data-action-change="toggleHaptic"' + (hapticOn() ? ' checked' : '') + '><span>記録したときに軽く振動する</span></label><p class="muted small">音はマナーモードでは鳴らないことがあります。振動はAndroidと、iPhone（iOS 18以降）で使えます。</p></section>';
+    html += '<section class="card"><h2>🎨 見た目</h2>' +
+      '<p class="small">標準は暗い配色です。明るい配色にも切り替えられます。</p>' +
+      '<div class="choice-list row three">' +
+      [['dark', '暗い（標準）'], ['light', '明るい']].map((t) =>
+        '<label class="choice"><input type="radio" name="theme" value="' + t[0] + '"' + (db.settings.theme === t[0] ? ' checked' : '') +
+        ' data-action-change="setTheme"><span>' + t[1] + '</span></label>').join('') + '</div></section>';
     html += researchCardHtml();
     html += '<section class="card"><h2>🔔 毎日のお知らせ</h2><p class="muted small">' + (db.settings.dailyTime ? '毎日' + esc(db.settings.dailyTime) + 'に登録しました（カレンダーのお知らせ）。' : '毎日決まった時間に、記録のお知らせをカレンダーから受け取れます。') + '</p><button type="button" class="btn ghost block" data-action="dailyReminder">' + (db.settings.dailyTime ? '時間を変えて登録しなおす' : 'お知らせを設定する') + '</button></section>';
     html += '<section class="card"><h2>💾 バックアップ</h2><p class="muted small">すべてのデータ（ペット・記録・問診メモ・設定）を1つのファイルに書き出します。機種変更時はこのファイルを読み込んでください。</p>' +
@@ -1438,7 +1466,7 @@
     const pet = getPet(r.petId);
     const badge = st === 'overdue' ? '<span class="tag">予定日を過ぎています</span>' : st === 'today' ? '<span class="tag warn">今日</span>' : st === 'done' ? '<span class="tag">完了</span>' : '';
     return '<li class="rem-item rem-' + st + '"><button type="button" class="log-item" data-action="editReminder" data-id="' + esc(r.id) + '">' +
-      '<span class="log-dot" style="--c:#B43C06" aria-hidden="true">' + t.emoji + '</span>' +
+      '<span class="log-dot" style="--c:#C2430F" aria-hidden="true">' + t.emoji + '</span>' +
       '<span class="log-main"><span class="log-cat">' + esc(r.title || t.label) + ' ' + badge + '</span>' +
       '<span class="log-memo">' + esc(fmtDateTime(r.dueAt)) + (r.repeat !== 'none' ? '・' + esc(repeatLabel(r.repeat)) : '') + (showPet && pet ? '・' + esc(pet.name) : '') + '</span></span>' +
       '<span class="chev" aria-hidden="true">›</span></button>' +
@@ -2221,17 +2249,17 @@
     const H = 220 + body.reduce((a, b) => a + b[1].length * lh + 12, 0) + 120;
     cv.width = W; cv.height = H;
     ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#B43C06'; ctx.fillRect(0, 0, W, 150);
+    ctx.fillStyle = '#C2430F'; ctx.fillRect(0, 0, W, 150);
     ctx.fillStyle = '#ffffff'; ctx.font = font(34, true); ctx.fillText('もしもカード（ことぽすと）', pad, 62);
     ctx.font = font(52, true); ctx.fillText(c.name, pad, 125);
     let y = 210;
     body.forEach(([label, ls]) => {
-      ctx.fillStyle = '#64746f'; ctx.font = font(30, true); ctx.fillText(label, pad, y);
+      ctx.fillStyle = '#7A7268'; ctx.font = font(30, true); ctx.fillText(label, pad, y);
       ctx.fillStyle = '#1d2b28'; ctx.font = font(34);
       ls.forEach((t, i) => ctx.fillText(t, pad + 260, y + i * lh));
       y += ls.length * lh + 12;
     });
-    ctx.fillStyle = '#64746f'; ctx.font = font(24);
+    ctx.fillStyle = '#7A7268'; ctx.font = font(24);
     ctx.fillText('飼い主が入力した情報です。獣医師の確認を受けたものではありません。 ' + fmtDateTime(nowLocal()), pad, H - 50);
     const blob = await new Promise((res) => cv.toBlob(res, 'image/png'));
     if (!blob) { toast('画像を作れませんでした'); return; }
@@ -2871,7 +2899,7 @@
         c.font = 'bold 92px ' + font; c.fillText(pet.name, W / 2, 1060, W - 120);
         c.font = 'bold 50px ' + font; c.fillStyle = '#5b6b67';
         c.fillText('Lv.' + L.lv + (g.streak.current ? '　🔥' + g.streak.current + '日 記録中' : '') , W / 2, 1150, W - 120);
-        c.font = 'bold 40px ' + font; c.fillStyle = '#B43C06'; c.fillText('ことぽすと', W / 2, 1270);
+        c.font = 'bold 40px ' + font; c.fillStyle = '#C2430F'; c.fillText('ことぽすと', W / 2, 1270);
         cv.toBlob((b) => b ? resolve(b) : reject(new Error('画像を作れませんでした')), 'image/png');
       }).catch(() => reject(new Error('画像を作れませんでした')));
     });
@@ -3074,12 +3102,14 @@
     dailyReminder: () => openDailyReminder(),
     editDaily: () => { const p = activePet(); if (p) openSheet('今日のお世話の項目', editDailyHtml(p)); },
     resetDaily: () => { const p = activePet(); if (p && commit(() => { delete p.daily; })) { closeSheet(); rerender(); } },
+    setTheme: (el) => { if (commit(() => { db.settings.theme = el.value === 'light' ? 'light' : 'dark'; })) { applyTheme(); rerender(); } },
     toggleResearch: () => { if (commit(() => { db.settings.research = researchAgreed() ? { agreed: false, at: null, v: RESEARCH_TERMS_V } : { agreed: true, at: new Date().toISOString(), v: RESEARCH_TERMS_V }; })) { rerender(); toast(researchAgreed() ? 'ご協力ありがとうございます。いつでもやめられます。' : '協力をやめました。'); } },
     toggleHaptic: () => { if (commit(() => { db.settings.haptic = hapticOn() ? 'off' : 'on'; })) { rerender(); if (hapticOn()) M.haptic('success'); } },
     toggleSound: () => { if (commit(() => { db.settings.sound = soundOn() ? 'off' : 'on'; })) { rerender(); if (soundOn()) M.sound('tick', true); } },
     dailyIcs: () => { const i = document.getElementById('dailyTime'); const t = i && /^\d\d:\d\d$/.test(i.value) ? i.value : '20:00'; commit(() => { db.settings.dailyTime = t; }); downloadIcs(dailyReminderObj(t)); },
     dailyGoogle: () => { const i = document.getElementById('dailyTime'); const t = i && /^\d\d:\d\d$/.test(i.value) ? i.value : '20:00'; commit(() => { db.settings.dailyTime = t; }); window.open(googleCalendarUrl(dailyReminderObj(t)), '_blank', 'noopener'); },
     jumpTo: (el) => { const t = document.getElementById(el.dataset.id); if (t) t.scrollIntoView({ behavior: M.reduced() ? 'auto' : 'smooth', block: 'start' }); },
+    setFilter: (el) => { logFilter[el.dataset.kind] = el.dataset.value; render(); },
     petTap: (el) => {
       const A = window.PAWCARE_AVATAR;
       const pet = activePet(); if (!pet) return;
@@ -3262,6 +3292,7 @@
     if (el.dataset.actionChange === 'toggleSound') { actions.toggleSound(); return; }
     if (el.dataset.actionChange === 'toggleHaptic') { actions.toggleHaptic(); return; }
     if (el.dataset.actionChange === 'toggleResearch') { actions.toggleResearch(); return; }
+    if (el.dataset.actionChange === 'setTheme') { actions.setTheme(el); return; }
     if (el.dataset.tq) { iv.a.extra[el.dataset.tq] = el.value; rerender(); return; }
     if (el.dataset.actionChange === 'importJson') {
       importJson(el.files && el.files[0]);

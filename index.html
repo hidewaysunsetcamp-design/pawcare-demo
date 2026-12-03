@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>ことぽすと｜うちの子の“いつも”を、先生へ。</title>
   <meta name="description" content="ペットの毎日の健康記録と、体調不良・緊急時に動物病院へ伝える問診メモを整理するアプリ（デモ版）。">
-  <meta name="theme-color" content="#E2520B">
+  <meta name="theme-color" content="#E4571D" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#C2430F" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="ことぽすと">
   <meta property="og:title" content="ことぽすと｜うちの子の“いつも”を、先生へ。">
@@ -69,11 +70,11 @@
   </main>
 
   <nav class="bottom-nav" aria-label="メインメニュー">
-    <button type="button" data-nav="home"><span class="ico" aria-hidden="true">🏠</span><span>ホーム</span></button>
-    <button type="button" data-nav="logs"><span class="ico" aria-hidden="true">📝</span><span>記録</span></button>
-    <button type="button" data-nav="interview"><span class="ico" aria-hidden="true">🩺</span><span>問診</span></button>
-    <button type="button" data-nav="pets"><span class="ico" aria-hidden="true">🐾</span><span>ペット</span></button>
-    <button type="button" data-nav="settings"><span class="ico" aria-hidden="true">⚙️</span><span>設定</span></button>
+    <button type="button" data-nav="home"><span class="ico" data-icon="home" aria-hidden="true"></span><span>ホーム</span></button>
+    <button type="button" data-nav="logs"><span class="ico" data-icon="logs" aria-hidden="true"></span><span>記録</span></button>
+    <button type="button" data-nav="interview"><span class="ico" data-icon="interview" aria-hidden="true"></span><span>問診</span></button>
+    <button type="button" data-nav="pets"><span class="ico" data-icon="pets" aria-hidden="true"></span><span>ペット</span></button>
+    <button type="button" data-nav="settings"><span class="ico" data-icon="settings" aria-hidden="true"></span><span>設定</span></button>
   </nav>
 
   <div id="sheet" class="sheet" hidden>
@@ -90,9 +91,14 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
+  <script>
+    /* 画面が白く光らないよう、保存済みの設定を描画前に読む（標準は暗い配色） */
+    try { if (JSON.parse(localStorage.getItem('pawcare.v1') || '{}').settings.theme === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
+  </script>
   <script src="js/vendor/qrcode.js"></script>
   <script src="js/data.js"></script>
   <script src="js/triage.js"></script>
+  <script src="js/icons.js"></script>
   <script src="js/pages.js"></script>
   <script src="js/care.js"></script>
   <script src="js/avatar.js"></script>
