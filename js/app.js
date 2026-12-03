@@ -7,7 +7,7 @@
   const PG = window.PAWCARE_PAGES;
   const I = window.PAWCARE_ICONS;
   function catIcon(cat) { return I ? I.forCat(cat) : ''; }
-  const APP_VERSION = '1.22.1';
+  const APP_VERSION = '1.23.0';
   const RESEARCH_TERMS_V = 1; // 研究・開発への協力の説明文の版。文を変えたら上げる（同意はやり直し）
   const STORAGE_KEY = 'pawcare.v1';
 
@@ -357,6 +357,14 @@
       return html + localNotice;
     }
     /* 1. 緊急時は細い帯で常に見える位置に（ヘッダーの「緊急時」ボタンもある） */
+    /* モックどおりの見出し：うちの子の顔＋「〇〇の今日」＋日付・種類 */
+    {
+      const spx = speciesOf(pet.species), A2 = window.PAWCARE_AVATAR;
+      const basic = [spx.label + (pet.breed && ['ミックス', '不明', 'その他'].indexOf(pet.breed) < 0 ? '（' + pet.breed + '）' : ''), pet.birthday ? ageText(pet.birthday) : ''].filter(Boolean).join('・');
+      const d = new Date(), wd = ['日', '月', '火', '水', '木', '金', '土'][d.getDay()];
+      html += '<div class="today-head"><span class="today-av" aria-hidden="true">' + (A2 ? A2.html(pet, { size: 44, static: true, label: '' }) : '') + '</span>' +
+        '<div><h2>' + esc(pet.name) + 'の今日</h2><p>' + (d.getMonth() + 1) + '月' + d.getDate() + '日（' + wd + '）・' + esc(basic) + '</p></div></div>';
+    }
     html += petChips(pet.id, 'selectPet');
     html += homeDangerBanner(pet);
     /* 2. ペット＋レベルを1行に */
