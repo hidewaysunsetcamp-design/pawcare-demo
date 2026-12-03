@@ -7,7 +7,7 @@
   const PG = window.PAWCARE_PAGES;
   const I = window.PAWCARE_ICONS;
   function catIcon(cat) { return I ? I.forCat(cat) : ''; }
-  const APP_VERSION = '1.24.0';
+  const APP_VERSION = '1.25.0';
   const RESEARCH_TERMS_V = 1; // 研究・開発への協力の説明文の版。文を変えたら上げる（同意はやり直し）
   const STORAGE_KEY = 'pawcare.v1';
 
@@ -117,6 +117,24 @@
     base.settings.theme = s.theme === 'light' ? 'light' : 'dark';
     const rc = s.research || {};
     base.settings.research = (rc.agreed === true && rc.v === RESEARCH_TERMS_V && typeof rc.at === 'string' && !isNaN(Date.parse(rc.at))) ? { agreed: true, at: rc.at, v: RESEARCH_TERMS_V } : { agreed: false, at: null, v: RESEARCH_TERMS_V };
+    /* 問診の下書き（v2案5）。保存データも「外から来た値」として形を確かめてから使う */
+    const dr = s.ivDraft;
+    if (dr && typeof dr === 'object' && typeof dr.step === 'number' && dr.step >= 1 && dr.step <= 9 &&
+        dr.a && typeof dr.a === 'object' && typeof dr.at === 'string' && !isNaN(Date.parse(dr.at))) {
+      const da = dr.a, str = (v) => (typeof v === 'string' ? v.slice(0, 2000) : '');
+      const ex = {};
+      if (da.extra && typeof da.extra === 'object' && !Array.isArray(da.extra)) {
+        Object.keys(da.extra).slice(0, 40).forEach((k) => { if (typeof da.extra[k] === 'string') ex[String(k).slice(0, 60)] = da.extra[k].slice(0, 200); });
+      }
+      base.settings.ivDraft = { step: Math.round(dr.step), at: dr.at, a: {
+        petId: typeof da.petId === 'string' ? da.petId : '',
+        symptoms: Array.isArray(da.symptoms) ? da.symptoms.filter((x) => typeof x === 'string').slice(0, 40) : [],
+        symptomOther: str(da.symptomOther), onset: str(da.onset), onsetDetail: str(da.onsetDetail),
+        frequency: str(da.frequency), duration: str(da.duration), appetite: str(da.appetite), water: str(da.water),
+        energy: str(da.energy), breathing: str(da.breathing), notes: str(da.notes), extra: ex,
+        includeLogs: da.includeLogs !== false
+      } };
+    }
     base.settings.owner = Object.assign(base.settings.owner, s.owner || {});
     base.settings.backupContact = Object.assign(base.settings.backupContact, s.backupContact || {});
     if (raw.game && Array.isArray(raw.game.medals)) base.game = { medals: raw.game.medals.filter((x) => typeof x === 'string').slice(0, 50), lv: Math.max(1, +raw.game.lv || 1) };
@@ -181,7 +199,9 @@
     return p;
   }
   function logsSorted(list) {
-    return list.slice().sort((a, b) => (a.datetime < b.datetime ? 1 : a.datetime > b.datetime ? -1 : 0));
+    /* 新しい順。同じ分に記録したときは、あとから入れたものを先に出す */
+    return list.slice().sort((a, b) => (a.datetime < b.datetime ? 1 : a.datetime > b.datetime ? -1
+      : ((a.createdAt || '') < (b.createdAt || '') ? 1 : (a.createdAt || '') > (b.createdAt || '') ? -1 : 0)));
   }
 
   /* ============================================================
@@ -304,7 +324,7 @@
   /* ボトムナビのアイコンを1度だけ描く */
   function paintNavIcons() {
     if (!I) return;
-    document.querySelectorAll('.bottom-nav .ico[data-icon]').forEach((el) => { if (!el.firstChild) el.innerHTML = I.svg(el.dataset.icon); });
+    document.querySelectorAll('.ico[data-icon]').forEach((el) => { if (!el.firstChild) el.innerHTML = I.svg(el.dataset.icon); });
   }
   function render() {
     paintNavIcons();
@@ -323,6 +343,7 @@
       if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
     document.body.dataset.view = currentView;
+    paintFab(currentView);
     const navView = ['reminders', 'nutrition', 'card', 'visits', 'import', 'book', 'game', 'plans', 'guide', 'avatar', 'about', 'legal'].indexOf(currentView) >= 0 ? 'home' : currentView;
     document.querySelectorAll('.bottom-nav [data-nav]').forEach((b) => b.classList.toggle('active', b.dataset.nav === navView));
     const fn = { home: renderHome, logs: renderLogs, interview: renderInterview, pets: renderPets, emergency: renderEmergency, settings: renderSettings, reminders: renderReminders, nutrition: renderNutrition, view: renderSharedView, card: renderCard, cardview: renderCardView, visits: renderVisits, import: renderImport, book: renderBook, game: renderGame, plans: renderPlans, guide: renderGuide, avatar: renderAvatar, about: renderAbout, legal: renderLegal }[currentView];
@@ -367,6 +388,7 @@
     }
     html += petChips(pet.id, 'selectPet');
     html += homeDangerBanner(pet);
+    html += cardBarHtml(pet);
     /* 2. ペット＋レベルを1行に */
     const sp = speciesOf(pet.species);
     const g = gameStats();
@@ -383,7 +405,7 @@
       '<span class="streak-chip' + (g.streak.current ? '' : ' off') + '" aria-label="連続記録' + g.streak.current + '日">🔥 ' + g.streak.current + '</span>' +
       '<span class="spacer"></span><button type="button" class="icon-pill" data-nav="avatar" aria-label="きせかえ">🎨</button><button type="button" class="icon-pill" data-action="shareAvatar" aria-label="じまんする">📸</button></div>' +
       '<p class="bubble" id="avBubble" aria-live="polite">' + esc(reacting ? avReact.text : said[0]) + '</p>' +
-      '<button type="button" class="av-btn' + (reacting ? ' react' : '') + '" data-action="petTap" aria-label="' + esc(pet.name) + 'をなでる">' + A.html(pet, { size: 128, label: pet.name + 'のアバター' }) + '</button>' +
+      '<button type="button" class="av-btn' + (reacting ? ' react react-' + (avReact.kind || 'joy') : '') + '" data-action="petTap" aria-label="' + esc(pet.name) + 'をなでる">' + A.html(pet, { size: 128, label: pet.name + 'のアバター' }) + '</button>' +
       '<div class="stage-name"><h1>' + esc(pet.name) + '</h1><p class="muted">' +
       esc([pet.breed || sp.label, ageText(pet.birthday), pet.weight ? pet.weight + 'kg' : ''].filter(Boolean).join('・')) + '</p></div>' +
       careListHtml(pet) + '</section>';
@@ -394,6 +416,8 @@
       html += '<button type="button" class="quick-btn" data-action="quick" data-cat="' + c.id + '"' + (ds.goal.indexOf(c.id) >= 0 ? ' data-goal="' + (ds.done.indexOf(c.id) >= 0 ? 'done' : 'todo') + '"' : '') + ' style="--c:' + c.color + ';--n:' + n + '"><span class="qi" aria-hidden="true">' + catIcon(c.id) + '</span>' + esc(c.id === 'ingest' ? '誤食かも' : c.label) + '<small class="qs">' + esc(quickStatText(pet.id, c.id)) + '</small></button>';
     });
     html += '</div><button type="button" class="link" data-action="newLog">＋ 日時・メモを入力して記録</button></section>';
+    html += timelineHtml(pet);
+    html += weekBarsHtml(pet);
     /* そのほかの機能（体調が気になる・もしもカードなど）は、スクロールしすぎずに届く位置に */
     const tiles = [['interview', '🩺', '体調が\n気になる'], ['card', '🪪', 'もしも\nカード'], ['book', '📘', '健康手帳'], ['visits', '🏥', '受診の\n記録'],
       ['nutrition', '🍚', 'ごはん\nチェック'], ['reminders', '⏰', '予定'], ['@handoff', '👪', '家族に\n引き継ぐ'], ['guide', '📗', '飼い方']];
@@ -409,11 +433,6 @@
       const m = /(\d+) \/ (\d+)/.exec(prep);
       html += '<button type="button" class="notice-row" data-action="openPrep"><span aria-hidden="true">🧰</span><span class="grow"><strong>もしもの準備</strong> ' + (m ? m[1] + ' / ' + m[2] + '　あと' + (m[2] - m[1]) + 'つ' : '') + (m ? '<span class="progress slim" aria-hidden="true"><span style="width:' + Math.round(m[1] / m[2] * 100) + '%"></span></span>' : '') + '</span><span class="chev" aria-hidden="true">›</span></button>';
     }
-    /* 5. 今日の記録は新しい3件だけ */
-    const today = logsSorted(db.logs.filter((l) => l.petId === pet.id && l.datetime.slice(0, 10) === todayStr()));
-    html += '<section class="card"><div class="row-between"><h2>今日の記録</h2><button type="button" class="link" data-nav="logs">すべて見る</button></div>';
-    html += today.length ? '<ul class="log-list">' + today.slice(0, 3).map((l) => logItemHtml(l, false, true)).join('') + '</ul>' + (today.length > 3 ? '<button type="button" class="link" data-nav="logs">ほか' + (today.length - 3) + '件</button>' : '') : '<p class="empty">今日の記録はまだありません。</p>';
-    html += '</section>';
     html += adSlotHtml('home');
     return html + localNotice;
   }
@@ -516,6 +535,66 @@
       '<ol class="sb-grid">' + ['日', '月', '火', '水', '木', '金', '土'].map((w) => '<li class="sb-wd" aria-hidden="true">' + w + '</li>').join('') + cells + '</ol></section>';
   }
   /* Atomsのように、数字の下に「次に何をするか」が分かる短い一文。病気の判断はしない */
+  /* v2案2：右下の「＋」から出るクイックシート。親指の届く範囲だけで記録が終わる */
+  function openQuickSheet() {
+    const pet = activePet();
+    if (!pet) return openPetForm({});
+    const all = (D.QUICK[pet.species] || D.QUICK.other).filter((c) => c !== 'ingest' && c !== 'weight');
+    const picks = all.slice(0, 4).map(categoryOf);
+    openSheet('何を記録しますか？', '<p class="muted small">親指だけで届く場所に、よく使う記録だけを集めました。</p>' +
+      '<div class="qsheet">' + picks.map((c) => '<button type="button" class="quick-btn" data-action="quick" data-cat="' + c.id + '" style="--c:' + c.color + '">' +
+        '<span class="qi" aria-hidden="true">' + catIcon(c.id) + '</span>' + esc(c.label) + '</button>').join('') + '</div>' +
+      '<button type="button" class="btn ghost block" data-action="newLog">＋ 日時・メモを入力して記録</button>');
+  }
+  /* ホームと記録の画面にだけ「＋」を出す */
+  function paintFab(view) {
+    const el = document.getElementById('fab');
+    if (!el) return;
+    el.hidden = !(view === 'home' || view === 'logs') || !activePet();
+  }
+  /* v2案6：もしもカードをホーム最上部に常駐させる（緊急時に探させない） */
+  function cardBarHtml(pet) {
+    const done = cardDone(pet);
+    return '<button type="button" class="card-bar" data-nav="card">' +
+      '<span class="cb-ic" aria-hidden="true">' + (I ? I.svg('card') : '') + '</span>' +
+      '<span class="cb-txt"><strong>もしもカード</strong><small>' + esc(pet.name) + 'の情報から' + (done ? '作成済み' : '自動で作られます') + '・タップで開く</small></span>' +
+      '<span class="chev" aria-hidden="true">›</span></button>';
+  }
+  /* v2案1：今日の流れ。記録するとここに1行増える（新しいものが先頭） */
+  function timelineHtml(pet) {
+    const today = logsSorted(db.logs.filter((l) => l.petId === pet.id && l.datetime.slice(0, 10) === todayStr()));
+    let h = '<section class="card tl-card"><div class="row-between"><h2>今日の流れ</h2>' +
+      (today.length ? '<button type="button" class="link" data-nav="logs">すべて見る</button>' : '<span class="muted small">記録するとここに増えます</span>') + '</div>';
+    if (!today.length) return h + '<p class="empty">今日の記録はまだありません。</p></section>';
+    h += '<ol class="tl">' + today.slice(0, 8).map((l, i) => {
+      const c = categoryOf(l.category);
+      const detail = [l.value, l.memo].filter(Boolean).join('・');
+      return '<li><button type="button" class="tl-item log-item' + (i === 0 ? ' tl-new' : '') + '" data-action="editLog" data-id="' + esc(l.id) + '">' +
+        '<span class="tl-dot" style="--c:' + (i === 0 ? 'var(--coral)' : c.color) + '" aria-hidden="true"></span>' +
+        '<span class="tl-time">' + esc(l.datetime.slice(11, 16)) + '</span>' +
+        '<span class="tl-body"><strong>' + esc(c.label) + '</strong>' + (detail ? '<small>' + esc(detail) + '</small>' : '') + '</span></button></li>';
+    }).join('') + '</ol>';
+    if (today.length > 8) h += '<button type="button" class="link" data-nav="logs">ほか' + (today.length - 8) + '件</button>';
+    return h + '</section>';
+  }
+  /* v2案4：今週の様子。記録の「数」だけを出す（体調の良し悪しは判断しない：ADR-007） */
+  function weekBarsHtml(pet) {
+    const days = [];
+    for (let i = 6; i >= 0; i--) days.push(new Date(Date.now() - i * 86400000));
+    const wk = ['日', '月', '火', '水', '木', '金', '土'];
+    const mine = db.logs.filter((l) => l.petId === pet.id);
+    const counts = days.map((d) => mine.filter((l) => l.datetime.slice(0, 10) === toLocalInput(d).slice(0, 10)).length);
+    const total = counts.reduce((a, b) => a + b, 0);
+    if (!total) return '';
+    const max = Math.max.apply(null, counts) || 1;
+    return '<section class="card wk-card"><div class="row-between"><h2>今週の様子</h2><span class="wk-total">' + total + '件</span></div>' +
+      '<p class="muted small">この7日間に記録した数です。</p>' +
+      '<div class="wk-bars">' + days.map((d, i) => {
+        const today = i === days.length - 1;
+        return '<div class="wk-col"><span class="wk-bar' + (today ? ' now' : '') + '" style="--h:' + Math.round(counts[i] / max * 100) + '%" role="img" aria-label="' +
+          (d.getMonth() + 1) + '月' + d.getDate() + '日（' + wk[d.getDay()] + '）' + counts[i] + '件"></span><span class="wk-wd">' + wk[d.getDay()] + '</span></div>';
+      }).join('') + '</div></section>';
+  }
   function weekMapHtml(pet) {
     const items = dailyGoal(pet).slice();
     if ((D.QUICK[pet.species] || []).indexOf('weight') >= 0) items.push('weight');
@@ -622,7 +701,9 @@
       '<p class="muted small">説明の内容を変えるときは、あらためて同意をお願いします。</p></section>';
   }
   M.hapticOn = hapticOn;
-  const REACT = { food: 'ごはん、おいしかった！', water: 'お水ごくごく、ありがとう！', walk: 'お散歩たのしかった〜！', stool: 'すっきり！ 記録ありがと', urine: 'トイレ、ちゃんとできたよ', groom: 'ブラッシング、きもちいい〜', temp: 'ちょうどいい温度だね', tank: 'おへやピカピカ！', medicine: 'おくすり、がんばった！', shed: 'ぬぎぬぎできたよ', weight: '体重はかってくれてありがと' };
+  /* v2案3：記録の種類ごとに、マスコットの反応を変える（食べる・喜ぶ・心配） */
+  const REACT_KIND = { food: 'eat', water: 'eat', medicine: 'eat', walk: 'joy', stool: 'joy', urine: 'joy', groom: 'joy', tank: 'joy', shed: 'joy', temp: 'joy', weight: 'joy', vomit: 'worry', regurgitate: 'worry' };
+  const REACT = { vomit: '記録したよ。心配なときは動物病院に相談してね。', regurgitate: '記録したよ。心配なときは動物病院に相談してね。', food: 'ごはん、おいしかった！', water: 'お水ごくごく、ありがとう！', walk: 'お散歩たのしかった〜！', stool: 'すっきり！ 記録ありがと', urine: 'トイレ、ちゃんとできたよ', groom: 'ブラッシング、きもちいい〜', temp: 'ちょうどいい温度だね', tank: 'おへやピカピカ！', medicine: 'おくすり、がんばった！', shed: 'ぬぎぬぎできたよ', weight: '体重はかってくれてありがと' };
   function avatarLines(pet, calm) {
     const quick = D.QUICK[pet.species] || D.QUICK.other;
     const mine = db.logs.filter((l) => l.petId === pet.id);
@@ -916,6 +997,25 @@
    * ============================================================ */
   const STEP_TITLES = ['はじめに', 'どの子ですか？', 'どんな症状ですか？', 'いつからですか？', '頻度・続いている時間', '食欲と水分', '元気・意識の状態', '呼吸の状態', '追加の質問', '補足情報', '問診メモ'];
   let iv = null;
+  /* v2案5：問診の下書きを端末に残し、「続きから」で再開できるようにする */
+  function ivSave() {
+    if (!iv || !iv.step || iv.step >= STEP_TITLES.length - 1) return;
+    commit(() => { db.settings.ivDraft = { step: iv.step, a: iv.a, at: new Date().toISOString() }; });
+  }
+  function ivDraft() {
+    const d = db.settings && db.settings.ivDraft;
+    if (!d || typeof d.step !== 'number' || d.step < 1 || d.step >= STEP_TITLES.length - 1 || !d.a || !getPet(d.a.petId)) return null;
+    return d;
+  }
+  function ivClearDraft() { if (db.settings.ivDraft) commit(() => { delete db.settings.ivDraft; }); }
+  /* 進み具合のリング（SVG） */
+  function ringHtml(done, total) {
+    const r = 26, c = 2 * Math.PI * r, p = Math.max(0, Math.min(1, done / total));
+    return '<span class="ring" role="img" aria-label="' + total + 'ステップ中' + done + 'ステップ完了">' +
+      '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="' + r + '" class="ring-bg"/>' +
+      '<circle cx="32" cy="32" r="' + r + '" class="ring-fg" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + (c * (1 - p)).toFixed(1) + '"/></svg>' +
+      '<b>' + done + '<small>/' + total + '</small></b></span>';
+  }
   function newInterview() {
     const pet = activePet();
     return {
@@ -993,6 +1093,15 @@
     const a = iv.a;
     const last = STEP_TITLES.length - 1;
     let html = '<h1 class="page-title">症状問診</h1>';
+    const dr = iv.step === 0 ? ivDraft() : null;
+    if (dr) {
+      const dd = new Date(dr.at), leftN = (last - 1) - dr.step;
+      html += '<section class="card resume"><div class="resume-row">' + ringHtml(dr.step, last - 1) +
+        '<div><h2>下書きが途中まで進んでいます</h2><p class="muted small">' + (dd.getMonth() + 1) + '月' + dd.getDate() + '日に自動保存しました。' +
+        (leftN > 0 ? 'あと' + leftN + 'ステップで「先生に見せるまとめ」が完成します。' : 'あと少しで「先生に見せるまとめ」が完成します。') + '</p></div></div>' +
+        '<button type="button" class="btn primary block" data-action="ivResume">続きから再開する</button>' +
+        '<button type="button" class="link" data-action="ivDiscard">下書きを消して、はじめからやり直す</button></section>';
+    }
     if (iv.step > 0 && iv.step < last) {
       html += '<div class="progress" aria-label="進捗"><div style="width:' + Math.round(iv.step / (last - 1) * 100) + '%"></div></div><p class="muted small">ステップ ' + iv.step + ' / ' + (last - 1) + '</p>';
     }
@@ -2990,17 +3099,19 @@
       })) { toast('削除しました'); rerender(); }
     },
     selectPet: (el) => { if (commit(() => { db.settings.activePetId = el.dataset.id; })) rerender(); },
+    quickSheet: () => openQuickSheet(),
     quick: (el) => {
       const pet = activePet();
       if (!pet) return openPetForm({});
       const cat = el.dataset.cat;
+      if (el.closest('#sheet')) closeSheet();
       if (cat === 'weight') return openLogForm({ category: 'weight', value: pet.weight || '' });
       const log = { id: uid(), petId: pet.id, category: cat, datetime: nowLocal(), memo: '', value: '', createdAt: new Date().toISOString() };
       const wasPerfect = dailyState(pet).perfect;
       if (!commit(() => { db.logs.push(log); })) return;
       combo = Date.now() - lastQuickAt < 120000 ? combo + 1 : 1;
       lastQuickAt = Date.now();
-      if (cat !== 'ingest' && REACT[cat]) avReact = { petId: pet.id, text: REACT[cat], until: Date.now() + 5000 };
+      if (cat !== 'ingest' && REACT[cat]) avReact = { petId: pet.id, text: REACT[cat], kind: REACT_KIND[cat] || 'joy', until: Date.now() + 5000 };
       if (cat !== 'ingest') { M.sound(combo > 1 ? 'combo' : 'tick', soundOn(), combo); if (hapticOn()) M.haptic(combo > 1 ? 'combo' : 'success'); }
       rerender();
       if (cat !== 'ingest') M.pop(el.classList.contains('care-row') ? document.querySelector('.care-row[data-cat="' + cat + '"]') : document.querySelector('.quick-btn[data-cat="' + cat + '"]'), combo > 1 ? 'コンボ×' + combo : '+1');
@@ -3076,15 +3187,17 @@
       if (iv.step === 2 && !iv.a.symptoms.length && !iv.a.symptomOther.trim()) { toast('症状を1つ以上選ぶか、様子を入力してください'); return; }
       iv.step = Math.min(iv.step + 1, STEP_TITLES.length - 1);
       if (iv.step === 8 && !triageQuestions().length) iv.step++;
-      render();
+      ivSave(); render();
     },
     ivBack: () => {
       iv.step = Math.max(iv.step - 1, 0);
       if (iv.step === 8 && !triageQuestions().length) iv.step = Math.max(iv.step - 1, 0);
-      render();
+      ivSave(); render();
     },
     ivGoExtra: () => { iv.step = 8; render(); },
-    ivRestart: () => { iv = newInterview(); render(); },
+    ivRestart: () => { iv = newInterview(); ivClearDraft(); render(); },
+    ivResume: () => { const d = ivDraft(); if (!d) return; iv = { step: d.step, a: d.a }; render(); },
+    ivDiscard: () => { ivClearDraft(); iv = newInterview(); render(); toast('下書きを消しました'); },
     ivSymptom: (el) => {
       const v = el.dataset.value;
       const i = iv.a.symptoms.indexOf(v);

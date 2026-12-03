@@ -1113,6 +1113,86 @@ html:not([data-theme=light]) { --av-filter: brightness(1.85) saturate(1.05); }
 .look-sw .sw.on { border-color: var(--brand); background: var(--brand-soft); color: var(--text); }
 .look-sw .sw .av { display: block; margin: 0 auto 2px; pointer-events: none; }
 
+
+
+
+
+/* v2：下のタブは5つ（ホーム／記録／問診／うちの子／緊急）。設定はヘッダーの歯車へ */
+.nav-em.active, .nav-em.active .ico svg { color: var(--danger); }
+.header-set { background: none; border: 0; padding: 6px; margin-left: 2px; color: var(--muted); display: grid; place-items: center; min-width: 40px; min-height: 40px; }
+.header-set .ico { display: grid; place-items: center; }
+.header-set svg { width: 23px; height: 23px; stroke: currentColor; fill: none; }
+.app-header { gap: 6px; }
+.header-emergency { margin-left: auto; }
+
+/* 案5：問診の「続きから再開」カードと進み具合のリング */
+.resume { border: 2px solid var(--coral); background: var(--coral-soft); }
+.resume-row { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+.resume h2 { margin: 0 0 2px; font-size: 1rem; }
+.ring { position: relative; width: 64px; height: 64px; flex: none; display: grid; place-items: center; }
+.ring svg { position: absolute; inset: 0; width: 64px; height: 64px; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke-width: 7; stroke-linecap: round; }
+.ring .ring-bg { stroke: var(--card); }
+.ring .ring-fg { stroke: var(--coral-dark); transition: stroke-dashoffset .4s ease; }
+.ring b { font-size: 1.05rem; font-weight: 800; color: var(--text); line-height: 1; }
+.ring b small { font-size: .7rem; font-weight: 700; color: var(--muted); }
+html:not([data-theme=light]) .resume { background: var(--coral-soft); border-color: var(--coral); }
+html:not([data-theme=light]) .ring .ring-bg { stroke: var(--surface2); }
+html:not([data-theme=light]) .ring .ring-fg { stroke: var(--coral); }
+@media (prefers-reduced-motion: reduce) { .ring .ring-fg { transition: none; } }
+
+/* 案2：右下のコーラルの「＋」とクイックシート */
+.fab { position: fixed; right: 16px; bottom: calc(var(--nav-h) + 14px + env(safe-area-inset-bottom, 0px)); z-index: 40;
+  width: 60px; height: 60px; border-radius: 50%; border: 0; background: var(--coral); color: #2B2B28;
+  font-size: 2rem; font-weight: 700; line-height: 1; display: grid; place-items: center; box-shadow: 0 8px 20px rgba(43, 43, 40, .28); }
+.fab:active { transform: translateY(2px); }
+.fab[hidden] { display: none; }
+.qsheet { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 10px 0 14px; }
+.qsheet .quick-btn { min-height: 86px; }
+@media (prefers-reduced-motion: reduce) { .fab:active { transform: none; } }
+
+/* 案3：記録の種類ごとのマスコットの反応 */
+.av-btn.react-eat .av-body { animation: av-eat .6s ease-in-out; }
+.av-btn.react-joy .av-body { animation: av-react .7s cubic-bezier(.3, 1.7, .5, 1); }
+.av-btn.react-worry .av-body { animation: av-worry .7s ease-in-out; }
+@keyframes av-eat { 0%, 100% { transform: none; } 25% { transform: translateY(-9px) scale(1.03); } 50% { transform: translateY(0) scale(.99, 1.01); } 75% { transform: translateY(-5px); } }
+@keyframes av-worry { 0%, 100% { transform: none; } 25% { transform: rotate(-3deg); } 50% { transform: rotate(2.5deg); } 75% { transform: rotate(-1.5deg); } }
+@media (prefers-reduced-motion: reduce) { .av-btn.react-eat .av-body, .av-btn.react-worry .av-body { animation: none !important; } }
+
+/* v2（森のポスト）ホームの新しい部品 ------------------------------- */
+/* 案6：もしもカードの常駐バー */
+.card-bar { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 12px; padding: 11px 14px; border: 0; border-radius: 16px;
+  background: var(--brand); color: #FFFFFF; text-align: left; min-height: 56px; box-shadow: var(--shadow); }
+.card-bar .cb-ic { display: grid; place-items: center; width: 30px; height: 30px; flex: none; }
+.card-bar .cb-ic svg { width: 22px; height: 22px; stroke: currentColor; fill: none; }
+.card-bar .cb-txt { display: block; flex: 1; min-width: 0; }
+.card-bar strong { display: block; font-size: .95rem; font-weight: 800; }
+.card-bar small { display: block; font-size: .74rem; opacity: .9; font-weight: 600; }
+.card-bar .chev { font-size: 1.2rem; opacity: .85; }
+html:not([data-theme=light]) .card-bar { background: var(--brand-bright); color: #EDF6F1; }
+
+/* 案1：今日の流れ（タイムライン） */
+.tl { list-style: none; margin: 8px 0 0; padding: 0 0 0 4px; position: relative; }
+.tl::before { content: ""; position: absolute; left: 9px; top: 10px; bottom: 10px; width: 2px; background: var(--line); border-radius: 2px; }
+.tl li { position: relative; }
+.tl-item { position: relative; display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 8px 4px 8px 26px; border: 0; background: none; text-align: left; border-radius: 12px; min-height: 48px; }
+.tl-item:active { background: var(--surface2); }
+.tl-dot { position: absolute; left: 3px; top: 13px; width: 14px; height: 14px; border-radius: 50%; background: var(--c, var(--brand)); border: 3px solid var(--card); box-sizing: content-box; }
+.tl-time { font-variant-numeric: tabular-nums; font-weight: 800; font-size: .82rem; color: var(--muted); min-width: 42px; padding-top: 2px; }
+.tl-body { flex: 1; min-width: 0; }
+.tl-body strong { display: block; font-size: .93rem; font-weight: 800; }
+.tl-body small { display: block; font-size: .78rem; color: var(--muted); }
+.tl-item.tl-new .tl-body strong { color: var(--coral-dark); }
+html:not([data-theme=light]) .tl-item.tl-new .tl-body strong { color: var(--coral); }
+
+/* 案4：今週の様子（記録の数のグラフ） */
+.wk-total { font-weight: 800; color: var(--brand); font-size: .95rem; }
+.wk-bars { display: flex; align-items: flex-end; gap: 8px; height: 104px; margin-top: 10px; }
+.wk-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 6px; }
+.wk-bar { display: block; width: 100%; max-width: 30px; min-height: 4px; height: var(--h, 0%); background: var(--brand-soft); border-radius: 7px 7px 3px 3px; }
+.wk-bar.now { background: var(--coral); }
+.wk-wd { font-size: .72rem; font-weight: 700; color: var(--muted); }
+
 /* v1.23 モックどおりのヘッダー：紙の色の上に、オレンジの角丸ロゴ＋ことぽすと／KOTOPOST */
 .app-header { background: var(--bg); border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 9px; background: none; border: 0; padding: 0; text-align: left; }
@@ -1123,7 +1203,7 @@ html:not([data-theme=light]) { --av-filter: brightness(1.85) saturate(1.05); }
 .header-emergency { background: var(--danger); color: #fff; border: 0; border-radius: 999px; padding: 8px 16px; font-weight: 800; min-height: 40px; }
 html:not([data-theme=light]) .app-header { background: var(--bg); border-bottom-color: var(--line); }
 html:not([data-theme=light]) .brand, html:not([data-theme=light]) .logo-name { color: var(--text); }
-html:not([data-theme=light]) .header-emergency { background: var(--danger); color: #2B1410; }
+html:not([data-theme=light]) .header-emergency { background: #B3371F; color: #FFF0EC; }
 
 /* ホームの見出し：モックの「〇〇の今日」 */
 .today-head { display: flex; align-items: center; gap: 11px; margin: 2px 0 12px; }
