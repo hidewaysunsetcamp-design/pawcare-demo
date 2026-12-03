@@ -1252,8 +1252,9 @@ def run_v11(device_name):
         check(f'[{tag}] 起動画面はタップで飛ばせる', sp.locator('#splash').count() == 0)
         sp.evaluate("sessionStorage.clear()"); sp.goto(URL + '#/emergency'); sp.reload(); sp.wait_for_timeout(100)
         check(f'[{tag}] 緊急時の画面を直接開いたときは起動画面を出さない', sp.locator('#splash').count() == 0)
-        hdr = sp.evaluate("getComputedStyle(document.querySelector('.app-header')).backgroundColor")
-        check(f'[{tag}] ヘッダーがオレンジ', hdr == 'rgb(194, 67, 15)', hdr)  # ダーク標準の濃いオレンジ
+        mark = sp.evaluate("getComputedStyle(document.querySelector('.app-header .logo-mark')).backgroundColor")
+        name = sp.evaluate("document.querySelector('.app-header .logo-name').textContent")
+        check(f'[{tag}] ヘッダーはモックどおり（オレンジの角丸ロゴ＋ことぽすと／KOTOPOST）', mark == 'rgb(194, 67, 15)' and name.startswith('ことぽすと') and 'KOTOPOST' in name, mark + ' ' + name)
         sctx.close()
         rctx = _orig_new_context(browser, **dev, locale='ja-JP', timezone_id='Asia/Tokyo', reduced_motion='reduce'); rp = rctx.new_page()
         rp.goto(URL + '#/home'); rp.wait_for_timeout(100)
