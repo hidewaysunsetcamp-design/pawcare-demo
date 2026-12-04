@@ -1126,6 +1126,15 @@ html:not([data-theme=light]) { --av-filter: brightness(1.85) saturate(1.05); }
 .oc-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 10px 0 6px; }
 .oc-row .btn { min-height: 46px; }
 
+
+/* v1.29 AIの残り回数と、手帳の「これより前」 */
+.ai-left { font-size: .84rem; font-weight: 700; color: var(--muted); text-align: center; margin: 6px 0 10px; }
+.ai-left strong { color: var(--brand); font-size: 1rem; }
+.ai-out { border: 2px solid var(--line); }
+.ai-out h2 { font-size: 1rem; }
+.book-more { border: 2px dashed var(--line); background: var(--surface2); }
+.book-more h2 { font-size: .98rem; }
+
 /* v1.28 AIエージェント */
 .ai-entry { display: flex; align-items: center; gap: 11px; width: 100%; margin: 0 0 12px; padding: 12px 14px; border: 2px solid var(--brand); border-radius: 16px; background: var(--brand-soft); color: var(--text); text-align: left; min-height: 60px; }
 .ai-entry .ai-ic { display: grid; place-items: center; width: 34px; height: 34px; flex: none; color: var(--brand); }

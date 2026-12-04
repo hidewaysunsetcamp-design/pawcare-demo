@@ -9,7 +9,7 @@
   function catIcon(cat) { return I ? I.forCat(cat) : ''; }
   /* 絵文字のかわりに使う単色アイコン（v1.26） */
   function ic(name, cls) { return I ? I.svg(name, cls) : ''; }
-  const APP_VERSION = '1.28.0';
+  const APP_VERSION = '1.29.0';
   const RESEARCH_TERMS_V = 1; // 研究・開発への協力の説明文の版。文を変えたら上げる（同意はやり直し）
   const STORAGE_KEY = 'pawcare.v1';
 
@@ -449,7 +449,7 @@
     html += '</div><button type="button" class="link" data-action="newLog">＋ 日時・メモを入力して記録</button></section>';
     html += outcomeAskHtml(pet);
     html += '<button type="button" class="ai-entry" data-nav="ai"><span class="ai-ic" aria-hidden="true">' + ic('stetho') + '</span>' +
-      '<span class="ai-txt"><strong>AIにたのむ</strong><small>話して記録・記録から探す・病院メモを作る</small></span><span class="chev" aria-hidden="true">›</span></button>';
+      '<span class="ai-txt"><strong>AIにたのむ</strong><small>' + (aiLeft() !== null ? '今月あと' + aiLeft() + '回' : '話して記録・記録から探す・病院メモを作る') + '</small></span><span class="chev" aria-hidden="true">›</span></button>';
     html += timelineHtml(pet);
     html += weekBarsHtml(pet);
     /* そのほかの機能（体調が気になる・もしもカードなど）は、スクロールしすぎずに届く位置に */
@@ -2815,21 +2815,36 @@
 
     html += cardHtml(cardData(pet));
 
-    const ws = logsSorted(db.logs.filter((l) => l.petId === pet.id && l.category === 'weight' && l.value)).reverse().map((l) => ({ d: l.datetime, w: +l.value }));
+    /* 無料プランは直近3か月まで。隠すのではなく「ここから先がある」と見せる（ADR-034） */
+    const bookFrom = isPaid() ? '' : toLocalInput(new Date(Date.now() - 92 * 86400000)).slice(0, 10);
+    const inRange = (d) => !bookFrom || String(d).slice(0, 10) >= bookFrom;
+    const hiddenN = bookFrom ? db.logs.filter((l) => l.petId === pet.id && !inRange(l.datetime)).length
+      + db.visits.filter((v) => v.petId === pet.id && !inRange(v.date)).length : 0;
+    /* ワクチン・予防・健診は数に入れない（下で期間を切らずに出すため） */
+
+    const ws = logsSorted(db.logs.filter((l) => l.petId === pet.id && l.category === 'weight' && l.value && inRange(l.datetime))).reverse().map((l) => ({ d: l.datetime, w: +l.value }));
     html += '<section class="card"><h2>体重の推移</h2>' + (ws.length >= 2 ? weightChartSvg(ws) : '<p class="empty">体重の記録が2回以上になるとグラフを表示します。</p>') +
       (ws.length ? '<table class="shared-table"><thead><tr><th>日付</th><th>体重</th></tr></thead><tbody>' + ws.slice().reverse().slice(0, 24).map((p) => '<tr><td>' + esc(fmtShort(p.d).split(' ')[0]) + (p.d.slice(0, 4) !== String(new Date().getFullYear()) ? '（' + p.d.slice(0, 4) + '）' : '') + '</td><td>' + esc(String(p.w)) + ' kg</td></tr>').join('') + '</tbody></table>' : '') + '</section>';
 
-    const visits = db.visits.filter((v) => v.petId === pet.id).sort((a, b) => (a.date < b.date ? 1 : -1));
+    const visits = db.visits.filter((v) => v.petId === pet.id && inRange(v.date)).sort((a, b) => (a.date < b.date ? 1 : -1));
     html += '<section class="card"><div class="row-between"><h2>受診の記録</h2><button type="button" class="btn ghost small no-print" data-action="newVisit">＋ 追加</button></div>' + (visits.length ? '<table class="shared-table"><thead><tr><th>日付</th><th>病院・理由</th><th>先生に言われたこと・処方</th></tr></thead><tbody>' +
       visits.map((v) => '<tr><td>' + esc(v.date.replace(/-/g, '/')) + '</td><td>' + esc(visitHospitalName(v)) + (v.reason ? '<br>' + esc(v.reason) : '') + '</td><td>' + esc(v.vetSaid || '') + ((v.meds || []).length ? '<br><small>処方：' + esc(v.meds.map((m) => m.name + (m.days ? ' ' + m.days + '日分' : '')).join('、')) + '</small>' : '') + '</td></tr>').join('') + '</tbody></table>' : '<p class="empty">受診の記録はまだありません。</p>') + '</section>';
 
+    /* ワクチン・予防・健診は年単位の情報で、次の時期の判断に関わるので期間で切らない（無料でも全部出す） */
     const care = db.care.filter((c) => c.petId === pet.id).sort((a, b) => (a.date < b.date ? 1 : -1));
     html += '<section class="card"><div class="row-between"><h2>ワクチン・予防・健康診断</h2><button type="button" class="btn ghost small no-print" data-action="newCare">＋ 追加</button></div>' +
       '<p class="muted small no-print">予定を「完了」にすると自動でここに残ります。過去の分は「＋ 追加」で入力できます。</p>' +
       (care.length ? '<table class="shared-table"><thead><tr><th>日付</th><th>種類</th><th>内容</th></tr></thead><tbody>' + care.map((c) => '<tr><td>' + esc(c.date.replace(/-/g, '/')) + '</td><td>' + esc(careLabel(c.type)) + '</td><td>' + esc(c.title || '') + (c.memo ? '<br><small>' + esc(c.memo) + '</small>' : '') + ' <button type="button" class="link no-print" data-action="editCare" data-id="' + esc(c.id) + '">編集</button></td></tr>').join('') + '</tbody></table>' : '<p class="empty">まだ記録はありません。</p>') + '</section>';
 
-    const memos = db.memos.filter((m) => m.petId === pet.id).slice().reverse();
+    const memos = db.memos.filter((m) => m.petId === pet.id && inRange(m.createdAt)).slice().reverse();
     if (memos.length) html += '<section class="card"><h2>問診メモの履歴</h2><ul class="book-list">' + memos.slice(0, 30).map((m) => '<li>' + esc(fmtDateTime(m.createdAt)) + '　' + esc(m.summary || '') + '</li>').join('') + '</ul></section>';
+    /* 無料プランで、3か月より前にも記録があるとき。隠していることを正直に出す */
+    if (hiddenN) {
+      html += '<section class="card book-more no-print"><h2>' + ic('book', 'h-ic') + ' これより前の記録が' + hiddenN + '件あります</h2>' +
+        '<p class="muted small">無料プランの手帳は直近3か月ぶんです。記録そのものは消えていません。「記録」の画面ではこれまでどおり全部見られますし、バックアップにも入っています。</p>' +
+        '<div class="form-actions"><button type="button" class="btn ghost block" data-nav="logs">「記録」で全部見る</button>' +
+        '<button type="button" class="btn ghost block" data-nav="plans">手帳をフルで使う（プロプラン）</button></div></section>';
+    }
     return html;
   }
   function careFormHtml(c) {
@@ -3248,6 +3263,19 @@
       })
       .then(() => { aiState.busy = false; rerender(); });
   }
+  /* 残り回数。使い切ったときだけ、1回だけ静かにプランを案内する */
+  function aiLeft() {
+    if (aiState.used === null || aiState.cap === null) return null;
+    return Math.max(0, aiState.cap - aiState.used);
+  }
+  function aiLeftHtml() {
+    const left = aiLeft();
+    if (left === null) return '';
+    if (left > 0) return '<p class="ai-left">今月あと<strong>' + left + '回</strong>つかえます</p>';
+    return '<section class="card ai-out"><h2>今月のぶんを使いきりました</h2>' +
+      '<p class="muted small">来月1日にまた' + aiState.cap + '回つかえます。記録・緊急時の案内など、ほかの機能はそのままお使いいただけます。</p>' +
+      (currentPlan() === 'free' ? '<button type="button" class="btn ghost block" data-nav="plans">プロプランだと月300回つかえます</button>' : '') + '</section>';
+  }
   function renderAI() {
     const pet = activePet();
     let html = '<h1 class="page-title">' + ic('stetho', 'h-ic') + ' AIにたのむ</h1>';
@@ -3274,7 +3302,7 @@
           '<span class="tile-ic" aria-hidden="true">' + ic(t.icon) + '</span>' + esc(t.label) + '</button>').join('') +
         '</div></section>' +
         '<p class="notice-small">AIは病気の判断やお薬の量にはお答えしません。体調に不安があるときは動物病院にご相談ください。</p>';
-      if (aiState.used !== null) html += '<p class="muted small">今月つかった回数：' + aiState.used + ' / ' + aiState.cap + '</p>';
+      html += aiLeftHtml();
       return html;
     }
     html += '<section class="card"><div class="row-between"><h2>' + esc(task.label) + '</h2>' +
@@ -3283,9 +3311,9 @@
       '<div class="ai-msg ' + (m.role === 'user' ? 'me' : 'ai') + '">' + esc(m.shown || '').replace(/\n/g, '<br>') + '</div>').join('') +
       (aiState.busy ? '<div class="ai-msg ai busy">考えています…</div>' : '') + '</div>';
     if (aiState.err) {
-      const msg = { quota: '今月のぶんを使いきりました。来月また使えます。', notready: 'いまAIの準備中です。',
+      const msg = { quota: '', notready: 'いまAIの準備中です。',
         login: 'もう一度ログインしてください。', offline: 'いまサーバーにつながりません。', error: 'うまくいきませんでした。もう一度お試しください。' }[aiState.err];
-      html += '<div class="alert warn">' + esc(msg) + '</div>';
+      if (msg) html += '<div class="alert warn">' + esc(msg) + '</div>';
     }
     if (!aiState.busy) {
       html += '<form data-form="aiSend"><label class="field"><span class="sr-only">AIへのお願い</span>' +
@@ -3293,7 +3321,7 @@
         '<button type="submit" class="btn primary block">' + (aiState.messages.length ? '送る' : 'たのむ') + '</button></form>';
     }
     html += '</section>';
-    if (aiState.used !== null) html += '<p class="muted small">今月つかった回数：' + aiState.used + ' / ' + aiState.cap + (currentPlan() === 'free' ? '（無料プランはお試しの5回まで）' : '') + '</p>';
+    html += aiLeftHtml();
     html += '<p class="notice-small">AIの答えは下書きです。病気の判断はしていません。気になるときは動物病院にご相談ください。</p>';
     return html;
   }
@@ -3381,7 +3409,11 @@
   /* 広告枠（無料プランだけ・必ず「PR」表示・命に関わる画面やAIの結果には出さない） */
   const AD_SLOTS = ['home', 'logs'];
   function adSlotHtml(slot) {
-    const ads = (D.ADS || []).filter((a) => a.slots && a.slots.indexOf(slot) >= 0 && /^https:\/\//.test(a.url));
+    /* 1画面に1枠だけ。記録の中身には連動させず、「場面」だけでしぼる（ADR-034） */
+    const pet = activePet();
+    const fresh = !!(pet && pet.createdAt && Date.now() - Date.parse(pet.createdAt) < 60 * 86400000);
+    const fits = (a) => !a.when || a.when === 'always' || (a.when === 'newPet' && fresh);
+    const ads = (D.ADS || []).filter((a) => a.slots && a.slots.indexOf(slot) >= 0 && /^https:\/\//.test(a.url) && fits(a));
     if (AD_SLOTS.indexOf(slot) < 0 || !ads.length || currentPlan() !== 'free') return '';
     const a = ads[(new Date().getDate()) % ads.length];
     return '<a class="card ad-card" href="' + esc(a.url) + '" target="_blank" rel="sponsored noopener noreferrer"><span class="ad-label">PR</span><span class="ad-title">' + esc(a.title) + '</span><span class="muted small">' + esc(a.text || '') + '</span><span class="ad-sponsor">提供：' + esc(a.sponsor || '') + '</span></a>';
