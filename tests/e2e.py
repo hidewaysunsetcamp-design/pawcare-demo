@@ -222,6 +222,26 @@ def run(device_name):
           localStorage.setItem('pawcare.v1', JSON.stringify(d)); }""")
         page.goto(URL + '#/home'); page.reload(); wait_rendered(page)
 
+        # ---------- v1.29 課金への自然な導線 ----------
+        page.goto(URL + '#/home'); wait_rendered(page)
+        check(f'[{tag}] 広告は無料プランでも、案件が無ければ出ない', page.locator('.ad-card').count() == 0)
+        # 健康手帳は無料だと直近3か月まで。古い記録があることは正直に出す
+        page.evaluate("""() => { const d = JSON.parse(localStorage.getItem('pawcare.v1'));
+          const old = new Date(Date.now() - 200 * 86400000); const pad = (x) => String(x).padStart(2, '0');
+          const dt = old.getFullYear() + '-' + pad(old.getMonth()+1) + '-' + pad(old.getDate()) + 'T09:00';
+          d.logs.push({ id: 'oldlog', petId: d.settings.activePetId, category: 'food', datetime: dt, memo: 'むかしの記録', value: '', createdAt: new Date().toISOString() });
+          localStorage.setItem('pawcare.v1', JSON.stringify(d)); }""")
+        page.goto(URL + '#/book'); page.reload(); wait_rendered(page)
+        bk = page.inner_text('#app')
+        check(f'[{tag}] 無料の手帳は3か月ぶん＋前があることを知らせる', 'これより前の記録が' in bk and '消えていません' in bk)
+        check(f'[{tag}] 隠すだけにしない（記録の画面への道を出す）', page.locator('.book-more [data-nav=logs]').count() == 1)
+        check(f'[{tag}] ワクチン・予防・健診は期間で切らない', 'ワクチン・予防・健康診断' in bk)
+        page.goto(URL + '#/logs'); wait_rendered(page)
+        check(f'[{tag}] 「記録」では古い記録もこれまでどおり見られる', 'むかしの記録' in page.inner_text('#app'))
+        page.evaluate("""() => { const d = JSON.parse(localStorage.getItem('pawcare.v1'));
+          d.logs = d.logs.filter(l => l.id !== 'oldlog'); localStorage.setItem('pawcare.v1', JSON.stringify(d)); }""")
+        page.goto(URL + '#/home'); page.reload(); wait_rendered(page)
+
         # v1.26 絵文字をやめて単色SVGにそろえた
         check(f'[{tag}] タイル8つがすべて単色アイコン', page.locator('.tiles .tile .tile-ic svg').count() == 8)
         check(f'[{tag}] レベル・きせかえ・じまんも単色アイコン', page.locator('.streak-chip svg').count() == 1 and page.locator('.icon-pill svg').count() == 2)
@@ -1416,7 +1436,8 @@ def run_v11(device_name):
         g = ' '.join(dp.eval_on_selector_all('.em-guide', 'e => e.map(x => x.innerText)'))
         check(f'[{tag}] 緊急時に食べてはいけないもの（イラスト一覧）', dp.locator('.toxic-grid li').count() >= 12 and 'ぶどう' in g)
         check(f'[{tag}] 犬（避妊済み）には胃拡張、子宮の項目は出ない', '吐こうとしても吐けない' in g and '避妊していない' not in g and '急に後ろ足' not in g)
-        check(f'[{tag}] 病院に着くまで（熱中症・共通）と下書きの注記', '熱中症かも' in g and '向かう前に電話' in g and '確認していただいている途中の下書き' in g)
+        check(f'[{tag}] 病院に着くまで（熱中症・共通）が出る', '熱中症かも' in g and '向かう前に電話' in g)
+        check(f'[{tag}] 獣医師の監修が済んだので下書きの注記は出さない', '確認していただいている途中の下書き' not in dp.inner_text('#app'))
         dp.evaluate("() => { const d = JSON.parse(localStorage.getItem('pawcare.v1')); d.settings.activePetId = d.pets.find(p => p.species === 'cat').id; localStorage.setItem('pawcare.v1', JSON.stringify(d)); }")
         dp.reload(); dp.wait_for_timeout(400)
         g = ' '.join(dp.eval_on_selector_all('.em-guide', 'e => e.map(x => x.innerText)'))
