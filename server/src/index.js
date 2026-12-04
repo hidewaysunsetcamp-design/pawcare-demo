@@ -2,6 +2,9 @@
  * ここに置いてよいのは「誰が、いま、どのプランか」だけ。健康の記録は絶対に置かない。
  * 窓口は docs/billing/ARCHITECTURE.md の表のとおり。 */
 
+import { aiChat, aiQuota } from './ai.js';
+import { backupPut, backupGet, backupDelete } from './backup.js';
+
 const JSON_H = { 'content-type': 'application/json; charset=utf-8' };
 const SESSION_DAYS = 180;
 const LOGIN_MIN = 15;
@@ -49,7 +52,7 @@ function cors(env, req) {
   return {
     'access-control-allow-origin': ok ? o : env.APP_ORIGIN,
     'access-control-allow-headers': 'content-type,authorization',
-    'access-control-allow-methods': 'GET,POST,OPTIONS',
+    'access-control-allow-methods': 'GET,POST,PUT,DELETE,OPTIONS',
     'access-control-max-age': '86400',
     'vary': 'origin'
   };
@@ -176,6 +179,14 @@ async function saveSub(env, userId, patch) {
     'ON CONFLICT(user_id) DO UPDATE SET customer_id = excluded.customer_id, subscription_id = excluded.subscription_id, ' +
     'plan = excluded.plan, status = excluded.status, current_period_end = excluded.current_period_end, updated_at = excluded.updated_at'
   ).bind(userId, patch.customer_id || null, patch.subscription_id || null, patch.plan || 'free', patch.status || 'none', patch.current_period_end || null, t).run();
+}
+
+/* ログイン済みの人とそのプランを取り出す。AI・バックアップはここを必ず通す */
+async function withUser(env, req) {
+  const user = await sessionUser(env, bearer(req));
+  if (!user) return null;
+  const sub = await subOf(env, user.id);
+  return { user: user, plan: sub && isLive(sub.status) ? sub.plan : 'free' };
 }
 
 /* ---------- 入口 ---------- */
@@ -318,6 +329,35 @@ export default {
           }
         }
         return new Response('ok');
+      }
+
+      /* --- AIエージェント --- */
+      if (p === '/v1/ai/chat' && req.method === 'POST') {
+        if (!env.ANTHROPIC_API_KEY) return fail(env, req, 'ai_not_configured', 503);
+        const u = await withUser(env, req);
+        if (!u) return fail(env, req, 'unauthorized', 401);
+        return await aiChat(env, req, {
+          user: u.user, plan: u.plan, now: now,
+          json: (o, st) => json(env, req, o, st),
+          fail: (c, st) => fail(env, req, c, st)
+        });
+      }
+      if (p === '/v1/ai/status' && req.method === 'GET') {
+        const u = await withUser(env, req);
+        if (!u) return fail(env, req, 'unauthorized', 401);
+        const ym = new Date().toISOString().slice(0, 7);
+        const row = await env.DB.prepare('SELECT n FROM ai_usage WHERE user_id = ? AND ym = ?').bind(u.user.id, ym).first();
+        return json(env, req, { ready: !!env.ANTHROPIC_API_KEY, used: row ? row.n : 0, cap: aiQuota(u.plan), plan: u.plan });
+      }
+
+      /* --- バックアップ（中身は端末で暗号化済み。サーバーは読めない） --- */
+      if (p === '/v1/backup') {
+        const u = await withUser(env, req);
+        if (!u) return fail(env, req, 'unauthorized', 401);
+        const c = { user: u.user, plan: u.plan, now: now, json: (o, st) => json(env, req, o, st), fail: (x, st) => fail(env, req, x, st) };
+        if (req.method === 'PUT' || req.method === 'POST') return await backupPut(env, req, c);
+        if (req.method === 'GET') return await backupGet(env, req, c);
+        if (req.method === 'DELETE') return await backupDelete(env, req, c);
       }
 
       return fail(env, req, 'not_found', 404);

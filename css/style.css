@@ -1118,6 +1118,32 @@ html:not([data-theme=light]) { --av-filter: brightness(1.85) saturate(1.05); }
 
 
 
+
+
+/* v1.28 受診の「その後」 */
+.outcome-ask { border: 2px solid var(--teal); }
+.outcome-ask h2 { font-size: 1rem; margin-bottom: 2px; }
+.oc-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 10px 0 6px; }
+.oc-row .btn { min-height: 46px; }
+
+/* v1.28 AIエージェント */
+.ai-entry { display: flex; align-items: center; gap: 11px; width: 100%; margin: 0 0 12px; padding: 12px 14px; border: 2px solid var(--brand); border-radius: 16px; background: var(--brand-soft); color: var(--text); text-align: left; min-height: 60px; }
+.ai-entry .ai-ic { display: grid; place-items: center; width: 34px; height: 34px; flex: none; color: var(--brand); }
+.ai-entry .ai-ic svg { width: 26px; height: 26px; }
+.ai-entry .ai-txt { flex: 1; min-width: 0; }
+.ai-entry strong { display: block; font-size: .97rem; font-weight: 800; }
+.ai-entry small { display: block; font-size: .74rem; color: var(--muted); font-weight: 600; }
+.ai-entry .chev { color: var(--brand); font-size: 1.2rem; }
+.ai-tasks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+.ai-log { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 14px; }
+.ai-msg { max-width: 92%; padding: 10px 13px; border-radius: 16px; font-size: .92rem; line-height: 1.65; white-space: normal; }
+.ai-msg.me { align-self: flex-end; background: var(--brand); color: #fff; border-bottom-right-radius: 5px; }
+.ai-msg.ai { align-self: flex-start; background: var(--surface2); color: var(--text); border-bottom-left-radius: 5px; }
+.ai-msg.busy { color: var(--muted); font-style: normal; }
+html:not([data-theme=light]) .ai-msg.me { background: var(--brand-bright); color: #EDF6F1; }
+.ai-log + .alert { margin-top: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
 /* v1.26：絵文字をやめて単色SVGにそろえた分の大きさ・色 */
 .h-ic { width: 1.15em; height: 1.15em; vertical-align: -.17em; margin-right: .28em; color: var(--brand); }
 .emergency-title .h-ic { color: var(--danger); }

@@ -142,6 +142,86 @@ def run(device_name):
         check(f'[{tag}] 案1 いちばん新しい記録が先頭', '散歩' in page.inner_text('.tl .tl-item >> nth=0'))
         check(f'[{tag}] 案4 今週の様子は7日ぶんのバー', page.locator('.wk-bars .wk-col').count() == 7 and page.locator('.wk-bar.now').count() == 1)
         check(f'[{tag}] 案4 体調の良し悪しは書かない', '安定' not in page.inner_text('.wk-card') and 'スコア' not in page.inner_text('.wk-card'))
+        # ---------- v1.28 AI・クラウドバックアップ・受診のその後 ----------
+        ai_store = {}
+        def _stub(route):
+            u = route.request.url
+            if u.endswith('/v1/ai/chat'):
+                ai_store['sent'] = route.request.post_data
+                route.fulfill(status=200, content_type='application/json',
+                              body=json.dumps({"text": "記録の下書きです。12月4日 08:00 ごはん。", "used": 1, "cap": 5, "plan": "free", "blocked": False}))
+            elif u.endswith('/v1/backup'):
+                m = route.request.method
+                if m in ('PUT', 'POST'):
+                    ai_store['bk'] = route.request.post_data
+                    route.fulfill(status=200, content_type='application/json', body=json.dumps({"ok": True, "bytes": 1234}))
+                elif m == 'GET':
+                    route.fulfill(status=200, content_type='application/json', body=(ai_store.get('bk') or '{"empty":true}'))
+                else:
+                    route.fulfill(status=200, content_type='application/json', body='{"ok":true}')
+            else:
+                route.fulfill(status=200, content_type='application/json', body='{"ok":true}')
+        page.unroute(re.compile(r'https://api\.kotopost\.jp/.*'))
+        page.route(re.compile(r'https://api\.kotopost\.jp/.*'), _stub)
+        page.goto(URL + '#/home'); wait_rendered(page)
+        check(f'[{tag}] ホームにAIの入口がある', page.locator('.ai-entry[data-nav=ai]').count() == 1)
+        page.goto(URL + '#/ai'); wait_rendered(page)
+        check(f'[{tag}] ログインしていないとAIは使えない', page.locator('[data-nav=account]').count() >= 1 and 'ログイン' in page.inner_text('#app'))
+        page.evaluate("""() => { const d = JSON.parse(localStorage.getItem('pawcare.v1'));
+          d.settings.account = { email: 'a@b.jp', session: 's', at: Math.floor(Date.now()/1000),
+            ent: { plan: 'free', status: 'none', periodEnd: 0, exp: Math.floor(Date.now()/1000) + 604800 } };
+          localStorage.setItem('pawcare.v1', JSON.stringify(d)); }""")
+        page.goto(URL + '#/ai'); page.reload(); wait_rendered(page)
+        check(f'[{tag}] AIを使う前に、何が送られるか知らせる', page.locator('[data-action=aiConsent]').count() == 1 and 'Anthropic' in page.inner_text('#app'))
+        page.click('[data-action=aiConsent]'); page.wait_for_timeout(250)
+        check(f'[{tag}] AIの用事は6つ', page.locator('.ai-tasks .tile').count() == 6)
+        page.click('[data-action=aiPick][data-task=ask]'); page.wait_for_timeout(200)
+        page.fill('form[data-form=aiSend] textarea', '最近いつ吐いた？')
+        page.click('form[data-form=aiSend] button[type=submit]'); page.wait_for_timeout(700)
+        check(f'[{tag}] AIと1往復できる', page.locator('.ai-msg').count() == 2 and page.locator('.ai-msg.ai').count() == 1)
+        sent = json.loads(ai_store.get('sent') or '{}')
+        first = (sent.get('messages') or [{}])[0].get('content', '')
+        check(f'[{tag}] AIに送るのは抜粋だけ（記録の見出しが入る）', '【最近の記録' in first and '【うちの子】' in first, first[:60])
+        check(f'[{tag}] AIの画面に「判断はしない」と書いてある', '病気の判断' in page.inner_text('#app'))
+        # クラウドバックアップ（端末で暗号にしてから預ける）
+        page.goto(URL + '#/settings'); wait_rendered(page)
+        check(f'[{tag}] クラウドバックアップは無料と書いてある', 'クラウドバックアップ' in page.inner_text('#app') and page.locator('form[data-form=bkSetup]').count() == 1)
+        page.fill('form[data-form=bkSetup] input[name=pass]', 'testpassphrase')
+        page.click('form[data-form=bkSetup] button[type=submit]'); page.wait_for_timeout(1500)
+        blob = json.loads(ai_store.get('bk') or '{}')
+        check(f'[{tag}] 預けるのは暗号文だけ（ペット名が混ざらない）',
+              bool(blob.get('blob')) and 'ポチ' not in blob.get('blob', '') and 'こむぎ' not in blob.get('blob', ''))
+        page.goto(URL + '#/settings'); page.reload(); wait_rendered(page)
+        check(f'[{tag}] 預けた日時が出る', '最後に預けたのは' in page.inner_text('#app'))
+        page.evaluate("() => localStorage.removeItem('pawcare.bk')")
+        page.click('[data-action=bkRestore]'); page.wait_for_timeout(300)
+        page.fill('form[data-form=bkRestore] input[name=pass]', 'chigau-aikotoba')
+        page.click('form[data-form=bkRestore] button[type=submit]'); page.wait_for_timeout(1500)
+        check(f'[{tag}] 合言葉が違うと取り出せない', '合言葉が違います' in page.inner_text('#toast'))
+        hide_toast(page)
+        page.fill('form[data-form=bkRestore] input[name=pass]', 'testpassphrase')
+        page.click('form[data-form=bkRestore] button[type=submit]'); page.wait_for_timeout(2000)
+        check(f'[{tag}] 正しい合言葉なら取り出せる', len(get_db(page)['pets']) >= 1)
+        hide_toast(page)
+        # 受診のその後
+        page.evaluate("""() => { const d = JSON.parse(localStorage.getItem('pawcare.v1'));
+          const n = new Date(Date.now() - 7 * 86400000); const pad = (x) => String(x).padStart(2, '0');
+          d.visits.push({ id: 'oc1', petId: d.settings.activePetId, date: n.getFullYear() + '-' + pad(n.getMonth()+1) + '-' + pad(n.getDate()),
+            hospital: 'other', hospitalName: 'テスト病院', reason: 'テスト', createdAt: new Date().toISOString() });
+          localStorage.setItem('pawcare.v1', JSON.stringify(d)); }""")
+        page.goto(URL + '#/home'); page.reload(); wait_rendered(page)
+        check(f'[{tag}] 受診の数日後に「その後どうなりましたか」と聞く', page.locator('.outcome-ask [data-action=setOutcome]').count() == 5)
+        page.click('.outcome-ask [data-action=setOutcome][data-state=better]'); page.wait_for_timeout(400)
+        v = [x for x in get_db(page)['visits'] if x['id'] == 'oc1'][0]
+        check(f'[{tag}] その後を1回だけ残す', v.get('outcome', {}).get('state') == 'better' and page.locator('.outcome-ask').count() == 0)
+        hide_toast(page)
+        page.evaluate("""() => { const d = JSON.parse(localStorage.getItem('pawcare.v1'));
+          d.visits = d.visits.filter(v => v.id !== 'oc1');
+          d.settings.account = { email: '', session: '', ent: null, at: 0 };
+          d.settings.cloudBackup = { at: 0, bytes: 0 };
+          localStorage.setItem('pawcare.v1', JSON.stringify(d)); }""")
+        page.goto(URL + '#/home'); page.reload(); wait_rendered(page)
+
         # v1.26 絵文字をやめて単色SVGにそろえた
         check(f'[{tag}] タイル8つがすべて単色アイコン', page.locator('.tiles .tile .tile-ic svg').count() == 8)
         check(f'[{tag}] レベル・きせかえ・じまんも単色アイコン', page.locator('.streak-chip svg').count() == 1 and page.locator('.icon-pill svg').count() == 2)

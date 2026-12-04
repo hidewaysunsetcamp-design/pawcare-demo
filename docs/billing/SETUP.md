@@ -50,6 +50,7 @@ Claudeは**アカウントの作成・支払い情報の入力・本人確認**�
    cd server
    wrangler d1 create kotopost          # 出てきた database_id を wrangler.toml に貼る
    wrangler d1 execute kotopost --remote --file=./schema.sql
+   # ※ schema.sql は後から表が増えています。増えたときはもう一度この行を実行してください（既存の表は壊れません）
    ```
 5. 秘密を入れる（4つ）
    ```
@@ -65,6 +66,20 @@ Claudeは**アカウントの作成・支払い情報の入力・本人確認**�
    ```
 8. `api.kotopost.jp` を割り当てる（Cloudflare → Workers → 設定 → ドメインとルート → カスタムドメイン）
 9. 確認：`https://api.kotopost.jp/v1/health` を開いて `{"ok":true}` が出ればOK
+
+## C-2. AIの鍵（10分）
+
+1. https://console.anthropic.com で登録し、支払い方法を登録する（使った分だけの従量課金）
+2. APIキーを作る
+3. 端末から入れる
+   ```
+   cd server
+   wrangler secret put ANTHROPIC_API_KEY
+   ```
+4. モデルは `wrangler.toml` の `AI_MODEL`（既定 `claude-haiku-5-5`）。安い帯で始めて、足りなければ上げる
+5. 目安：1回のやりとりでおよそ0.08円。無料プランは月5回、プロは月300回に制限してあるので、使いすぎになりません
+
+> 鍵を入れるまで、アプリのAI画面は「いま準備中です」と出ます。壊れません。
 
 ## D. メールの送信（20分）
 
