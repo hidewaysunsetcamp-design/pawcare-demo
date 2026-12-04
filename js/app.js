@@ -9,7 +9,7 @@
   function catIcon(cat) { return I ? I.forCat(cat) : ''; }
   /* 絵文字のかわりに使う単色アイコン（v1.26） */
   function ic(name, cls) { return I ? I.svg(name, cls) : ''; }
-  const APP_VERSION = '1.27.0';
+  const APP_VERSION = '1.28.0';
   const RESEARCH_TERMS_V = 1; // 研究・開発への協力の説明文の版。文を変えたら上げる（同意はやり直し）
   const STORAGE_KEY = 'pawcare.v1';
 
@@ -94,7 +94,7 @@
       foods: [],
       visits: [],
       care: [],
-      settings: { activePetId: null, hospital: { name: '', phone: '', note: '' }, night: { name: '', phone: '', note: '' }, owner: { name: '', phone: '' }, backupContact: { name: '', relation: '', phone: '' }, lastBackupAt: null, account: { email: '', session: '', ent: null, at: 0 } }
+      settings: { activePetId: null, hospital: { name: '', phone: '', note: '' }, night: { name: '', phone: '', note: '' }, owner: { name: '', phone: '' }, backupContact: { name: '', relation: '', phone: '' }, lastBackupAt: null, account: { email: '', session: '', ent: null, at: 0 }, aiConsent: { agreed: false, at: null }, cloudBackup: { at: 0, bytes: 0 } }
     };
   }
   let db = emptyDb();
@@ -119,6 +119,15 @@
     base.settings.theme = s.theme === 'light' ? 'light' : 'dark';
     const rc = s.research || {};
     base.settings.research = (rc.agreed === true && rc.v === RESEARCH_TERMS_V && typeof rc.at === 'string' && !isNaN(Date.parse(rc.at))) ? { agreed: true, at: rc.at, v: RESEARCH_TERMS_V } : { agreed: false, at: null, v: RESEARCH_TERMS_V };
+    /* AIを使う同意（v1.28） */
+    const aic = s.aiConsent;
+    base.settings.aiConsent = (aic && typeof aic === 'object' && aic.agreed === true && typeof aic.at === 'string' && !isNaN(Date.parse(aic.at)))
+      ? { agreed: true, at: aic.at } : { agreed: false, at: null };
+    /* クラウドバックアップの状態（v1.28）。合言葉と鍵はここには入れない */
+    const cb = s.cloudBackup;
+    base.settings.cloudBackup = (cb && typeof cb === 'object')
+      ? { at: typeof cb.at === 'number' && isFinite(cb.at) ? Math.round(cb.at) : 0, bytes: typeof cb.bytes === 'number' ? Math.round(cb.bytes) : 0 }
+      : { at: 0, bytes: 0 };
     /* アカウント（v1.27）。保存データも外から来た値として形を確かめる */
     const ac = s.account;
     if (ac && typeof ac === 'object') {
@@ -154,6 +163,13 @@
     if (raw.game && Array.isArray(raw.game.medals)) base.game = { medals: raw.game.medals.filter((x) => typeof x === 'string').slice(0, 50), lv: Math.max(1, +raw.game.lv || 1) };
     base.care = Array.isArray(raw.care) ? raw.care.filter((c) => c && c.id && petIds.has(c.petId) && c.date) : [];
     base.visits = Array.isArray(raw.visits) ? raw.visits.filter((v) => v && v.id && petIds.has(v.petId) && v.date) : [];
+    /* 受診の「その後」（v1.28）。決まった値以外は入れない */
+    base.visits.forEach((v) => {
+      const o = v.outcome;
+      if (o && typeof o === 'object' && ['better', 'same', 'worse', 'again', 'skip'].indexOf(o.state) >= 0) {
+        v.outcome = { state: o.state, memo: typeof o.memo === 'string' ? o.memo.slice(0, 500) : '', at: typeof o.at === 'string' ? o.at : '' };
+      } else delete v.outcome;
+    });
     base.settings.lastBackupAt = s.lastBackupAt || null;
     return base;
   }
@@ -203,6 +219,7 @@
       toast('保存できませんでした');
       return false;
     }
+    bkAuto();
     return true;
   }
 
@@ -308,7 +325,7 @@
   /* ============================================================
    * ルーティング
    * ============================================================ */
-  const VIEWS = ['home', 'logs', 'interview', 'pets', 'emergency', 'settings', 'reminders', 'nutrition', 'card', 'visits', 'book', 'game', 'plans', 'guide', 'avatar', 'about', 'legal', 'account'];
+  const VIEWS = ['home', 'logs', 'interview', 'pets', 'emergency', 'settings', 'reminders', 'nutrition', 'card', 'visits', 'book', 'game', 'plans', 'guide', 'avatar', 'about', 'legal', 'account', 'ai'];
   let currentView = 'home';
   let lastView = '';
   let isRerender = false;
@@ -358,9 +375,9 @@
     });
     document.body.dataset.view = currentView;
     paintFab(currentView);
-    const navView = ['reminders', 'nutrition', 'card', 'visits', 'import', 'book', 'game', 'plans', 'guide', 'avatar', 'about', 'legal', 'account'].indexOf(currentView) >= 0 ? 'home' : currentView;
+    const navView = ['reminders', 'nutrition', 'card', 'visits', 'import', 'book', 'game', 'plans', 'guide', 'avatar', 'about', 'legal', 'account', 'ai'].indexOf(currentView) >= 0 ? 'home' : currentView;
     document.querySelectorAll('.bottom-nav [data-nav]').forEach((b) => b.classList.toggle('active', b.dataset.nav === navView));
-    const fn = { home: renderHome, logs: renderLogs, interview: renderInterview, pets: renderPets, emergency: renderEmergency, settings: renderSettings, reminders: renderReminders, nutrition: renderNutrition, view: renderSharedView, card: renderCard, cardview: renderCardView, visits: renderVisits, import: renderImport, book: renderBook, game: renderGame, plans: renderPlans, guide: renderGuide, avatar: renderAvatar, about: renderAbout, legal: renderLegal, account: renderAccount }[currentView];
+    const fn = { home: renderHome, logs: renderLogs, interview: renderInterview, pets: renderPets, emergency: renderEmergency, settings: renderSettings, reminders: renderReminders, nutrition: renderNutrition, view: renderSharedView, card: renderCard, cardview: renderCardView, visits: renderVisits, import: renderImport, book: renderBook, game: renderGame, plans: renderPlans, guide: renderGuide, avatar: renderAvatar, about: renderAbout, legal: renderLegal, account: renderAccount, ai: renderAI }[currentView];
     if (CALM_VIEWS.indexOf(currentView) >= 0) stopCelebrations();
     else if (currentView !== lastView) { const c = document.getElementById('celebrate'); if (c) c.remove(); document.querySelectorAll('.confetti').forEach((x) => x.remove()); }
     $app.innerHTML = fn() + (PG && currentView !== 'emergency' ? PG.footerHtml() : '');
@@ -430,6 +447,9 @@
       html += '<button type="button" class="quick-btn" data-action="quick" data-cat="' + c.id + '"' + (ds.goal.indexOf(c.id) >= 0 ? ' data-goal="' + (ds.done.indexOf(c.id) >= 0 ? 'done' : 'todo') + '"' : '') + ' style="--c:' + c.color + ';--n:' + n + '"><span class="qi" aria-hidden="true">' + catIcon(c.id) + '</span>' + esc(c.id === 'ingest' ? '誤食かも' : c.label) + '<small class="qs">' + esc(quickStatText(pet.id, c.id)) + '</small></button>';
     });
     html += '</div><button type="button" class="link" data-action="newLog">＋ 日時・メモを入力して記録</button></section>';
+    html += outcomeAskHtml(pet);
+    html += '<button type="button" class="ai-entry" data-nav="ai"><span class="ai-ic" aria-hidden="true">' + ic('stetho') + '</span>' +
+      '<span class="ai-txt"><strong>AIにたのむ</strong><small>話して記録・記録から探す・病院メモを作る</small></span><span class="chev" aria-hidden="true">›</span></button>';
     html += timelineHtml(pet);
     html += weekBarsHtml(pet);
     /* そのほかの機能（体調が気になる・もしもカードなど）は、スクロールしすぎずに届く位置に */
@@ -1473,19 +1493,22 @@
         ' data-action-change="setTheme"><span>' + t[1] + '</span></label>').join('') + '</div></section>';
     html += researchCardHtml();
     html += '<section class="card"><h2>' + ic('bell', 'h-ic') + ' 毎日のお知らせ</h2><p class="muted small">' + (db.settings.dailyTime ? '毎日' + esc(db.settings.dailyTime) + 'に登録しました（カレンダーのお知らせ）。' : '毎日決まった時間に、記録のお知らせをカレンダーから受け取れます。') + '</p><button type="button" class="btn ghost block" data-action="dailyReminder">' + (db.settings.dailyTime ? '時間を変えて登録しなおす' : 'お知らせを設定する') + '</button></section>';
-    html += '<section class="card"><h2>💾 バックアップ</h2><p class="muted small">すべてのデータ（ペット・記録・問診メモ・設定）を1つのファイルに書き出します。機種変更時はこのファイルを読み込んでください。</p>' +
+    html += cloudBackupHtml();
+    html += '<section class="card"><h2>' + ic('kit', 'h-ic') + ' ファイルに書き出す</h2><p class="muted small">すべてのデータ（ペット・記録・問診メモ・設定）を1つのファイルに書き出します。機種変更時はこのファイルを読み込んでください。</p>' +
       '<div class="form-actions"><button type="button" class="btn primary block" data-action="exportJson">バックアップを書き出す（JSON）</button>' +
       '<label class="btn ghost block file-btn">バックアップ・健康手帳ファイルを読み込む<input type="file" accept="application/json,.json" data-action-change="importJson"></label>' +
       '<button type="button" class="btn ghost block" data-action="exportAllCsv"' + (db.logs.length ? '' : ' disabled') + '>すべての記録をCSVで書き出す</button></div></section>';
 
-    html += '<section class="card"><h2>💎 プラン</h2><p class="small">いまのプラン：<strong>無料</strong></p><p class="muted small">プロ（月480円）・ファミリー（月780円）は準備中です。</p><button type="button" class="btn ghost block" data-nav="plans">プランを見る</button></section>';
-    html += '<section class="card"><h2>📤 外部に送られるデータ</h2><p class="muted small">ことぽすとにはサーバーがなく、通常の記録は端末の外に送られません。次の操作をしたときだけ、外部のサービスに情報が渡ります。</p><ul class="small">' +
+    html += '<section class="card"><h2>' + ic('star', 'h-ic') + ' プラン</h2><p class="small">いまのプラン：<strong>無料</strong></p><p class="muted small">プロ（月480円）・ファミリー（月780円）は準備中です。</p><button type="button" class="btn ghost block" data-nav="plans">プランを見る</button></section>';
+    html += '<section class="card"><h2>' + ic('note', 'h-ic') + ' 外部に送られるデータ</h2><p class="muted small">ふだんの記録は、この端末の中だけに残ります。次の操作をしたときだけ、外部に情報が渡ります。</p><ul class="small">' +
+      '<li><strong>AIにたのむ</strong>：たのんだときだけ、うちの子のプロフィールと最近60日の記録の抜粋が、ことぽすとのサーバーを通ってAIの会社（Anthropic）に送られます。ことぽすとのサーバーは保存しません。使わなければ送られません。</li>' +
+      '<li><strong>クラウドバックアップ</strong>：記録を<strong>端末で暗号にしてから</strong>預けます。合言葉は端末の中だけにあるため、ことぽすとは中身を読めません。</li>' +
       '<li><strong>病院への共有リンク</strong>：選んだ情報がリンク自体に入ります。LINE・メールで送ると、その送信履歴にも残ります。</li>' +
       '<li><strong>Googleカレンダーに追加</strong>：ペット名・予定名・メモがGoogleに送られます。</li>' +
       '<li><strong>近くの動物病院を探す</strong>：Googleマップで検索します（検索語は「動物病院」などの固定の言葉だけです）。</li>' +
       '<li><strong>電話・共有ボタン</strong>：スマホの電話アプリや共有先のアプリに渡ります。</li>' +
       '<li><strong>文字の形（フォント）</strong>：見出しの丸い文字をGoogle Fontsから読み込みます。このとき端末の通信情報（IPアドレスなど）がGoogleに渡りますが、記録の内容は送られません。</li></ul></section>';
-    html += '<section class="card"><h2>📱 ホーム画面に追加</h2><p class="muted small">iPhone（Safari）：共有ボタン →「ホーム画面に追加」<br>Android（Chrome）：右上メニュー →「ホーム画面に追加」または「アプリをインストール」</p></section>';
+    html += '<section class="card"><h2>' + ic('home', 'h-ic') + ' ホーム画面に追加</h2><p class="muted small">iPhone（Safari）：共有ボタン →「ホーム画面に追加」<br>Android（Chrome）：右上メニュー →「ホーム画面に追加」または「アプリをインストール」</p></section>';
 
     html += '<section class="card"><h2>このアプリについて</h2><p class="small">ことぽすと デモ版 v' + APP_VERSION + '</p><p class="muted small">本アプリは健康記録と情報整理のためのツールです。病気の診断、治療方針の決定、緊急度の判定は行いません。体調に不安があるときは動物病院にご相談ください。</p>' +
       '<p class="muted small">ペット ' + db.pets.length + '頭／記録 ' + db.logs.length + '件／問診メモ ' + db.memos.length + '件／予定 ' + db.reminders.length + '件</p>' +
@@ -2992,9 +3015,14 @@
     family: { month: { yen: 780, label: '月780円（税込）', cycle: '1か月ごと' }, year: { yen: 7800, label: '年7,800円（税込）', cycle: '1年ごと' } }
   };
   const PLANS = [
-    { id: 'free', name: '無料', price: '0円', note: '命に関わる機能は、ずっと無料です', items: ['毎日の記録・ワンタップ記録', '緊急時の案内・電話の読み上げメモ', '病院に渡すQRの要点', 'もしもカード・問診メモ', 'ごはんチェック（計算）', '健康手帳（直近3か月）'] },
-    { id: 'pro', name: 'プロ', price: '月480円（年4,800円）', note: 'AIの栄養管理で、毎日のごはんを見守る', items: ['無料プランのすべて', 'AIの栄養管理（フードの写真から成分を読み取り・月30回まで）', '体重目標の見守り・補える食品タイプの提案', 'AIの問診補助（追加の質問・要点の整理）', '月1回の振り返りレポート', '健康手帳のフル版', '広告なし'] },
-    { id: 'family', name: 'ファミリー', price: '月780円（年7,800円）', note: '家族4人で、同じ子を一緒に見守る', items: ['プロのすべて', '家族4人で共有（自動で同期）', '服薬の担当を決める・家族へのお知らせ', '広告なし'] }
+    { id: 'free', name: '無料', price: '0円', note: '命に関わる機能と、記録のバックアップは、ずっと無料です',
+      items: ['毎日の記録・ワンタップ記録', '緊急時の案内・電話の読み上げメモ', '病院に渡すQRの要点', 'もしもカード・問診メモ',
+        'クラウドバックアップ（端末で暗号にしてから預ける）', 'AIにたのむ（お試し・月5回）', 'ごはんチェック（計算）', '健康手帳（直近3か月）'] },
+    { id: 'pro', name: 'プロ', price: '月480円（税込）／年4,800円（税込）', note: 'AIが、記録と「先生への伝え方」を毎日手伝います',
+      items: ['無料プランのすべて', 'AIにたのむ（月300回）', '話して記録・記録から探す・病院メモを作る・聞くことリスト',
+        'フードの成分の読み取りと量のめやす', '飲み合わせメモ（先生と薬局に見せる一覧）', '健康手帳のフル版・PDFの書き出し', 'ペットの登録数は無制限', '広告なし'] },
+    { id: 'family', name: 'ファミリー', price: '月780円（税込）／年7,800円（税込）', note: '家族4人で、同じ子を一緒に見守る',
+      items: ['プロのすべて', '家族4人で共有（自動で同期）', '服薬の担当を決める・家族へのお知らせ'] }
   ];
   /* プランごとの申し込みボタン。売るのは今のところプロだけ（ファミリーは同期の設計が先） */
   function planBuyHtml(id) {
@@ -3081,7 +3109,7 @@
   function plansHtml() {
     return '<div class="plans">' + PLANS.map((p) => '<section class="card plan plan-' + p.id + '"><div class="row-between"><h2>' + esc(p.name) + '</h2>' + (p.id === 'free' ? '<span class="tag">利用中</span>' : '<span class="tag warn">準備中</span>') + '</div>' +
       '<p class="plan-price">' + esc(p.price) + '</p><p class="muted small">' + esc(p.note) + '</p><ul class="plan-items">' + p.items.map((i) => '<li>' + esc(i) + '</li>').join('') + '</ul>' + planBuyHtml(p.id) + '</section>').join('') + '</div>' +
-      '<p class="notice-small">プロ・ファミリーは準備中です（クラウドファンディングでの先行受付を予定しています）。価格は予定で、変わることがあります。<br>AIは病気の診断や治療の指示はしません。</p>';
+      '<p class="notice-small">無料プランには広告（PRと表示）が出ます。広告の収益は、サーバーとAIの費用にあてています。有料プランでは広告を出しません。<br>プロ・ファミリーは準備中です（クラウドファンディングでの先行受付を予定しています）。価格は予定で、変わることがあります。<br>AIは病気の診断や治療の指示はしません。</p>';
   }
   /* すがたの選択（v1.24）：絵そのものを見て選べるようにする */
   function lookSw(pet, A, s) {
@@ -3091,6 +3119,185 @@
         A.html(sample, { size: 56, static: true, label: o.label }) + esc(o.label) + '</button>';
     }).join('') + '</div>';
   }
+  /* ============================================================
+   * 受診の「その後どうなったか」（v1.28）
+   * 記録→受診→その後 がつながるのは飼い主の手元だけ。将来のデータベースの土台になる。
+   * ============================================================ */
+  const OUTCOMES = [['better', 'よくなった'], ['same', '変わらない'], ['worse', '悪くなった'], ['again', 'また受診した']];
+  function outcomeDue(pet) {
+    const from = toLocalInput(new Date(Date.now() - 30 * 86400000)).slice(0, 10);
+    const to = toLocalInput(new Date(Date.now() - 3 * 86400000)).slice(0, 10);
+    return db.visits.filter((v) => v.petId === pet.id && !v.outcome && v.date >= from && v.date <= to)
+      .sort((a, b) => (a.date < b.date ? 1 : -1))[0] || null;
+  }
+  function outcomeAskHtml(pet) {
+    const v = outcomeDue(pet);
+    if (!v) return '';
+    const d = v.date.slice(5).replace('-', '月') + '日';
+    return '<section class="card outcome-ask"><h2>' + esc(d) + 'の受診のあと、どうなりましたか？</h2>' +
+      '<p class="muted small">あとから先生に伝えるときに役立ちます。1回だけお聞きします。</p>' +
+      '<div class="oc-row">' + OUTCOMES.map((o) =>
+        '<button type="button" class="btn ghost small" data-action="setOutcome" data-id="' + esc(v.id) + '" data-state="' + o[0] + '">' + esc(o[1]) + '</button>').join('') +
+      '</div><button type="button" class="link" data-action="setOutcome" data-id="' + esc(v.id) + '" data-state="skip">いまは答えない</button></section>';
+  }
+
+  /* ============================================================
+   * クラウドバックアップ（v1.28・無料）
+   * 端末で暗号にしてから預ける。合言葉は端末の中だけ＝サーバーは中身を読めない。
+   * ============================================================ */
+  const BK = window.PAWCARE_BACKUP;
+  let bkBusy = false;
+  function bkInfo() { return (db.settings && db.settings.cloudBackup) || { at: 0, bytes: 0 }; }
+  function bkSave(patch) {
+    return commit(() => { db.settings.cloudBackup = Object.assign({ at: 0, bytes: 0 }, db.settings.cloudBackup || {}, patch); });
+  }
+  function bkPush(manual) {
+    if (!BK || !signedIn() || bkBusy) return;
+    bkBusy = true;
+    BK.push(account().session, JSON.stringify(db)).then((r) => {
+      bkSave({ at: Math.floor(Date.now() / 1000), bytes: r.bytes || 0 });
+      if (manual) toast('預けました');
+    }).catch((e) => {
+      if (manual) toast(e && e.code === 'nokey' ? '合言葉をもう一度決めてください' : e && e.code === 'bad_blob' ? 'データが大きすぎます' : '預けられませんでした');
+    }).then(() => { bkBusy = false; if (manual) rerender(); });
+  }
+  /* 記録が変わったら、1日1回まで自動で預ける */
+  function bkAuto() {
+    if (!BK || !signedIn() || !bkInfo().at) return;
+    if (Math.floor(Date.now() / 1000) - bkInfo().at < 86400) return;
+    bkPush(false);
+  }
+  function cloudBackupHtml() {
+    if (!BK || !AC) return '';
+    const inf = bkInfo();
+    const h = '<section class="card"><h2>' + ic('card', 'h-ic') + ' クラウドバックアップ <span class="tag ok">無料</span></h2>';
+    if (!signedIn()) {
+      return h + '<p class="muted small">端末が壊れても記録を戻せるように、暗号にしてから預けます。<strong>中身はことぽすとにも読めません。</strong>使うにはメールでのログインが必要です。</p>' +
+        '<button type="button" class="btn ghost block" data-nav="account">メールでログインする</button></section>';
+    }
+    if (!inf.at) {
+      return h + '<p class="muted small">端末が壊れても記録を戻せるように、暗号にしてから預けます。<strong>中身はことぽすとにも読めません。</strong></p>' +
+        '<form data-form="bkSetup"><label class="field"><span>合言葉（8文字以上）</span>' +
+        '<input type="password" name="pass" minlength="8" maxlength="128" autocomplete="new-password" required></label>' +
+        '<p class="notice-small">この合言葉は端末の中だけに保存されます。<strong>忘れると、こちらでも元に戻せません。</strong>紙に控えておいてください。</p>' +
+        '<button type="submit" class="btn primary block">はじめる</button></form>' +
+        '<button type="button" class="btn ghost block" data-action="bkRestore">別の端末で預けたぶんを取り出す</button></section>';
+    }
+    const d = new Date(inf.at * 1000);
+    return h + '<p class="small">最後に預けたのは ' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' +
+      String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') +
+      '（' + Math.max(1, Math.round(inf.bytes / 1024)) + 'KB）です。</p>' +
+      '<div class="form-actions"><button type="button" class="btn primary block" data-action="bkPush">いま預ける</button>' +
+      '<button type="button" class="btn ghost block" data-action="bkRestore">預けたぶんを取り出す</button>' +
+      '<button type="button" class="btn ghost block" data-action="bkOff">やめる（預けたぶんを消す）</button></div>' +
+      '<p class="muted small">記録を変えたときに、1日1回まで自動で預けます。</p></section>';
+  }
+
+  /* ============================================================
+   * AIエージェント（v1.28）
+   * 送るのは「いま必要な記録の抜粋」だけ。会話は端末にもサーバーにも残さない。
+   * ============================================================ */
+  const AI = window.PAWCARE_AI;
+  let aiState = { task: '', messages: [], busy: false, used: null, cap: null, err: '' };
+  function aiReady() { return !!(AI && AC && signedIn()); }
+  function aiConsented() { const c = db.settings && db.settings.aiConsent; return !!(c && c.agreed); }
+  function petContextText(pet) {
+    const sp = speciesOf(pet.species);
+    const sex = (D.SEXES || []).reduce((a, x) => (x.id === pet.sex ? x.label : a), '');
+    return '【うちの子】' + pet.name + '／' + sp.label + (pet.breed ? '（' + pet.breed + '）' : '') +
+      (sex ? '／' + sex : '') + (pet.birthday ? '／' + ageText(pet.birthday) : '') + (pet.weight ? '／' + pet.weight + 'kg' : '');
+  }
+  function logsContextText(pet) {
+    const from = toLocalInput(new Date(Date.now() - 60 * 86400000)).slice(0, 10);
+    const list = logsSorted(db.logs.filter((l) => l.petId === pet.id && l.datetime.slice(0, 10) >= from)).slice(0, 80);
+    if (!list.length) return '【最近の記録】ありません。';
+    let out = '【最近の記録（新しい順）】\n', n = 0;
+    for (const l of list) {
+      const c = categoryOf(l.category);
+      const line = l.datetime.slice(5, 16).replace('T', ' ') + ' ' + c.label + (l.value ? ' ' + l.value : '') + (l.memo ? ' ' + l.memo : '') + '\n';
+      if (n + line.length > 8000) break;
+      out += line; n += line.length;
+    }
+    return out;
+  }
+  function aiBuildFirst(task, text, pet) {
+    let body = task.lead + (text || '（入力なし）') + '\n\n';
+    if (task.needPet || task.needLogs) body += petContextText(pet) + '\n';
+    if (task.needLogs) body += logsContextText(pet);
+    return body;
+  }
+  function aiSend(text) {
+    const pet = activePet();
+    if (!pet || !aiReady() || aiState.busy) return;
+    const task = AI.taskOf(aiState.task);
+    const first = !aiState.messages.length;
+    const content = first ? aiBuildFirst(task, text, pet) : text;
+    aiState.messages.push({ role: 'user', content: content, shown: text });
+    aiState.busy = true; aiState.err = '';
+    rerender();
+    AI.chat(account().session, aiState.messages.map((m) => ({ role: m.role, content: m.content })))
+      .then((r) => {
+        aiState.messages.push({ role: 'assistant', content: r.text, shown: r.text });
+        aiState.used = r.used; aiState.cap = r.cap;
+      })
+      .catch((e) => {
+        aiState.messages.pop();
+        aiState.err = e && e.code === 'quota' ? 'quota' : e && e.code === 'ai_not_configured' ? 'notready'
+          : e && e.status === 401 ? 'login' : e && e.code === 'offline' ? 'offline' : 'error';
+        if (e && typeof e.used === 'number') { aiState.used = e.used; aiState.cap = e.cap; }
+      })
+      .then(() => { aiState.busy = false; rerender(); });
+  }
+  function renderAI() {
+    const pet = activePet();
+    let html = '<h1 class="page-title">' + ic('stetho', 'h-ic') + ' AIにたのむ</h1>';
+    if (!pet) return html + '<section class="card"><p>先にペットを登録してください。</p><button type="button" class="btn primary block" data-action="newPet">＋ ペットを登録する</button></section>';
+    if (!AI || !AC) return html + '<section class="card"><p>この版ではまだ使えません。</p></section>';
+    if (!signedIn()) {
+      return html + '<section class="card"><h2>メールでログインすると使えます</h2>' +
+        '<p class="muted small">AIはサーバーごしに動くため、ログインが必要です。無料プランでも<strong>月5回まで</strong>お試しいただけます。</p>' +
+        '<button type="button" class="btn primary block" data-nav="account">メールでログインする</button></section>';
+    }
+    if (!aiConsented()) {
+      return html + '<section class="card"><h2>はじめに、ひとつだけ確認させてください</h2>' +
+        '<p>AIにたのむと、<strong>そのときに必要な記録の抜粋</strong>（うちの子のプロフィールと、最近60日の記録）が、ことぽすとのサーバーを通ってAIの会社（Anthropic）に送られます。</p>' +
+        '<ul class="plan-items"><li>送るのは、たのんだときだけです。ふだんは送りません</li>' +
+        '<li>ことぽすとのサーバーは、送った内容を<strong>保存しません</strong></li>' +
+        '<li>同意しなくても、記録・緊急時の案内など、ほかの機能はすべて使えます</li></ul>' +
+        '<button type="button" class="btn primary block" data-action="aiConsent">わかりました。AIを使います</button>' +
+        '<button type="button" class="btn ghost block" data-nav="home">やめておく</button></section>';
+    }
+    const task = aiState.task ? AI.taskOf(aiState.task) : null;
+    if (!task) {
+      html += '<section class="card"><h2>何をしますか？</h2><div class="ai-tasks">' +
+        AI.TASKS.map((t) => '<button type="button" class="tile" data-action="aiPick" data-task="' + esc(t.id) + '">' +
+          '<span class="tile-ic" aria-hidden="true">' + ic(t.icon) + '</span>' + esc(t.label) + '</button>').join('') +
+        '</div></section>' +
+        '<p class="notice-small">AIは病気の判断やお薬の量にはお答えしません。体調に不安があるときは動物病院にご相談ください。</p>';
+      if (aiState.used !== null) html += '<p class="muted small">今月つかった回数：' + aiState.used + ' / ' + aiState.cap + '</p>';
+      return html;
+    }
+    html += '<section class="card"><div class="row-between"><h2>' + esc(task.label) + '</h2>' +
+      '<button type="button" class="link" data-action="aiReset">やめる</button></div>';
+    html += '<div class="ai-log">' + aiState.messages.map((m) =>
+      '<div class="ai-msg ' + (m.role === 'user' ? 'me' : 'ai') + '">' + esc(m.shown || '').replace(/\n/g, '<br>') + '</div>').join('') +
+      (aiState.busy ? '<div class="ai-msg ai busy">考えています…</div>' : '') + '</div>';
+    if (aiState.err) {
+      const msg = { quota: '今月のぶんを使いきりました。来月また使えます。', notready: 'いまAIの準備中です。',
+        login: 'もう一度ログインしてください。', offline: 'いまサーバーにつながりません。', error: 'うまくいきませんでした。もう一度お試しください。' }[aiState.err];
+      html += '<div class="alert warn">' + esc(msg) + '</div>';
+    }
+    if (!aiState.busy) {
+      html += '<form data-form="aiSend"><label class="field"><span class="sr-only">AIへのお願い</span>' +
+        '<textarea name="text" rows="3" maxlength="2000" placeholder="' + esc(task.hint) + '"></textarea></label>' +
+        '<button type="submit" class="btn primary block">' + (aiState.messages.length ? '送る' : 'たのむ') + '</button></form>';
+    }
+    html += '</section>';
+    if (aiState.used !== null) html += '<p class="muted small">今月つかった回数：' + aiState.used + ' / ' + aiState.cap + (currentPlan() === 'free' ? '（無料プランはお試しの5回まで）' : '') + '</p>';
+    html += '<p class="notice-small">AIの答えは下書きです。病気の判断はしていません。気になるときは動物病院にご相談ください。</p>';
+    return html;
+  }
+
   /* 着せかえ（v1.11）：選んだ値は一覧のidだけを保存する */
   function renderAvatar() {
     const A = window.PAWCARE_AVATAR;
@@ -3165,7 +3372,7 @@
 
   function renderAbout() { return PG ? PG.aboutHtml() : ''; }
   function renderLegal() { return PG ? PG.legalHtml() : ''; }
-  function renderPlans() { return '<h1 class="page-title">💎 プラン</h1>' + plansHtml(); }
+  function renderPlans() { return '<h1 class="page-title">' + ic('star', 'h-ic') + ' プラン</h1>' + plansHtml(); }
   function upsellHtml(kind) {
     const t = kind === 'family' ? [ic('family'), 'ファミリープラン（準備中）なら、家族4人で記録を自動で共有できます。'] : [ic('star'), 'プロプラン（準備中）なら、AIがフードの写真から成分を読み取り、毎日のごはんを見守ります。'];
     return '<button type="button" class="upsell" data-nav="plans"><span class="nr-ic" aria-hidden="true">' + t[0] + '</span><span>' + esc(t[1]) + '</span><span class="chev" aria-hidden="true">›</span></button>';
@@ -3254,6 +3461,33 @@
       })) { toast('削除しました'); rerender(); }
     },
     selectPet: (el) => { if (commit(() => { db.settings.activePetId = el.dataset.id; })) rerender(); },
+    aiPick: (el) => { aiState = { task: el.dataset.task, messages: [], busy: false, used: aiState.used, cap: aiState.cap, err: '' }; rerender(); },
+    aiReset: () => { aiState = { task: '', messages: [], busy: false, used: aiState.used, cap: aiState.cap, err: '' }; rerender(); },
+    aiConsent: () => { if (commit(() => { db.settings.aiConsent = { agreed: true, at: new Date().toISOString() }; })) rerender(); },
+    setOutcome: (el) => {
+      const v = db.visits.find((x) => x.id === el.dataset.id);
+      if (!v) return;
+      const st = el.dataset.state;
+      if (['better', 'same', 'worse', 'again', 'skip'].indexOf(st) < 0) return;
+      if (commit(() => { v.outcome = { state: st, memo: '', at: new Date().toISOString() }; })) {
+        if (st !== 'skip') toast('ありがとうございます');
+        rerender();
+      }
+    },
+    bkPush: () => bkPush(true),
+    bkOff: () => {
+      if (!confirm('預けたぶんを消します。端末の記録は消えません。よろしいですか？')) return;
+      BK.remove(account().session).catch(() => {});
+      BK.forget();
+      bkSave({ at: 0, bytes: 0 });
+      toast('預けたぶんを消しました'); rerender();
+    },
+    bkRestore: () => {
+      openSheet('預けたぶんを取り出す', '<p class="small">別の端末で預けたデータを、この端末に戻します。<strong>いまこの端末にある記録は、取り出したもので置き換わります。</strong></p>' +
+        '<form data-form="bkRestore"><label class="field"><span>合言葉</span><input type="password" name="pass" required maxlength="128" autocomplete="current-password"></label>' +
+        '<button type="submit" class="btn primary block">取り出す</button></form>' +
+        '<p class="notice-small">合言葉を忘れた場合、こちらでも元に戻せません。</p>');
+    },
     acBuy: (el) => openBuyConfirm(el.dataset.plan, el.dataset.period),
     acCheckout: (el) => {
       if (!AC) return;
@@ -3525,6 +3759,33 @@
     else if (type === 'visit') saveVisitForm(form);
     else if (type === 'handoff') createHandoff(form);
     else if (type === 'care') saveCareForm(form);
+    else if (type === 'aiSend') {
+      const t = String(form.text.value || '').trim();
+      if (!t && aiState.messages.length) return;
+      aiSend(t);
+    }
+    else if (type === 'bkSetup') {
+      const pass = String(form.pass.value || '');
+      if (pass.length < 8) { toast('合言葉は8文字以上にしてください'); return; }
+      const btn = form.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
+      BK.setup(pass).then(() => BK.push(account().session, JSON.stringify(db)))
+        .then((r) => { bkSave({ at: Math.floor(Date.now() / 1000), bytes: r.bytes || 0 }); toast('預けました'); rerender(); })
+        .catch(() => { if (btn) btn.disabled = false; toast('預けられませんでした'); });
+    }
+    else if (type === 'bkRestore') {
+      const pass = String(form.pass.value || '');
+      const btn = form.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
+      BK.pull(account().session, pass).then((r) => {
+        if (r.empty) { toast('預けたぶんがありません'); closeSheet(); return; }
+        let raw;
+        try { raw = JSON.parse(r.text); } catch (e) { throw Object.assign(new Error('bad'), { code: 'bad' }); }
+        if (!commit(() => { db = normalizeDb(raw); })) throw new Error('save');
+        return BK.setup(pass).then(() => { closeSheet(); toast('取り出しました'); location.hash = '#/home'; rerender(); });
+      }).catch((e) => {
+        if (btn) btn.disabled = false;
+        toast(e && e.code === 'badpass' ? '合言葉が違います' : e && e.code === 'offline' ? 'いまサーバーにつながりません' : '取り出せませんでした');
+      });
+    }
     else if (type === 'acLogin') {
       const email = String(form.email.value || '').trim();
       if (!AC) { toast('この版では受け付けできません'); return; }

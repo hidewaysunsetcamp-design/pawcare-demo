@@ -44,3 +44,22 @@ CREATE TABLE IF NOT EXISTS webhook_seen (
   event_id   TEXT PRIMARY KEY,
   seen_at    INTEGER NOT NULL
 );
+
+-- v1.28 AIの使用回数（月ごと）。中身は数えるだけで、やりとりは保存しない
+CREATE TABLE IF NOT EXISTS ai_usage (
+  user_id    TEXT NOT NULL,
+  ym         TEXT NOT NULL,          -- 2026-12
+  n          INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, ym)
+);
+
+-- v1.28 バックアップ。端末で暗号化された文字列だけを預かる（サーバーは読めない）
+CREATE TABLE IF NOT EXISTS backups (
+  user_id    TEXT PRIMARY KEY,
+  blob       TEXT NOT NULL,
+  salt       TEXT NOT NULL,
+  iv         TEXT NOT NULL,
+  bytes      INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
