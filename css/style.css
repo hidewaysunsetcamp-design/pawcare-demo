@@ -1127,6 +1127,25 @@ html:not([data-theme=light]) { --av-filter: brightness(1.85) saturate(1.05); }
 .oc-row .btn { min-height: 46px; }
 
 
+
+
+/* v1.30 ペットのチップ・種類えらびは、絵文字ではなくその子の絵を出す */
+.chip-av { display: inline-grid; place-items: center; width: 26px; height: 26px; margin-right: 5px; vertical-align: -.42em; }
+.chip-av img { width: 100%; height: 100%; object-fit: contain; filter: var(--av-filter, none); }
+.chip.active .chip-av img { filter: none; }
+.sp-av { display: grid; place-items: center; width: 46px; height: 46px; margin: 0 auto 2px; }
+.sp-av img { width: 100%; height: 100%; object-fit: contain; filter: var(--av-filter, none); }
+.species-btn.active .sp-av img { filter: none; }
+
+/* v1.30 記録の種類・予定の種類も、線のアイコンにそろえた */
+.ck-ic { display: inline-grid; place-items: center; width: 26px; height: 26px; flex: none; color: var(--brand); }
+.ck-ic svg { width: 22px; height: 22px; }
+.check-row { display: flex; align-items: center; gap: 8px; }
+.cat-opt span { display: inline-flex; align-items: center; gap: 6px; }
+.cel-done svg, .ds-item svg, .shared-table svg { width: 17px; height: 17px; vertical-align: -.2em; margin-right: .15em; color: var(--brand); }
+.rm-ic { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--brand-soft); color: var(--brand); flex: none; }
+.rm-ic svg { width: 20px; height: 20px; }
+
 /* v1.29 AIの残り回数と、手帳の「これより前」 */
 .ai-left { font-size: .84rem; font-weight: 700; color: var(--muted); text-align: center; margin: 6px 0 10px; }
 .ai-left strong { color: var(--brand); font-size: 1rem; }

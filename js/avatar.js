@@ -146,5 +146,5 @@
   }
   var TAP = ['えへへ、くすぐったい！', 'だいすき！', 'もっとあそぼ！', 'うれしいな〜', 'ずっといっしょだよ'];
 
-  window.PAWCARE_AVATAR = { LOOKS: LOOKS, COLORS: COLORS, ACCS: ACCS, BG: BG, settings: settings, look: look, html: html, draw: draw, FILES: FILES, lines: lines, TAP: TAP, find: find };
+  window.PAWCARE_AVATAR = { LOOKS: LOOKS, COLORS: COLORS, ACCS: ACCS, BG: BG, settings: settings, look: look, imgUrl: imgUrl, html: html, draw: draw, FILES: FILES, lines: lines, TAP: TAP, find: find };
 })();
