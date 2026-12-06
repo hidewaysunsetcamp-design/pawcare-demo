@@ -44,12 +44,28 @@
       { id: 'angel', label: 'エンゼル', file: 'fish_angel', head: [230, 80, .85] },
       { id: 'betta', label: 'ベタ', file: 'fish_betta', head: [232, 78, .85] }
     ],
-    reptile: [{ id: 'base', label: 'いつもの', file: 'reptile' }],
-    squirrel: [{ id: 'base', label: 'いつもの', file: 'squirrel' }],
-    insect: [{ id: 'base', label: 'いつもの', file: 'insect' }],
-    other: [{ id: 'base', label: 'いつもの', file: 'other' }]
+    reptile: [
+      { id: 'base', label: 'ヤモリ', file: 'reptile', head: [160, 19, 1.22] },
+      { id: 'turtle', label: 'カメ', file: 'reptile_turtle', head: [160, 10, 1.08] },
+      { id: 'snake', label: 'ヘビ', file: 'reptile_snake', head: [160, 10, 1.12] }
+    ],
+    squirrel: [
+      { id: 'base', label: 'ふさみみ', file: 'squirrel', head: [160, 14, 1.22] },
+      { id: 'round', label: 'まるみみ', file: 'squirrel_round', head: [160, 10, 1.2] },
+      { id: 'acorn', label: 'どんぐり', file: 'squirrel_acorn', head: [160, 10, 1.13] }
+    ],
+    insect: [
+      { id: 'base', label: 'カブトムシ', file: 'insect', head: [160, 10, .97] },
+      { id: 'stag', label: 'クワガタ', file: 'insect_stag', head: [160, 80, .84] },
+      { id: 'butterfly', label: 'チョウ', file: 'insect_butterfly', head: [160, 52, 1.22] }
+    ],
+    other: [
+      { id: 'base', label: 'ハリネズミ', file: 'other', head: [160, 20, 1.22] },
+      { id: 'ferret', label: 'フェレット', file: 'other_ferret', head: [160, 12, .95] },
+      { id: 'guinea', label: 'モルモット', file: 'other_guinea', head: [160, 10, 1.22] }
+    ]
   };
-  /* すがたに head がないとき（線画に差し替えていない動物）の既定値 */
+  /* すがたに head がないときの既定値（いまは全種類に head があるが、念のため残す） */
   var HEAD = {
     dog: [168, 46, 1.35], cat: [132, 52, 1.2], rabbit: [152, 106, 1.05], hamster: [160, 36, 1.35], bird: [128, 30, 1.2],
     reptile: [228, 126, .95], fish: [126, 106, 1.05], squirrel: [112, 94, 1.05], insect: [160, 82, 1.2], other: [156, 78, 1.3]

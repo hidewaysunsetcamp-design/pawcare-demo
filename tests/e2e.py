@@ -340,6 +340,10 @@ def run(device_name):
         check(f'[{tag}] v2 下のタブはホーム・記録・問診・うちの子・緊急', navs == ['home', 'logs', 'interview', 'pets', 'emergency'], str(navs))
         check(f'[{tag}] v2 設定はヘッダーの歯車から開ける', page.locator('.header-set[data-nav=settings]').count() == 1)
         page.click('.header-set'); wait_rendered(page)
+        try:
+            page.wait_for_function("() => document.body.dataset.view === 'settings'", timeout=3000)
+        except Exception:
+            pass
         check(f'[{tag}] v2 歯車で設定が開く', page.evaluate('document.body.dataset.view') == 'settings')
         page.goto(URL + '#/home'); wait_rendered(page)
         # 案5 問診の下書きと「続きから再開」
@@ -1336,7 +1340,9 @@ def run_v11(device_name):
         # 10種類すべてのアバターが描ける
         files = page.evaluate("() => window.PAWCARE_AVATAR.FILES")
         bad_img = page.evaluate("async (fs) => { const out = []; for (const f of fs) { const ok = await new Promise(r => { const i = new Image(); i.onload = () => r(i.naturalWidth > 100); i.onerror = () => r(false); i.src = f; }); if (!ok) out.push(f); } return out; }", files)
-        check(f'[{tag}] 10種類＋すがた違い26枚のイラストがすべて読める', len(files) == 26 and not bad_img, f'{len(files)} {bad_img}')
+        check(f'[{tag}] 10種類＋すがた違い34枚のイラストがすべて読める', len(files) == 34 and not bad_img, f'{len(files)} {bad_img}')
+        looks = page.evaluate('() => Object.keys(window.PAWCARE_AVATAR.LOOKS).map(k => [k, window.PAWCARE_AVATAR.LOOKS[k].length])')
+        check(f'[{tag}] 10種類すべてに、すがたが3つ以上ある', len(looks) == 10 and all(n >= 3 for _, n in looks), str(looks))
         # ---------- v1.12 動きと手応え ----------
         page.goto(URL + '#/home'); page.reload(); wait_rendered(page)
         page.click('.quick-btn[data-cat=food]'); page.wait_for_timeout(60)
