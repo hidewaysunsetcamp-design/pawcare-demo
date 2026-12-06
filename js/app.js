@@ -9,7 +9,7 @@
   function catIcon(cat) { return I ? I.forCat(cat) : ''; }
   /* 絵文字のかわりに使う単色アイコン（v1.26） */
   function ic(name, cls) { return I ? I.svg(name, cls) : ''; }
-  const APP_VERSION = '1.29.0';
+  const APP_VERSION = '1.30.0';
   const RESEARCH_TERMS_V = 1; // 研究・開発への協力の説明文の版。文を変えたら上げる（同意はやり直し）
   const STORAGE_KEY = 'pawcare.v1';
 
@@ -277,11 +277,16 @@
     document.body.classList.remove('no-scroll');
   }
 
+  /* その子の絵のURL（線画に差し替えていない動物はこれまでの絵） */
+  function avatarUrlOf(p) {
+    const A2 = window.PAWCARE_AVATAR;
+    return A2 && A2.imgUrl ? A2.imgUrl(p) : 'img/avatars/other.webp';
+  }
   function petChips(selectedId, action) {
     if (db.pets.length < 2) return '';
     return '<div class="chips scroll-x" role="tablist">' + db.pets.map((p) =>
       '<button type="button" class="chip' + (p.id === selectedId ? ' active' : '') + '" data-action="' + action + '" data-id="' + esc(p.id) + '">' +
-      speciesOf(p.species).emoji + ' ' + esc(p.name) + '</button>').join('') + '</div>';
+      '<span class="chip-av" aria-hidden="true"><img src="' + esc(avatarUrlOf(p)) + '" alt=""></span>' + esc(p.name) + '</button>').join('') + '</div>';
   }
 
   function logItemHtml(l, showPet, swipe) {
@@ -538,7 +543,7 @@
     const goal = dailyGoal(pet);
     const opts = (D.QUICK[pet.species] || D.QUICK.other).filter((c) => ['ingest', 'weight', 'vomit', 'regurgitate', 'other'].indexOf(c) < 0);
     return '<form data-form="daily"><p class="muted small">毎日つけたい記録を選んでください（1〜6こ）。全部できたら「パーフェクト」です。</p>' +
-      '<div class="check-list">' + opts.map((c) => '<label class="check-row"><input type="checkbox" name="d_' + c + '"' + (goal.indexOf(c) >= 0 ? ' checked' : '') + '><span>' + categoryOf(c).emoji + ' ' + esc(categoryOf(c).label) + '</span></label>').join('') + '</div>' +
+      '<div class="check-list">' + opts.map((c) => '<label class="check-row"><input type="checkbox" name="d_' + c + '"' + (goal.indexOf(c) >= 0 ? ' checked' : '') + '><span class="ck-ic" aria-hidden="true">' + catIcon(c) + '</span><span>' + esc(categoryOf(c).label) + '</span></label>').join('') + '</div>' +
       '<p class="form-error" hidden></p><div class="form-actions"><button type="submit" class="btn primary block">保存</button>' +
       '<button type="button" class="btn ghost block" data-action="resetDaily">おすすめに戻す</button></div></form>';
   }
@@ -682,7 +687,7 @@
     box.id = 'celebrate'; box.className = 'celebrate'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', '今日のお世話パーフェクト');
     box.innerHTML = '<div class="cel-inner"><div class="cel-av">' + A.html(pet, { size: 190, label: pet.name + 'のアバター' }) + '</div>' +
       '<div class="cel-card"><p class="cel-title">パーフェクト！</p><p class="cel-sub">' + esc(pet.name) + 'の今日のお世話、全部できたね</p>' +
-      '<ul class="cel-done">' + dailyGoal(pet).map((c) => '<li>' + categoryOf(c).emoji + ' ' + esc(categoryOf(c).label) + '</li>').join('') + '</ul>' +
+      '<ul class="cel-done">' + dailyGoal(pet).map((c) => '<li>' + catIcon(c) + ' ' + esc(categoryOf(c).label) + '</li>').join('') + '</ul>' +
       '<span class="paw-stamp" aria-hidden="true"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="5"/><ellipse cx="50" cy="62" rx="17" ry="14" fill="currentColor"/><ellipse cx="29" cy="42" rx="7" ry="9" fill="currentColor"/><ellipse cx="42" cy="30" rx="7" ry="9" fill="currentColor"/><ellipse cx="58" cy="30" rx="7" ry="9" fill="currentColor"/><ellipse cx="71" cy="42" rx="7" ry="9" fill="currentColor"/></svg></span></div>' +
       '<div class="cel-stats"><div><span class="cel-n">+20</span><small>XP</small></div><div><span class="cel-n">' + ic('flame') + '' + g.streak.current + '</span><small>日連続</small></div><div><span class="cel-n">💯' + g.perfectDays + '</span><small>パーフェクト</small></div></div>' +
       '<button type="button" class="btn primary block cel-next">つづける</button></div>';
@@ -839,7 +844,7 @@
     html += '<label>ペット<select name="petId" required>' + optionsHtml(db.pets.map((p) => ({ id: p.id, label: p.name })), log.petId) + '</select></label>';
     html += '<fieldset><legend>カテゴリ</legend><div class="cat-picker">';
     D.CATEGORIES.forEach((c) => {
-      html += '<label class="cat-opt" style="--c:' + c.color + '"><input type="radio" name="category" value="' + c.id + '"' + (c.id === log.category ? ' checked' : '') + '><span>' + c.emoji + ' ' + esc(c.label) + '</span></label>';
+      html += '<label class="cat-opt" style="--c:' + c.color + '"><input type="radio" name="category" value="' + c.id + '"' + (c.id === log.category ? ' checked' : '') + '><span class="ck-ic" aria-hidden="true">' + catIcon(c.id) + '</span><span>' + esc(c.label) + '</span></label>';
     });
     html += '</div></fieldset>';
     html += '<label>日時<input type="datetime-local" name="datetime" required value="' + esc(log.datetime) + '"></label>';
@@ -978,7 +983,7 @@
     html += '<label>名前<span class="req">必須</span><input name="name" required maxlength="30" value="' + esc(p.name || '') + '" placeholder="例：ポチ" autocomplete="off"></label>';
     const sp0 = p.species || 'dog';
     html += '<fieldset><legend>動物の種類</legend><div class="species-big">' + D.SPECIES.map((s) => s.id).map((id) =>
-      '<button type="button" class="species-btn' + (sp0 === id ? ' active' : '') + '" data-action="pickSpecies" data-value="' + id + '"><span class="sp-emoji" aria-hidden="true">' + speciesOf(id).emoji + '</span>' + esc(speciesOf(id).label) + '</button>').join('') + '</div>' +
+      '<button type="button" class="species-btn' + (sp0 === id ? ' active' : '') + '" data-action="pickSpecies" data-value="' + id + '"><span class="sp-av" aria-hidden="true"><img src="' + esc(avatarUrlOf({ species: id, avatar: {} })) + '" alt="" loading="lazy"></span>' + esc(speciesOf(id).label) + '</button>').join('') + '</div>' +
       '<label class="small muted">一覧から選ぶ<select name="species" data-change="species">' + optionsHtml(D.SPECIES, sp0) + '</select></label></fieldset>';
     html += '<div class="breed-wrap">' + breedSelectHtml(p.species || 'dog', p.breed || '') + '</div>';
     html += '<div class="two-col"><label>生年月日<input type="date" name="birthday" max="' + todayStr() + '" value="' + esc(p.birthday || '') + '"></label>';
@@ -1624,7 +1629,7 @@
     const pet = getPet(r.petId);
     const badge = st === 'overdue' ? '<span class="tag">予定日を過ぎています</span>' : st === 'today' ? '<span class="tag warn">今日</span>' : st === 'done' ? '<span class="tag">完了</span>' : '';
     return '<li class="rem-item rem-' + st + '"><button type="button" class="log-item" data-action="editReminder" data-id="' + esc(r.id) + '">' +
-      '<span class="log-dot" style="--c:#1F5C46" aria-hidden="true">' + t.emoji + '</span>' +
+      '<span class="rm-ic" aria-hidden="true">' + (I ? I.forReminder(t.id) : '') + '</span>' +
       '<span class="log-main"><span class="log-cat">' + esc(r.title || t.label) + ' ' + badge + '</span>' +
       '<span class="log-memo">' + esc(fmtDateTime(r.dueAt)) + (r.repeat !== 'none' ? '・' + esc(repeatLabel(r.repeat)) : '') + (showPet && pet ? '・' + esc(pet.name) : '') + '</span></span>' +
       '<span class="chev" aria-hidden="true">›</span></button>' +
@@ -1649,7 +1654,7 @@
     const t = reminderTypeOf(r.type);
     return '<form data-form="reminder" novalidate><input type="hidden" name="id" value="' + esc(r.id || '') + '">' +
       '<label>ペット<select name="petId">' + optionsHtml(db.pets.map((p) => ({ id: p.id, label: p.name })), r.petId) + '</select></label>' +
-      '<label>種類<select name="type">' + optionsHtml(D.REMINDER_TYPES.map((x) => ({ id: x.id, label: x.emoji + ' ' + x.label })), r.type) + '</select></label>' +
+      '<label>種類<select name="type">' + optionsHtml(D.REMINDER_TYPES.map((x) => ({ id: x.id, label: x.label })), r.type) + '</select></label>' +
       '<label>タイトル（任意）<input name="title" maxlength="40" value="' + esc(r.title || '') + '" placeholder="例：' + esc(t.label) + '"></label>' +
       '<label>日時<input type="datetime-local" name="dueAt" required value="' + esc(r.dueAt) + '"></label>' +
       '<label>くり返し<select name="repeat">' + optionsHtml(D.REPEATS, r.repeat) + '</select></label>' +
@@ -2002,7 +2007,7 @@
       const parts = order.filter((c) => days[d][c]).map((c) => {
         const e = days[d][c];
         const cat = categoryOf(c);
-        return '<span class="ds-item' + (['ingest', 'vomit'].indexOf(c) >= 0 ? ' ds-alert' : '') + '">' + cat.emoji + ' ' + esc(cat.label) + ' ' + (c === 'weight' && e.w ? esc(e.w) + 'kg' : e.n + '回') + '</span>';
+        return '<span class="ds-item' + (['ingest', 'vomit'].indexOf(c) >= 0 ? ' ds-alert' : '') + '">' + catIcon(c) + ' ' + esc(cat.label) + ' ' + (c === 'weight' && e.w ? esc(e.w) + 'kg' : e.n + '回') + '</span>';
       });
       return '<li><strong>' + esc(fmtDateHeading(d)) + '</strong><div>' + parts.join('') + '</div></li>';
     }).join('') + '</ul>';
@@ -2015,7 +2020,7 @@
     let html = '<table class="shared-table"><thead><tr><th>日時</th><th>内容</th><th>メモ</th></tr></thead><tbody>';
     logsSorted(logs).forEach((l) => {
       const c = categoryOf(l.category);
-      html += '<tr><td>' + esc(fmtShort(l.datetime)) + '</td><td>' + c.emoji + ' ' + esc(c.label) + (l.value ? ' ' + esc(l.value) + 'kg' : '') + '</td><td>' + esc(l.memo) + '</td></tr>';
+      html += '<tr><td>' + esc(fmtShort(l.datetime)) + '</td><td>' + catIcon(c.id) + ' ' + esc(c.label) + (l.value ? ' ' + esc(l.value) + 'kg' : '') + '</td><td>' + esc(l.memo) + '</td></tr>';
     });
     return html + '</tbody></table>';
   }

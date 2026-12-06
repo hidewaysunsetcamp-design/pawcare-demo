@@ -248,6 +248,23 @@ def run(device_name):
         home_txt = page.inner_text('#app')
         bad = [e for e in '🩺🪪📘🏥🍚⏰👪📗🎨📸🔔🧰🚨🔥' if e in home_txt]
         check(f'[{tag}] ホームに絵文字のアイコンが残っていない', not bad, str(bad))
+        # v1.30 記録の種類・予定・ペットの絵も、メインのデザインにそろえた
+        page.evaluate("() => { const b = document.querySelector('[data-action=editDaily]'); if (b) b.click(); }")
+        page.wait_for_timeout(400)
+        dtxt = page.inner_text('form[data-form=daily]')
+        check(f'[{tag}] 毎日の目標の項目が線のアイコン', page.locator('form[data-form=daily] .ck-ic svg').count() >= 5
+              and not [e for e in '🍚💧💩💊🫧🦮' if e in dtxt], dtxt[:60])
+        page.evaluate("() => { const b = document.querySelector('#sheet [data-close-sheet]'); if (b) b.click(); }")
+        page.wait_for_timeout(250)
+        check(f'[{tag}] ペットのチップはその子の絵', page.locator('.chip .chip-av img').count() == page.locator('.chip').count())
+        page.goto(URL + '#/pets'); wait_rendered(page)
+        page.evaluate("() => { const b = document.querySelector('[data-action=newPet]'); if (b) b.click(); }")
+        page.wait_for_timeout(500)
+        srcs = page.eval_on_selector_all('.species-btn .sp-av img', 'e => e.map(x => x.getAttribute("src"))')
+        check(f'[{tag}] 種類えらびは10種類それぞれの絵', len(srcs) == 10 and len(set(srcs)) == 10, str(len(set(srcs))))
+        page.evaluate("() => { const b = document.querySelector('#sheet [data-close-sheet]'); if (b) b.click(); }")
+        page.wait_for_timeout(250)
+        page.goto(URL + '#/home'); wait_rendered(page)
         for v, sel in [('guide', '.page-title'), ('nutrition', '.page-title'), ('card', '.page-title'), ('emergency', '.page-title')]:
             page.goto(URL + '#/' + v); wait_rendered(page)
             t = page.inner_text(sel)

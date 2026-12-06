@@ -55,6 +55,10 @@
     kit: '<rect x="3.4" y="8" width="17.2" height="11" rx="2"/><path d="M9 8V6.6A1.6 1.6 0 0 1 10.6 5h2.8A1.6 1.6 0 0 1 15 6.6V8"/><path d="M3.4 13h17.2M12 11.4v3.2"/>',
     bed: '<path d="M3.6 19V8.6"/><path d="M3.6 12.6h14a3 3 0 0 1 3 3V19"/><path d="M3.6 19h17"/><circle cx="7.8" cy="10" r="1.9"/>',
     star: '<path d="m12 3.6 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.8l5.9-.9L12 3.6Z"/>',
+    vaccine: '<path d="M14.6 3.9 20 9.3M17.6 6.9 9.9 14.6a2 2 0 0 0-.5.9l-.8 3 3-.8a2 2 0 0 0 .9-.5l7.7-7.7"/><path d="M4.2 19.8 7 17M12.4 12.1l1.8 1.8M14.8 9.7l1.8 1.8"/>',
+    shield: '<path d="M12 3.4 19.4 6v5.4c0 4.1-2.9 7.7-7.4 9.2-4.5-1.5-7.4-5.1-7.4-9.2V6L12 3.4Z"/>',
+    scissors: '<circle cx="6.4" cy="18.1" r="2.5"/><circle cx="6.4" cy="5.9" r="2.5"/><path d="M8.6 7.1 19.5 18.6M19.5 5.4 8.6 16.9"/>',
+    pin: '<path d="M12 21.2v-6.4"/><path d="M8.2 3.6h7.6l-1 5.6 2.4 2.6v2.6H6.8v-2.6l2.4-2.6-1-5.6Z"/>',
     bowl: '<path d="M3.4 10.6h17.2a8.6 8.6 0 0 1-8.6 8 8.6 8.6 0 0 1-8.6-8Z"/><path d="M2.6 20.4h18.8"/><path d="M9 7.2c0-1.2 1.3-1.4 1.3-2.6M13.4 7.2c0-1.2 1.3-1.4 1.3-2.6"/>'
   };
 
@@ -72,7 +76,10 @@
       'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
   }
   function forCat(cat, cls) { return svg(BY_CAT[cat] || 'note', cls); }
+  /* 予定の種類（リマインダー）も、同じ線のアイコンにそろえる */
+  var BY_REMINDER = { vaccine: 'vaccine', medicine: 'med', prevent: 'shield', checkup: 'hospital', care: 'scissors', other: 'pin' };
+  function forReminder(type, cls) { return svg(BY_REMINDER[type] || 'pin', cls); }
   function has(name) { return !!P[name]; }
 
-  global.PAWCARE_ICONS = { svg: svg, forCat: forCat, has: has, NAMES: Object.keys(P) };
+  global.PAWCARE_ICONS = { svg: svg, forCat: forCat, forReminder: forReminder, has: has, NAMES: Object.keys(P) };
 })(window);
