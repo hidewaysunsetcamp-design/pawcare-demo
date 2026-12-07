@@ -23,8 +23,6 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="ことぽすと">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="preload" href="img/splash-bg.webp" as="image">
-  <link rel="preload" href="img/splash-chick.webp" as="image">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" media="print" onload="this.media='all'">
@@ -36,10 +34,15 @@
   </noscript>
 
   <div id="splash" class="splash" role="img" aria-label="ことぽすと 読み込み中">
-    <div class="splash-stage">
-      <img class="splash-bg" src="img/splash-bg.webp" alt="" width="864" height="1152">
-      <img class="splash-chick" src="img/splash-chick.webp" alt="" width="436" height="563">
+    <div class="splash-merge" aria-hidden="true">
+      <svg viewBox="0 0 100 100" width="96" height="96">
+        <circle class="sp-c sp-c1" cx="42" cy="44" r="13"/>
+        <circle class="sp-c sp-c2" cx="58" cy="44" r="13"/>
+        <circle class="sp-c sp-c3" cx="50" cy="57" r="13"/>
+      </svg>
     </div>
+    <p class="splash-lead">「なんとなく」を、伝わる記録に</p>
+    <p class="splash-sub">日々の小さな変化をひとつに整理</p>
   </div>
   <script>
     (function () {

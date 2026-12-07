@@ -1480,7 +1480,10 @@ def run_v11(device_name):
         # v1.18 起動画面とオレンジの配色
         sctx = _orig_new_context(browser, **dev, locale='ja-JP', timezone_id='Asia/Tokyo'); sp = sctx.new_page()
         sp.goto(URL + '#/home'); sp.wait_for_timeout(300)
-        check(f'[{tag}] 起動画面にニワトリが出る', sp.locator('#splash .splash-chick').count() == 1 and sp.evaluate("() => { const i = document.querySelector('.splash-chick'); return i.complete && i.naturalWidth > 0; }"))
+        check(f'[{tag}] 起動画面に3つの丸が重なる', sp.locator('#splash .sp-c').count() == 3)
+        check(f'[{tag}] 起動画面の言葉', '伝わる記録に' in sp.inner_text('#splash') and '日々の小さな変化' in sp.inner_text('#splash'))
+        check(f'[{tag}] 起動画面は下の画面を透かさない',
+              sp.evaluate("() => { const c = getComputedStyle(document.getElementById('splash')); return c.isolation === 'isolate' && c.backgroundColor !== 'rgba(0, 0, 0, 0)'; }"))
         sp.wait_for_timeout(2300)
         check(f'[{tag}] 起動画面は2.5秒以内に消える', sp.locator('#splash').count() == 0)
         sp.reload(); sp.wait_for_timeout(200)
