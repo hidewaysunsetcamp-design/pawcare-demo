@@ -1,20 +1,32 @@
 # ことぽすとチーム
 
 発足：2026-11-20
+スローガン：**獣医療と飼い主に安心を。**
 目的：**うちの子の“いつも”を、先生へ。** — 記録が続き、病院に正確に伝わり、いざという時に迷わないサービスを、飼い主・ペット・獣医師の立場で作る。
 
-## メンバー（`.claude/agents/`）
-| 担当 | 呼び名 | 主な仕事 | 成果物の置き場所 |
-|---|---|---|---|
-| まとめ役（指揮・実装） | Claude（クラウド側／Claude Code） | 仕事の割り振り、決定、実装、テスト、公開 | コード・`docs/DECISIONS.md` |
-| 制作 | production-director | 画面・動き・音・振動・絵の設計とレビュー | `docs/design/` |
-| 開発 | dev-engineer | 実装、調整値の分離、テスト、チケット整理 | コード・`docs/tasks/` |
-| 広報 | pr-planner | 紹介ページ・SNS・動画・クラファン・実演 | `docs/pr/` |
-| 分析 | analyst | 目的に合っているかの評価、優先度づけ | `docs/review/` |
-| コンセプト | concept-planner | 事業・製品の方向づけ | `docs/concept/` |
-| 市場・競合 | market-analyst | 類似サービスの調査 | `docs/research/` |
+## メンバー（`.claude/agents/`）— 2026-12-06 に運営の9担当と統合
 
-全員が `CLAUDE.md` の「必ず守ること」と `docs/team/work-attitude.md`（仕事の姿勢）に従う。提案は一択で出し、理由と注意点を添える。
+**エグゼクティブプロデューサー（EP）＝オーナー**が最終決定する（公開日・料金・広告・医療の文言・提携・外への約束・お金）。EPへの決定依頼は **program-manager が窓口を1本にまとめる**。
+
+| 区分 | 担当 | 呼び名 | 主な仕事 | 成果物の置き場所 |
+|---|---|---|---|---|
+| 進行 | プログラムマネージャー | program-manager | 公開と運営の工程・週次・EPへの決定依頼の窓口 | `docs/team/pm/` |
+| 作る | まとめ役 | Claude（クラウド側／Claude Code） | 開発の割り振り・実装・公開。決めるのは作り方まで。料金・医療の文言・外への約束は program-manager 経由でEPへ | コード・`docs/DECISIONS.md` |
+| 作る | 開発 | dev-engineer | 実装・テスト・チケット | コード・`docs/tasks/` |
+| 作る | 制作（デザイン） | production-director | 画面・動き・音・絵・文字や色の決まり・告知用画像 | `docs/design/` |
+| 作る | システム管理 | sysadmin | 本番（GitHub Pages・ドメイン・Cloudflare）・障害対応・切り戻し。dev-engineer は本番の設定を触らない | `docs/team/ops/`・`docs/ops/` |
+| 届ける | 広報 | pr-planner | 告知・紹介ページ・SNS・クラファン・表現チェック | `docs/pr/`・`docs/team/pr/` |
+| 届ける | 営業 | sales-lead | 動物病院への紹介・資料・物販 | `docs/team/sales/` |
+| 支える | 顧客対応 | customer-support | 問い合わせ・FAQ・不具合の受付 | `docs/team/support/` |
+| 支える | 経理・バックオフィス | backoffice-lead | 費用・規約・特定商取引法の表示 | `docs/team/backoffice/` |
+| 考える | 戦略立案 | strategy-lead | 戦い方・重点・やらないこと・構想 | `docs/team/strategy/`・`docs/concept/` |
+| 考える | 事業計画 | business-planner | KPI・収支 | `docs/team/plan/` |
+| 考える | 分析 | analyst | 目的に合っているかの評価・優先度 | `docs/review/` |
+| 考える | 市場・競合 | market-analyst | 類似サービスの調査 | `docs/research/` |
+
+休止（定義は残す・呼ばない）：pr-lead → pr-planner、lead-designer → production-director、concept-planner → strategy-lead。
+
+全員が `CLAUDE.md` の「必ず守ること」と `docs/team/work-attitude.md`（仕事の姿勢）に従う。提案は一択で出し、理由と注意点を添える。メール送信・投稿・支払い・契約はしない（下書きまで、EPが送る）。
 
 ## 動き方
 1. オーナーが「やりたいこと」を伝える → まとめ役が担当に割り振る（同時に動かせるものは同時に）。
