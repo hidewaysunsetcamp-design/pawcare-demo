@@ -132,7 +132,7 @@
       '<nav class="set-index" aria-label="このページの目次">' +
       [['lg-about', '運営者情報'], ['lg-terms', '利用規約'], ['lg-billing', '有料プランの利用条件'], ['lg-privacy', 'プライバシーポリシー'], ['lg-contact', 'お問い合わせ'], ['lg-tokushoho', '特定商取引法に基づく表記']]
         .map(function (x) { return '<button type="button" class="chip" data-action="jumpTo" data-id="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</nav>' +
-      '<p class="draft-note">📝 利用規約とプライバシーポリシーは下書きです。正式公開の前に、専門家の確認を受けます。</p>';
+      '<p class="draft-note">利用規約とプライバシーポリシーは下書きです。正式公開の前に、専門家の確認を受けます。</p>';
 
     h += '<section class="card" id="lg-about"><h2>運営者情報</h2><dl class="kv">' +
       '<dt>サービス名</dt><dd>ことぽすと（KOTOPOST）</dd>' +

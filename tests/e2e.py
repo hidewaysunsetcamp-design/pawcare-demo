@@ -44,8 +44,20 @@ def nav(page, view, selector=None):
     クリック直後に inner_text を読むと前の画面の内容を読むことがある（過去の不安定なFAILの原因）。
     render() は body[data-view] の設定と #app の書き換えを同期的に行うので、data-view を待てばよい。
     """
-    page.click(selector or f'[data-nav={view}] >> nth=0')
+    if selector is None and page.evaluate("document.body.dataset.view === 'emergency'"):
+        # v2 緊急時はヘッダーと下のメニューを隠す（全画面のカード）。閉じるボタンで戻る
+        page.evaluate(f'location.hash = "#/{view}"')
+    else:
+        page.click(selector or f'[data-nav={view}] >> nth=0')
     page.wait_for_function('v => document.body.dataset.view === v', arg=view)
+
+
+def qtap(page, cat):
+    """v2：記録は下の「＋」のシートから。シートが閉じていれば開いてから押す"""
+    if page.locator('#sheet .qsheet').count() == 0 or page.locator('#sheet').is_hidden():
+        page.click('#fab')
+        page.wait_for_selector('#sheet .qsheet .quick-btn')
+    page.click(f'#sheet .quick-btn[data-cat={cat}]')
 
 
 def wait_rendered(page):
@@ -75,9 +87,13 @@ def run(device_name):
         page.evaluate('location.hash="#/home"')
         wait_rendered(page)
         check(f'[{tag}] ホームはようこそ画面', 'ようこそ' in page.inner_text('body'))
-        # v1.22 見た目はダークが標準。設定から明るい配色にも変えられる
+        # v2 見た目は明るい配色が標準（見本どおり）。設定でダークにも変えられる
         th = page.evaluate("() => { const h = document.documentElement; const c = getComputedStyle(h); return { attr: h.getAttribute('data-theme'), bg: c.backgroundColor, text: c.getPropertyValue('--text').trim() }; }")
-        check(f'[{tag}] 標準はダーク（暗い背景・明るい文字）', th['attr'] is None and th['bg'] == 'rgb(18, 26, 22)' and th['text'] == '#ECF2EE', str(th))
+        check(f'[{tag}] 標準は明るい配色', th['attr'] == 'light' and th['bg'] == 'rgb(250, 246, 239)', str(th))
+        page.evaluate('location.hash="#/settings"'); wait_rendered(page)
+        page.click('label:has(input[data-action-change=setTheme][value=dark])')
+        page.wait_for_timeout(250)
+        check(f'[{tag}] 設定でダークに変えられる', page.evaluate("document.documentElement.getAttribute('data-theme')") is None)
         page.evaluate('location.hash="#/settings"'); wait_rendered(page)
         page.click('label:has(input[data-action-change=setTheme][value=light])')
         page.wait_for_timeout(250)
@@ -86,7 +102,6 @@ def run(device_name):
         check(f'[{tag}] 選んだ配色は次に開いても残る', page.evaluate("document.documentElement.getAttribute('data-theme')") == 'light')
         page.click('label:has(input[data-action-change=setTheme][value=dark])')
         page.wait_for_timeout(250)
-        check(f'[{tag}] ダークに戻せる', page.evaluate("document.documentElement.getAttribute('data-theme')") is None)
         page.evaluate('location.hash="#/home"'); wait_rendered(page)
 
         # ペット登録（品種選択 + その他自由入力）
@@ -125,26 +140,30 @@ def run(device_name):
         # ホームでポチに切替 → ワンタップ記録
         page.click('[data-nav=home]')
         page.click('.chip:has-text("ポチ")')
-        page.click('.quick-btn[data-cat=food]')
+        qtap(page, 'food')
         page.wait_for_selector('#toast:not([hidden])')
         check(f'[{tag}] ワンタップ記録', 'ごはん' in page.inner_text('.card:has-text("今日の流れ")'))
-        page.click('.quick-btn[data-cat=vomit]')
+        qtap(page, 'vomit')
         page.click('#toast button:has-text("取消")')
         page.wait_for_timeout(200)
         check(f'[{tag}] 記録の取り消し', '嘔吐' not in page.inner_text('.card:has-text("今日の流れ")'))
-        page.click('.quick-btn[data-cat=walk]')
+        qtap(page, 'walk')
         page.screenshot(path=f'{SHOT}/{tag}-03-home.png', full_page=True)
 
         # ---------- v2（森のポスト）ホームの新しい部品 ----------
         hide_toast(page)
-        check(f'[{tag}] 案6 もしもカードの帯がホームの上にある', page.locator('.card-bar[data-nav=card]').count() == 1 and 'もしもカード' in page.inner_text('.card-bar'))
+        check(f'[{tag}] v2 もしもカードのタイルがホームにある', page.locator('.card-tile[data-nav=card]').count() == 1 and 'もしもカード' in page.inner_text('.card-tile'))
+        check(f'[{tag}] v2 ホームにワンタップ記録の欄・体調が気になる・サービス紹介を出さない', page.locator('#app .quick-card, #app .ai-entry, #app .pg-foot').count() == 0 and '体調が' not in page.inner_text('#app'))
+        check(f'[{tag}] v2 ヘッダーにAIのマーク（文字なし）', page.locator('.app-header .header-ai[data-nav=ai]').count() == 1 and page.inner_text('.header-ai').strip() == '')
         check(f'[{tag}] 案1 今日の流れに記録が時刻つきで並ぶ', page.locator('.tl .tl-item').count() >= 2 and page.locator('.tl .tl-item >> nth=0 >> .tl-time').count() == 1)
         check(f'[{tag}] 案1 いちばん新しい記録が先頭', '散歩' in page.inner_text('.tl .tl-item >> nth=0'))
-        check(f'[{tag}] 案4 今週の様子は7日ぶんのバー', page.locator('.wk-bars .wk-col').count() == 7 and page.locator('.wk-bar.now').count() == 1)
+        nav(page, 'logs')
+        check(f'[{tag}] 案4 今週の様子は7日ぶんのバー（記録の画面）', page.locator('.wk-bars .wk-col').count() == 7 and page.locator('.wk-bar.now').count() == 1)
         check(f'[{tag}] 案4 体調の良し悪しは書かない', '安定' not in page.inner_text('.wk-card') and 'スコア' not in page.inner_text('.wk-card'))
+        nav(page, 'home')
         # ---------- v1.32 サーバーを用意するまでは「準備中」（ADR-037） ----------
         page.goto(URL + '#/home'); wait_rendered(page)
-        check(f'[{tag}] 準備中：ホームのAIの入口に「準備中」と出る', '準備中' in page.inner_text('.ai-entry'))
+        check(f'[{tag}] 準備中：AIはヘッダーのマークから開ける', page.locator('.header-ai[data-nav=ai]').count() == 1)
         page.goto(URL + '#/ai'); wait_rendered(page)
         check(f'[{tag}] 準備中：AIの画面は準備中だけで、ログインに誘わない', '準備中' in page.inner_text('#app') and page.locator('#app [data-nav=account], #app [data-action=aiConsent]').count() == 0)
         page.goto(URL + '#/account'); wait_rendered(page)
@@ -176,7 +195,7 @@ def run(device_name):
         page.unroute(re.compile(r'https://api\.kotopost\.jp/.*'))
         page.route(re.compile(r'https://api\.kotopost\.jp/.*'), _stub)
         page.goto(URL + '#/home'); wait_rendered(page)
-        check(f'[{tag}] ホームにAIの入口がある', page.locator('.ai-entry[data-nav=ai]').count() == 1)
+        check(f'[{tag}] ヘッダーにAIの入口がある', page.locator('.header-ai[data-nav=ai]').count() == 1)
         page.goto(URL + '#/ai'); wait_rendered(page)
         check(f'[{tag}] ログインしていないとAIは使えない', page.locator('[data-nav=account]').count() >= 1 and 'ログイン' in page.inner_text('#app'))
         page.evaluate("""() => { const d = JSON.parse(localStorage.getItem('pawcare.v1'));
@@ -255,7 +274,7 @@ def run(device_name):
         page.goto(URL + '#/home'); page.reload(); wait_rendered(page)
 
         # v1.26 絵文字をやめて単色SVGにそろえた
-        check(f'[{tag}] タイル8つがすべて単色アイコン', page.locator('.tiles .tile .tile-ic svg').count() == 8)
+        check(f'[{tag}] 「そのほか」のタイル6つがすべて単色アイコン', page.locator('.more-tile .mtile .tile-ic svg').count() == 6)
         check(f'[{tag}] レベル・きせかえ・じまんも単色アイコン', page.locator('.streak-chip svg').count() == 1 and page.locator('.icon-pill svg').count() == 2)
         home_txt = page.inner_text('#app')
         bad = [e for e in '🩺🪪📘🏥🍚⏰👪📗🎨📸🔔🧰🚨🔥' if e in home_txt]
@@ -268,7 +287,7 @@ def run(device_name):
               and not [e for e in '🍚💧💩💊🫧🦮' if e in dtxt], dtxt[:60])
         page.evaluate("() => { const b = document.querySelector('#sheet [data-close-sheet]'); if (b) b.click(); }")
         page.wait_for_timeout(250)
-        check(f'[{tag}] ペットのチップはその子の絵', page.locator('.chip .chip-av img').count() == page.locator('.chip').count())
+        check(f'[{tag}] ペットの顔ぶれはその子の絵', page.locator('.ag .chip img').count() == page.locator('.ag .chip').count() >= 1)
         page.goto(URL + '#/pets'); wait_rendered(page)
         page.evaluate("() => { const b = document.querySelector('[data-action=newPet]'); if (b) b.click(); }")
         page.wait_for_timeout(500)
@@ -335,21 +354,21 @@ def run(device_name):
         # 案2「＋」のクイックシート／案3 種類ごとの反応
         check(f'[{tag}] 案2 ホームに「＋」が出る', page.locator('#fab').is_visible())
         page.click('#fab'); page.wait_for_timeout(250)
-        check(f'[{tag}] 案2 シートに記録ボタンが4つ', page.locator('#sheet .qsheet .quick-btn').count() == 4)
+        check(f'[{tag}] v2 ＋のシートにその子の記録ボタンがすべてある', page.locator('#sheet .qsheet .quick-btn').count() >= 8)
         n0 = page.locator('.tl .tl-item').count()
         page.click('#sheet .qsheet .quick-btn[data-cat=water]'); page.wait_for_timeout(350)
         check(f'[{tag}] 案2 シートから記録するとシートが閉じ、流れが1行増える', page.locator('#sheet').is_hidden() and page.locator('.tl .tl-item').count() == n0 + 1)
         check(f'[{tag}] 案3 記録の種類で反応が変わる（飲水は「食べる」）', 'react-eat' in (page.get_attribute('.av-btn', 'class') or ''))
         hide_toast(page)
-        page.click('.quick-btn[data-cat=vomit]'); page.wait_for_timeout(300)
+        qtap(page, 'vomit'); page.wait_for_timeout(300)
         check(f'[{tag}] 案3 吐いたときは心配する反応・「様子見」とは言わない', 'react-worry' in (page.get_attribute('.av-btn', 'class') or '') and '様子見' not in page.inner_text('#avBubble'))
         page.click('#toast button:has-text("取消")'); page.wait_for_timeout(250); hide_toast(page)
         page.goto(URL + '#/settings'); wait_rendered(page)
-        check(f'[{tag}] 案2「＋」はホームと記録のときだけ出る', page.locator('#fab').is_hidden())
+        check(f'[{tag}] v2「＋」は下のメニューの真ん中にいつも出る', page.locator('.bottom-nav #fab').is_visible())
         # v2 下のタブは5つ。設定はヘッダーの歯車から
         page.goto(URL + '#/home'); wait_rendered(page)
         navs = page.eval_on_selector_all('.bottom-nav [data-nav]', 'els => els.map(e => e.dataset.nav)')
-        check(f'[{tag}] v2 下のタブはホーム・記録・問診・うちの子・緊急', navs == ['home', 'logs', 'interview', 'pets', 'emergency'], str(navs))
+        check(f'[{tag}] v2 下のタブはホーム・記録・問診・うちの子（緊急時は上）', navs == ['home', 'logs', 'interview', 'pets'] and page.locator('.app-header .header-emergency').is_visible(), str(navs))
         check(f'[{tag}] v2 設定はヘッダーの歯車から開ける', page.locator('.header-set[data-nav=settings]').count() == 1)
         page.click('.header-set'); wait_rendered(page)
         try:
@@ -366,14 +385,14 @@ def run(device_name):
         check(f'[{tag}] 案5 問診の下書きが残り、再開カードが最初に出る', page.locator('.resume').count() == 1 and '下書き' in page.inner_text('.resume h2'))
         check(f'[{tag}] 案5 進み具合のリングが出る', page.locator('.resume .ring svg').count() == 1 and '/' in page.inner_text('.resume .ring b'))
         page.click('[data-action=ivResume]'); wait_rendered(page)
-        check(f'[{tag}] 案5 続きから再開できる', '症状' in page.inner_text('#app .card h2 >> nth=0'))
+        check(f'[{tag}] 案5 続きから再開できる', '気になる様子' in page.inner_text('#app .ivq'))
         page.goto(URL + '#/interview'); wait_rendered(page)
         page.click('[data-action=ivRestart]') if page.locator('[data-action=ivRestart]').count() else None
         page.evaluate("() => { const d = JSON.parse(localStorage.getItem('pawcare.v1')); delete d.settings.ivDraft; localStorage.setItem('pawcare.v1', JSON.stringify(d)); }")
         page.goto(URL + '#/home'); page.reload(); wait_rendered(page)
 
         # 日時を指定して記録
-        page.click('text=日時・メモを入力して記録')
+        page.click('#fab'); page.click('text=日時・メモを入力して記録')
         page.click('.cat-opt:has-text("吐き戻し")')
         page.fill('input[name=datetime]', '2026-11-17T09:15')
         page.fill('textarea[name=memo]', '少量の未消化フード')
@@ -381,11 +400,11 @@ def run(device_name):
         page.wait_for_timeout(200)
 
         # 体重記録 → プロフィール反映
-        page.click('.quick-btn[data-cat=weight]')
+        qtap(page, 'weight')
         page.fill('input[name=value]', '9.4')
         page.click('form[data-form=log] button[type=submit]')
         page.wait_for_timeout(200)
-        check(f'[{tag}] 体重記録がプロフィールに反映', '9.4kg' in page.inner_text('.stage'))
+        check(f'[{tag}] 体重記録がホームの体重タイルに反映', '9.4' in page.inner_text('.weight-tile'))
 
         # 記録一覧・絞り込み・編集・削除
         page.click('[data-nav=logs]')
@@ -421,12 +440,11 @@ def run(device_name):
 
         # 問診フロー
         nav(page, 'interview')
-        check(f'[{tag}] 問診の最初に危険な兆候を案内', 'けいれん' in page.inner_text('#app') and '診断' in page.inner_text('#app'))
-        page.click('text=当てはまらない → 問診を始める')
+        check(f'[{tag}] v2 問診は前置きなしで最初の質問から。急ぐときの入口は小さく出る', page.locator('#app .ivq').count() == 1 and page.locator('.iv-urgent[data-nav=emergency]').count() == 1 and '問診を始める' not in page.inner_text('#app'))
         page.click('.choice:has-text("ポチ")')
         page.click('text=次へ')
         page.click('text=次へ')
-        check(f'[{tag}] 症状未入力では進めない', 'どんな症状' in page.inner_text('#app'))
+        check(f'[{tag}] 症状未入力では進めない', '気になる様子' in page.inner_text('#app'))
         page.click('.chip:has-text("嘔吐")')
         page.click('.chip:has-text("元気がない")')
         page.fill('textarea[data-iv=symptomOther]', '黄色い泡を吐いた')
@@ -447,7 +465,7 @@ def run(device_name):
         page.click('text=次へ')
         # v1.22 見た目：ダークが標準。設定から明るい配色に切り替えられる
         bgc = page.evaluate("getComputedStyle(document.body).backgroundColor")
-        check(f'[{tag}] 端末が明るい設定でもダークが標準', bgc == 'rgb(18, 26, 22)', bgc)
+        check(f'[{tag}] 選んだ配色（ダーク）のまま', bgc == 'rgb(18, 26, 22)', bgc)
         page.evaluate('location.hash="#/settings"'); wait_rendered(page)
         page.click('label:has(input[name=theme][value=light])'); page.wait_for_timeout(250)
         check(f'[{tag}] 設定で明るい配色に切り替えられる', page.evaluate("document.documentElement.dataset.theme") == 'light' and page.evaluate("getComputedStyle(document.body).backgroundColor") == 'rgb(250, 246, 239)')
@@ -471,7 +489,7 @@ def run(device_name):
         check(f'[{tag}] 緊急時だけはフッターを出さない', page.locator('.pg-foot').count() == 0)
         page.evaluate('location.hash="#/interview"'); wait_rendered(page)
         # v1.19 追加の質問（答えに合わせて増える。病名は出さない）
-        check(f'[{tag}] 追加の質問の画面が出る', '追加の質問' in page.inner_text('#app') and page.locator('.tq').count() > 0)
+        check(f'[{tag}] 追加の質問の画面が出る', 'もう少しだけ教えてください' in page.inner_text('#app') and page.locator('.tq').count() > 0)
         qs = page.eval_on_selector_all('.tq legend', 'e=>e.map(x=>x.textContent)')
         check(f'[{tag}] 追加の質問は症状に合わせて出る', 'お腹が急にふくれて、張っていますか？' in qs, str(qs))
         check(f'[{tag}] 追加の質問の画面に病名を出さない', not any(nm in page.inner_text('#app') for nm in INTERNAL_NAMES))
@@ -515,6 +533,7 @@ def run(device_name):
         page.screenshot(path=f'{SHOT}/{tag}-07-emergency.png', full_page=True)
 
         # リロードしても残る
+        page.evaluate('location.hash="#/home"')
         page.reload()
         wait_rendered(page)
         db = page.evaluate('JSON.parse(localStorage.getItem("pawcare.v1"))')
@@ -541,7 +560,7 @@ def run(device_name):
         # 保存失敗時のエラー処理
         page.evaluate("""() => { const orig = Storage.prototype.setItem; Storage.prototype.setItem = function(){ const e = new Error('quota'); e.name='QuotaExceededError'; throw e; }; window.__restore = () => { Storage.prototype.setItem = orig; }; }""")
         before = len(page.evaluate('window.__PAWCARE__.getDb().logs'))
-        page.click('.quick-btn[data-cat=water]')
+        qtap(page, 'water')
         page.wait_for_timeout(200)
         after = len(page.evaluate('window.__PAWCARE__.getDb().logs'))
         check(f'[{tag}] 保存失敗時にエラー表示しデータを戻す', (not page.locator('#storageBanner').is_hidden()) and '容量' in page.inner_text('#storageBanner') and before == after)
@@ -583,16 +602,18 @@ def run(device_name):
         page.wait_for_timeout(150)
         if page.locator('.chip:has-text("ミケ")').count():
             page.click('.chip:has-text("ミケ")')
-        cats = page.eval_on_selector_all('.quick-btn', 'b => b.map(x => x.dataset.cat)')
+        page.click('#fab'); page.wait_for_selector('#sheet .quick-btn')
+        cats = page.eval_on_selector_all('#sheet .quick-btn', 'b => b.map(x => x.dataset.cat)')
         check(f'[{tag}] 猫のワンタップ記録は猫向けの並び', cats[:3] == ['food', 'water', 'urine'] and 'walk' not in cats, str(cats))
-        page.click('.quick-btn[data-cat=ingest]')
+        qtap(page, 'ingest')
         page.wait_for_timeout(200)
         sheet = page.inner_text('#sheet') if not page.locator('#sheet').is_hidden() else ''
         check(f'[{tag}] 誤食の疑いを押すとすぐ病院へ連絡の案内', '今すぐ動物病院へ連絡' in sheet and '監修' not in sheet)
         page.click('#sheet [data-close-sheet] >> nth=1')
         page.evaluate('location.hash = "#/emergency"')
         page.wait_for_timeout(150)
-        check(f'[{tag}] 危険な兆候の一覧に監修準備中の注記', '獣医師による監修を準備中' in page.inner_text('#app'))
+        et = page.locator('#app').text_content()
+        check(f'[{tag}] 危険な兆候の一覧の注記は「迷ったら電話で相談」（監修準備中の注記はなくした）', '迷ったら動物病院に電話で相談' in et and '監修を準備中' not in et)
 
         # ---------- v1.3 もしもの準備・夜間病院・読み上げメモ・要点 ----------
         page.evaluate('location.hash = "#/settings"')
@@ -604,8 +625,8 @@ def run(device_name):
         page.wait_for_timeout(200)
         page.evaluate('location.hash = "#/emergency"')
         page.wait_for_timeout(150)
-        check(f'[{tag}] 緊急時に夜間病院の電話ボタン', page.locator('.call-first a[href="tel:0399990000"]').count() == 1)
-        check(f'[{tag}] 緊急時に電話で読み上げるメモ', page.locator('.phone-script').count() == 1 and 'です。' in page.inner_text('.phone-script'))
+        check(f'[{tag}] 緊急時に夜間病院の電話ボタン', page.locator('#app a[href="tel:0399990000"]').count() >= 1)
+        check(f'[{tag}] 緊急時に電話で読み上げるメモ', page.locator('.phone-script').count() == 1 and 'です。' in page.locator('.phone-script').text_content())
         page.evaluate('location.hash = "#/home"')
         page.wait_for_timeout(150)
         prep = page.locator('.prep')
@@ -613,9 +634,9 @@ def run(device_name):
         # 構造化した問診つき共有 → 要点カード
         page.evaluate('location.hash = "#/interview"')
         page.wait_for_timeout(150)
-        page.click('text=当てはまらない → 問診を始める')
-        page.click('.choice >> nth=0')
-        page.click('text=次へ')
+        if page.locator('.ivq:has-text("どの子")').count():
+            page.click('.choice >> nth=0')
+            page.click('text=次へ')
         page.click('.chip:has-text("下痢")')
         page.click('text=次へ')
         page.click('.choice:has-text("昨日")')
@@ -683,13 +704,14 @@ def run(device_name):
         page.wait_for_timeout(150)
         if page.locator('.chip:has-text("ポチ")').count():
             page.click('.chip:has-text("ポチ")')
-        page.click('.quick-btn[data-cat=vomit]')
+        qtap(page, 'vomit')
         page.wait_for_timeout(150)
-        qs = page.inner_text('.quick-btn[data-cat=vomit] .qs')
+        page.click('#fab'); page.wait_for_selector('#sheet .quick-btn[data-cat=vomit] .qs')
+        qs = page.inner_text('#sheet .quick-btn[data-cat=vomit] .qs')
         check(f'[{tag}] #2 ボタンに今日の回数と最後の時刻', re.match(r'^\d+回・\d+分前$', qs) is not None, qs)
         page.keyboard.press('Escape')
         # #3 誤食メモ
-        page.click('.quick-btn[data-cat=ingest]')
+        qtap(page, 'ingest')
         page.wait_for_selector('form[data-form=ingest]')
         sheet = page.inner_text('#sheet')
         check(f'[{tag}] #3 電話ボタンが入力欄より上', sheet.index('緊急時の案内を開く') < sheet.index('電話の前に'))
@@ -842,7 +864,7 @@ def run(device_name):
         e_before = total_exp()
         page.evaluate('location.hash = "#/home"'); page.wait_for_timeout(150)
         for _ in range(5):
-            page.click('.quick-btn[data-cat=water]'); page.wait_for_timeout(60)
+            qtap(page, 'water'); page.wait_for_timeout(60)
         page.keyboard.press('Escape'); page.wait_for_timeout(150)
         e_after = total_exp()
         check(f'[{tag}] 同じ日の連打ではEXPが増えすぎない', e_before == e_after, f'{e_before} -> {e_after}')
@@ -851,7 +873,7 @@ def run(device_name):
         np_ = nctx.new_page(); np_.on('pageerror', lambda e: errors.append('game:' + str(e)))
         np_.goto(URL + '#/home'); np_.wait_for_selector('.bottom-nav')
         np_.click('text=＋ ペットを登録する'); np_.fill('input[name=name]', 'テン'); np_.click('form[data-form=pet] button[type=submit]'); np_.wait_for_timeout(300)
-        np_.click('.quick-btn[data-cat=food]'); np_.wait_for_timeout(200)
+        qtap(np_, 'food'); np_.wait_for_timeout(200)
         np_.click('#toast button:has-text("取消")') if False else None
         np_.wait_for_function('() => document.querySelector("#toast") && document.querySelector("#toast").textContent.includes("はじめの一歩")', timeout=12000)
         check(f'[{tag}] 最初の記録で勲章「はじめの一歩」のお知らせ', True)
@@ -872,7 +894,7 @@ def run(device_name):
         hp.goto(URL + '#/home'); hp.wait_for_selector('.bottom-nav')
         hp.click('text=＋ ペットを登録する'); hp.fill('input[name=name]', 'ハナ'); hp.click('form[data-form=pet] button[type=submit]'); hp.wait_for_timeout(300)
         check(f'[{tag}] ふだんのホームに大きな緊急時の案内は出ない', hp.locator('#app .home-danger, #app .emergency-card').count() == 0 and hp.locator('.header-emergency').is_visible())
-        hp.click('.quick-btn[data-cat=ingest]'); hp.wait_for_timeout(200)
+        qtap(hp, 'ingest'); hp.wait_for_timeout(200)
         hp.keyboard.press('Escape'); hp.wait_for_timeout(200)
         check(f'[{tag}] 誤食の疑いを記録するとホームの一番上に電話の案内', hp.locator('#app > .home-danger').count() == 1 and '今すぐ電話' in hp.inner_text('.home-danger'))
         hctx.close()
@@ -984,15 +1006,15 @@ def run_v11(device_name):
         page.fill('textarea[name=memo]', '鶏肉アレルギー')
         page.click('form[data-form=pet] button[type=submit]')
         page.wait_for_selector('.stage')
-        page.click('.quick-btn[data-cat=food]')
+        qtap(page, 'food')
         hide_toast(page)
         pet_id = get_db(page)['pets'][0]['id']
 
         # ---------- 予定：ホームカード・追加 ----------
-        check(f'[{tag}] ホームに予定のタイル', page.locator('.tile[data-nav=reminders]').count() == 1)
+        check(f'[{tag}] ホームに予定のタイル', page.locator('.bento [data-nav=reminders]').count() >= 1)
         now = datetime.strptime(page_now(page), '%Y-%m-%dT%H:%M')
         future = (now + timedelta(days=10)).strftime('%Y-%m-%dT10:00')
-        page.click('.tile[data-nav=reminders]')
+        page.click('.bento [data-nav=reminders] >> nth=0')
         page.wait_for_function('() => document.body.dataset.view === "reminders"')
         page.click('#app >> text=＋ 予定')
         page.wait_for_selector('form[data-form=reminder]')
@@ -1008,7 +1030,7 @@ def run_v11(device_name):
         r = rem_by_title(page, '混合ワクチン')
         check(f'[{tag}] 予定を追加', r and r['type'] == 'vaccine' and r['dueAt'] == future and r['repeat'] == 'none' and r['memo'] == '8種' and r['done'] is False, str(r))
         check(f'[{tag}] 追加した予定が一覧に表示', '混合ワクチン' in page.inner_text('#app'))
-        check(f'[{tag}] 追加後トーストからカレンダー登録できる', '📅 カレンダーに登録' in page.inner_text('#toast'))
+        check(f'[{tag}] 追加後トーストからカレンダー登録できる', 'カレンダーに登録' in page.inner_text('#toast'))
         hide_toast(page)
 
         # ---------- 予定：編集 ----------
@@ -1041,7 +1063,7 @@ def run_v11(device_name):
         page.screenshot(path=f'{SHOT}/{tag}-v11-01-reminders.png', full_page=True)
 
         # カレンダー登録シート（Googleカレンダー・毎日）
-        page.click('.rem-item:has-text("整腸剤") >> text=📅 カレンダーに登録')
+        page.click('.rem-item:has-text("整腸剤") >> text=カレンダーに登録')
         page.wait_for_selector('#sheet:not([hidden]) a:has-text("Googleカレンダーに追加")')
         href = page.get_attribute('#sheet a:has-text("Googleカレンダーに追加")', 'href')
         dec = unquote(href)
@@ -1125,7 +1147,7 @@ def run_v11(device_name):
                 localStorage.setItem('pawcare.v1', JSON.stringify(db)); }''', [pet_id, long_title.replace('；', ';')])
             page.reload()
             wait_rendered(page)
-            page.click('.rem-item:has-text("長い件名のテスト") >> text=📅 カレンダーに登録')
+            page.click('.rem-item:has-text("長い件名のテスト") >> text=カレンダーに登録')
             with page.expect_download() as dl:
                 page.click('#sheet [data-action=downloadIcs]')
             raw = open(dl.value.path(), 'rb').read()
@@ -1149,7 +1171,7 @@ def run_v11(device_name):
 
         # ---------- 病院への共有：緊急時画面から ----------
         nav(page, 'home')
-        page.click('.quick-btn[data-cat=vomit]')
+        qtap(page, 'vomit')
         hide_toast(page)
         page.click('.log-item:has-text("嘔吐")')
         page.fill('textarea[name=memo]', '黄色い液体<b>少量</b>')
@@ -1234,8 +1256,8 @@ def run_v11(device_name):
 
         # ---------- 問診結果からの共有（今作成したメモを含む） ----------
         nav(page, 'interview')
-        page.click('text=当てはまらない → 問診を始める')
-        page.click('text=次へ')
+        if page.locator('.ivq:has-text("どの子")').count():
+            page.click('text=次へ')
         page.click('.chip:has-text("誤食")')
         check(f'[{tag}] 誤食を選ぶと注意文（緊急度判定なし）', page.locator('#app .alert.warn').count() >= 1 and '緊急度' not in page.inner_text('#app .alert.warn >> nth=0'))
         page.click('.chip:has-text("誤食")')
@@ -1273,7 +1295,9 @@ def run_v11(device_name):
         check(f'[{tag}] 小さな体重（0.065kg）を保存できる', leo['species'] == 'reptile' and str(leo.get('weight')) in ('0.065',), str(leo.get('weight')))
         page.evaluate('id => { const d = JSON.parse(localStorage.getItem("pawcare.v1")); d.settings.activePetId = id; localStorage.setItem("pawcare.v1", JSON.stringify(d)); }', leo['id'])
         page.goto(URL + '#/home'); wait_rendered(page)
-        cats = page.eval_on_selector_all('.quick-btn', 'b => b.map(x => x.dataset.cat)')
+        page.click('#fab'); page.wait_for_selector('#sheet .quick-btn')
+        cats = page.eval_on_selector_all('#sheet .quick-btn', 'b => b.map(x => x.dataset.cat)')
+        page.keyboard.press('Escape')
         check(f'[{tag}] 爬虫類のワンタップに脱皮・温度', 'shed' in cats and 'temp' in cats and 'walk' not in cats, str(cats))
         check(f'[{tag}] ホームに飼い方タイル', page.locator('.tile[data-nav=guide]').count() == 1)
         page.click('.tile[data-nav=guide]')
@@ -1357,8 +1381,8 @@ def run_v11(device_name):
         check(f'[{tag}] 10種類すべてに、すがたが3つ以上ある', len(looks) == 10 and all(n >= 3 for _, n in looks), str(looks))
         # ---------- v1.12 動きと手応え ----------
         page.goto(URL + '#/home'); page.reload(); wait_rendered(page)
-        page.click('.quick-btn[data-cat=food]'); page.wait_for_timeout(60)
-        check(f'[{tag}] ワンタップ記録で「＋1」がはじける', page.locator('.quick-btn[data-cat=food] .plus-one').count() == 1)
+        qtap(page, 'food'); page.wait_for_timeout(60)
+        check(f'[{tag}] ワンタップ記録で「＋1」がはじける', page.locator('.plus-one, .kp-stamp').count() >= 1)
         check(f'[{tag}] 記録のトーストにチェック', page.inner_text('#toast').startswith('✓'))
         hide_toast(page)
         check(f'[{tag}] もしもの準備に進み具合のバー', page.locator('.notice-row .progress').count() <= 1)
@@ -1366,6 +1390,7 @@ def run_v11(device_name):
         rows = page.locator('#app .swipe-row')
         n_before = len(get_db(page)['logs'])
         first = rows.first.locator('.log-item')
+        first.scroll_into_view_if_needed(); page.wait_for_timeout(100)
         bb = first.bounding_box()
         page.mouse.move(bb['x'] + bb['width'] - 20, bb['y'] + bb['height'] / 2)
         page.mouse.down(); page.mouse.move(bb['x'] + bb['width'] - 80, bb['y'] + bb['height'] / 2, steps=6); page.mouse.move(bb['x'] + bb['width'] - 140, bb['y'] + bb['height'] / 2, steps=6); page.mouse.up()
@@ -1386,20 +1411,20 @@ def run_v11(device_name):
         page.evaluate("""() => { const d = JSON.parse(localStorage.getItem('pawcare.v1')); const id = d.settings.activePetId; const t = new Date(); const pad = (x) => String(x).padStart(2, '0');
           const day = t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate()); d.logs = d.logs.filter(l => !(l.petId === id && l.datetime.slice(0, 10) === day)); localStorage.setItem('pawcare.v1', JSON.stringify(d)); }""")
         page.reload(); wait_rendered(page)
-        goal = page.eval_on_selector_all('.quick-btn[data-goal]', 'b => b.map(x => x.dataset.cat)')
+        goal = page.eval_on_selector_all('.care .care-row', 'b => b.map(x => x.dataset.cat)')
         check(f'[{tag}] 爬虫類の今日のおせわは温度と水', goal == ['water', 'temp'] or sorted(goal) == ['temp', 'water'], str(goal))
         check(f'[{tag}] 今日のおせわの進み具合が0', '0 / 2' in page.inner_text('.care'))
-        page.click('.quick-btn[data-cat=water]'); page.wait_for_timeout(120)
+        qtap(page, 'water'); page.wait_for_timeout(120)
         hide_toast(page)
-        check(f'[{tag}] 1つ記録すると進み具合が進む', '1 / 2' in page.inner_text('.care') and page.locator('.quick-btn[data-cat=water][data-goal=done]').count() == 1)
-        page.click('.quick-btn[data-cat=temp]'); page.wait_for_timeout(60)
-        check(f'[{tag}] 続けて記録するとコンボ', 'コンボ×2' in page.inner_text('.quick-btn[data-cat=temp]'))
+        check(f'[{tag}] 1つ記録すると進み具合が進む', '1 / 2' in page.inner_text('.care') and page.locator('.care-row.done[data-cat=water]').count() == 1)
+        qtap(page, 'temp'); page.wait_for_timeout(60)
+        check(f'[{tag}] 続けて記録するとコンボ', 'コンボ×2' in page.inner_text('.care-row[data-cat=temp]'))
         page.wait_for_selector('#celebrate', timeout=3000)
         check(f'[{tag}] 全部できたらパーフェクトのお祝い', 'パーフェクト' in page.inner_text('#celebrate'))
         page.click('#celebrate .cel-next'); page.wait_for_selector('#celebrate', state='detached', timeout=3000)
         check(f'[{tag}] パーフェクトがホームに表示', 'パーフェクト' in page.inner_text('.care'))
         hide_toast(page)
-        page.click('.quick-btn[data-cat=water]'); page.wait_for_timeout(700)
+        qtap(page, 'water'); page.wait_for_timeout(700)
         check(f'[{tag}] パーフェクト後はお祝いを繰り返さない', page.locator('#celebrate').count() == 0)
         hide_toast(page)
         page.click('.notice-row[data-action=dailyReminder]') if page.locator('.notice-row[data-action=dailyReminder]').count() else page.click('text=⚙️')
@@ -1413,8 +1438,11 @@ def run_v11(device_name):
         check(f'[{tag}] お知らせの時間を保存', get_db(page)['settings'].get('dailyTime') == '21:30')
         # ---------- v1.14 Finch型ホーム・今週のようす・項目の変更・音と振動 ----------
         page.goto(URL + '#/home'); page.reload(); wait_rendered(page)
-        check(f'[{tag}] ステージの中に今日のお世話の一覧', page.locator('.stage .care .care-row').count() >= 1)
-        check(f'[{tag}] 今週のようす（回数・最後の日・7日の点）', page.locator('.week-map li').count() >= 2 and '今週の' in page.inner_text('.week-map') and page.locator('.week-map .wm-dots i').count() >= 14)
+        check(f'[{tag}] ホームのタイルに今日のお世話の一覧', page.locator('.bento .care .care-row').count() >= 1)
+        # v2 今週のようす・シール帳は「記録」の画面へ移した
+        page.goto(URL + '#/logs'); page.reload(); wait_rendered(page)
+        check(f'[{tag}] 今週のようす（回数・最後の日・7日の点）は記録の画面', page.locator('.week-map li').count() >= 2 and '今週の' in page.inner_text('.week-map') and page.locator('.week-map .wm-dots i').count() >= 14)
+        page.goto(URL + '#/home'); page.reload(); wait_rendered(page)
         page.click('.care [data-action=editDaily]'); page.wait_for_selector('form[data-form=daily]')
         page.evaluate("() => document.querySelectorAll('form[data-form=daily] input[type=checkbox]').forEach(i => i.checked = false)")
         page.click('form[data-form=daily] button[type=submit]'); page.wait_for_timeout(80)
@@ -1459,35 +1487,34 @@ def run_v11(device_name):
         page.click('.care-row[data-cat=food]')
         page.evaluate('location.hash = "#/emergency"'); page.wait_for_timeout(1300)
         check(f'[{tag}] 最後の1つの直後に緊急時へ→お祝いを出さない', page.locator('#celebrate').count() == 0 and page.locator('.confetti').count() == 0 and page.locator('#toast').is_hidden())
-        order = page.evaluate("() => { const c = document.querySelector('.call-first'), d = document.querySelector('#app .danger-signs, #app .alert'); return c && (!d || (c.compareDocumentPosition(d) & Node.DOCUMENT_POSITION_FOLLOWING) > 0); }")
-        check(f'[{tag}] 緊急時の画面は電話のカードが一番上', bool(order))
+        order = page.evaluate("() => { const s = document.querySelector('#emTrack .slide'); return s ? s.id : null; }")
+        check(f'[{tag}] 緊急時のカードは「電話」が1枚目', order == 'em-call', str(order))
         dctx = browser.new_context(**dev, locale='ja-JP', timezone_id='Asia/Tokyo'); dp = dctx.new_page()
         dp.goto(URL + '#/demo'); wait_rendered(dp); dp.evaluate('location.hash = "#/emergency"'); dp.wait_for_timeout(300)
-        tel = dp.eval_on_selector_all('.call-first a[href^="tel:"]', 'a => a.map(x => x.getAttribute("href"))')
-        top = dp.evaluate("() => { const a = document.querySelector('.call-first a[href^=\"tel:\"]'); return a ? a.getBoundingClientRect().bottom : 9999; }")
+        tel = dp.eval_on_selector_all('.em-dock a[href^="tel:"]', 'a => a.map(x => x.getAttribute("href"))')
+        top = dp.evaluate("() => { const a = document.querySelector('.em-dock a[href^=\"tel:\"]'); return a ? a.getBoundingClientRect().bottom : 9999; }")
         check(f'[{tag}] デモでも電話ボタンが出る（架空の000番号）', tel == ['tel:00000000001', 'tel:00000000002'], str(tel))
-        check(f'[{tag}] 電話ボタンが最初の1画面に入る', top < dp.viewport_size['height'], str(top))
+        check(f'[{tag}] 電話ボタンが最初の1画面に入る', top <= dp.viewport_size['height'], str(top))
         # v1.15 外平先生のご意見：食べてはいけないもの・見逃したくない様子・病院に着くまで
-        g = ' '.join(dp.eval_on_selector_all('.em-guide', 'e => e.map(x => x.innerText)'))
-        check(f'[{tag}] 緊急時に食べてはいけないもの（イラスト一覧）', dp.locator('.toxic-grid li').count() >= 12 and 'ぶどう' in g)
+        g = ' '.join(dp.eval_on_selector_all('#emTrack .slide:not(#em-now)', 'e => e.map(x => x.textContent)'))
+        check(f'[{tag}] 緊急時に食べてはいけないもの（一覧）', dp.locator('#em-toxic .txg div').count() >= 12 and 'ぶどう' in g)
         check(f'[{tag}] 犬（避妊済み）には胃拡張、子宮の項目は出ない', '吐こうとしても吐けない' in g and '避妊していない' not in g and '急に後ろ足' not in g)
         check(f'[{tag}] 病院に着くまで（熱中症・共通）が出る', '熱中症かも' in g and '向かう前に電話' in g)
         check(f'[{tag}] 獣医師の監修が済んだので下書きの注記は出さない', '確認していただいている途中の下書き' not in dp.inner_text('#app'))
         dp.evaluate("() => { const d = JSON.parse(localStorage.getItem('pawcare.v1')); d.settings.activePetId = d.pets.find(p => p.species === 'cat').id; localStorage.setItem('pawcare.v1', JSON.stringify(d)); }")
         dp.reload(); dp.wait_for_timeout(400)
-        g = ' '.join(dp.eval_on_selector_all('.em-guide', 'e => e.map(x => x.innerText)'))
+        g = ' '.join(dp.eval_on_selector_all('#emTrack .slide:not(#em-now)', 'e => e.map(x => x.textContent)'))
         check(f'[{tag}] 猫（男の子）には血栓症・尿閉、胃拡張は出ない', '急に後ろ足' in g and 'おしっこが出ない' in g and '吐こうとしても吐けない' not in g and '避妊していない' not in g)
         check(f'[{tag}] 緊急時の追加に動き・お祝いがない', dp.locator('.confetti, #celebrate').count() == 0)
         dctx.close()
         # v1.18 達成度のメーター
         page.goto(URL + '#/home'); page.reload(); wait_rendered(page)
-        gv = page.evaluate("() => { const g = document.querySelector('.care .gauge'); if (!g) return null; return { now: +g.getAttribute('aria-valuenow'), max: +g.getAttribute('aria-valuemax'), segs: g.querySelectorAll('.g-seg').length, on: g.querySelectorAll('.g-seg.on').length, txt: g.querySelector('.g-num strong').textContent.replace(/\\s/g, ''), note: g.querySelector('.g-num span').textContent }; }")
-        check(f'[{tag}] 達成度：バーの数がお世話の数と同じ', bool(gv) and gv['segs'] == gv['max'] and gv['on'] == gv['now'], str(gv))
-        check(f'[{tag}] 達成度：数字が「できた数/全部の数」', bool(gv) and gv['txt'] == f"{gv['now']}/{gv['max']}", str(gv))
-        check(f'[{tag}] 達成度：残りの数が出る', bool(gv) and gv['note'] == (f"あと{gv['max'] - gv['now']}つ" if gv['now'] < gv['max'] else 'ぜんぶできた！'), str(gv))
-        # v1.18 シール帳
+        gv = page.evaluate("() => { const c = document.querySelector('.care'); if (!c) return null; return { rows: c.querySelectorAll('.care-row').length, done: c.querySelectorAll('.care-row.done').length, txt: c.querySelector('.daily-count').textContent.replace(/\\s/g, '') }; }")
+        check(f'[{tag}] 達成度：数字が「できた数/全部の数」', bool(gv) and gv['txt'] == f"{gv['done']}/{gv['rows']}", str(gv))
+        # v1.18 シール帳（v2 は記録の画面）
+        page.goto(URL + '#/logs'); page.reload(); wait_rendered(page)
         sb = page.evaluate("() => { const b = document.querySelector('.sticker-book'); if (!b) return null; const now = new Date(); const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(); return { days: b.querySelectorAll('.sb-cell:not(.sb-pad)').length, dim: dim, has: b.querySelectorAll('.sb-cell.has').length, count: parseInt(b.querySelector('.sb-count').textContent), today: b.querySelectorAll('.sb-cell.today').length }; }")
-        check(f'[{tag}] ホームにシール帳（今月の日数ぶんのマス・枚数が合う）', bool(sb) and sb['days'] == sb['dim'] and sb['has'] == sb['count'] and sb['today'] == 1, str(sb))
+        check(f'[{tag}] 記録の画面にシール帳（今月の日数ぶんのマス・枚数が合う）', bool(sb) and sb['days'] == sb['dim'] and sb['has'] == sb['count'] and sb['today'] == 1, str(sb))
         check(f'[{tag}] 今日記録していればシールが貼られている', page.locator('.sticker-book .sb-cell.today.has').count() == 1)
         # v1.18 起動画面とオレンジの配色
         sctx = _orig_new_context(browser, **dev, locale='ja-JP', timezone_id='Asia/Tokyo'); sp = sctx.new_page()
@@ -1516,10 +1543,132 @@ def run_v11(device_name):
         check(f'[{tag}] v1.1 JavaScriptエラーなし', not errors, '; '.join(errors[:5]))
         browser.close()
 
+# v2（2026-12-07）見本どおりの作り直し：＋ボタン・ヘッダーのAI・体重のあゆみ・できごと・緊急時のカード・絵文字なし
+EMOJI_RE = re.compile('[\U0001F300-\U0001FAFF☀-⛿✀-➿⭐⭕⬆↔-⇿]')
 
+
+def run_v2(device_name):
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'), args=['--no-sandbox'])
+        dev = dict(p.devices[device_name]); dev.pop('default_browser_type', None)
+        ctx = browser.new_context(**dev, locale='ja-JP', timezone_id='Asia/Tokyo')
+        page = ctx.new_page()
+        errors = []
+        attach_errors(page, errors, 'v2')
+        tag = device_name.split()[0]
+        page.goto(URL + '#/demo'); wait_rendered(page)
+        page.evaluate('location.hash = "#/home"'); wait_rendered(page)
+
+        # ホーム：ヘッダーにAIのマーク・緊急時、下に＋。体調が気になる・サービス紹介は出さない
+        check(f'[{tag}] v2 ヘッダーにAIのマーク（文字なし）', page.locator('.app-header .header-ai').is_visible() and page.inner_text('.app-header .header-ai').strip() == '')
+        check(f'[{tag}] v2 ヘッダーに緊急時', page.locator('.app-header .header-emergency').is_visible())
+        home = page.inner_text('#app')
+        check(f'[{tag}] v2 ホームに「体調が気になる」を出さない', '体調が気になる' not in home)
+        check(f'[{tag}] v2 ホームに飼い方のめやすは残す', page.locator('.bento [data-nav=guide]').count() >= 1)
+        check(f'[{tag}] v2 ホームのうちの子は白い丸なし', page.evaluate("() => { const r = document.querySelector('.stage-pet .ring'); return !!r && getComputedStyle(r).backgroundColor !== 'rgb(255, 255, 255)'; }"))
+        for v in ['home', 'logs', 'interview', 'emergency', 'weight', 'pets', 'settings']:
+            page.evaluate(f'location.hash = "#/{v}"'); wait_rendered(page)
+            bad = EMOJI_RE.findall(page.inner_text('body'))
+            check(f'[{tag}] v2 {v} の画面に絵文字がない', not bad, ''.join(sorted(set(bad))))
+        page.evaluate('location.hash = "#/home"'); wait_rendered(page)
+
+        # ＋ボタン：ワンタップ記録のシート
+        page.click('#fab'); page.wait_for_selector('#sheet:not([hidden]) .quick-btn')
+        check(f'[{tag}] v2 ＋でワンタップ記録が開く', page.locator('#sheet .quick-btn').count() >= 8)
+        check(f'[{tag}] v2 ＋のシートに「日時・メモを入力して記録」', '日時・メモを入力して記録' in page.inner_text('#sheet'))
+        page.click('#sheet .quick-btn >> nth=0'); page.wait_for_timeout(250)
+        check(f'[{tag}] v2 記録するとシートが閉じて肉球のスタンプ', page.locator('#sheet').is_hidden() and page.locator('.kp-stamp').count() >= 1)
+        check(f'[{tag}] v2 紙ふぶきは使わない', page.locator('.confetti:not(.kp-stamp)').count() == 0)
+        hide_toast(page)
+
+        # 体重のあゆみ：タイル → 再生・止める・期間・できごと（自動＋書き足し）・シェア
+        page.wait_for_timeout(1300)
+        page.click('.bento .weight-tile'); page.wait_for_function('() => document.body.dataset.view === "weight"')
+        check(f'[{tag}] v2 体重のタイルから体重のあゆみへ', page.locator('[data-wh=fig] svg, [data-wh=svg]').count() >= 1)
+        check(f'[{tag}] v2 再生中は「止める」', page.inner_text('[data-wh=play]').strip() == '止める')
+        page.click('[data-wh=play]'); page.wait_for_timeout(80)
+        check(f'[{tag}] v2 止めると「最初からたどる」', page.inner_text('[data-wh=play]').strip() == '最初からたどる')
+        page.click('[data-wh=play]'); page.wait_for_timeout(5200)
+        check(f'[{tag}] v2 最後までたどると「もう一度たどる」', page.inner_text('[data-wh=play]').strip() == 'もう一度たどる')
+        page.click('[data-action=whPeriod][data-p=all]'); page.wait_for_timeout(200)
+        tl = page.inner_text('.wtl')
+        check(f'[{tag}] v2 通院が記録から自動で入る', '動物病院へ' in tl)
+        check(f'[{tag}] v2 ワクチンが記録から自動で入る', '混合ワクチン' in tl or '狂犬病' in tl)
+        check(f'[{tag}] v2 誕生日が自動で入る', '歳になりました' in tl)
+        check(f'[{tag}] v2 うちに来た日が自動で入る', 'うちの子になって' in tl or 'うちに来た日' in tl)
+        check(f'[{tag}] v2 書き足したできごとも並ぶ', 'はじめてのドッグラン' in tl)
+        check(f'[{tag}] v2 アプリが体重を判断しない旨', '判断することはありません' in page.inner_text('#app'))
+        # できごとを書き足す（HTMLは文字のまま）→ 直す → 消す
+        xss = '<img src=x onerror=__xss=1>はじめての海'  # 40文字まで
+        page.click('[data-action=newMilestone]'); page.wait_for_selector('form[data-form=milestone]')
+        page.fill('form[data-form=milestone] input[name=title]', xss)
+        page.click('form[data-form=milestone] .ms-ic >> nth=4')
+        page.click('form[data-form=milestone] button[type=submit]'); page.wait_for_timeout(250)
+        ms = [m for m in get_db(page).get('milestones', []) if 'はじめての海' in m['title']]
+        check(f'[{tag}] v2 できごとを保存', len(ms) == 1 and ms[0]['icon'] == 'cake', str(ms))
+        check(f'[{tag}] v2 できごとはHTMLとして解釈されない', page.locator('.wtl img').count() == 0 and page.evaluate('window.__xss') is None and xss in page.inner_text('.wtl'))
+        page.click('[data-action=newMilestone]'); page.wait_for_selector('form[data-form=milestone]')
+        page.fill('form[data-form=milestone] input[name=title]', '未来')
+        page.evaluate("document.querySelector('form[data-form=milestone] input[name=date]').value = '2999-01-01'")
+        page.click('form[data-form=milestone] button[type=submit]'); page.wait_for_timeout(150)
+        check(f'[{tag}] v2 未来の日付のできごとは入れられない', not page.locator('form[data-form=milestone] .form-error').is_hidden())
+        page.keyboard.press('Escape'); page.wait_for_timeout(150)
+        page.click(f'.wtl li:has-text("はじめての海") [data-action=editMilestone]'); page.wait_for_selector('form[data-form=milestone]')
+        page.fill('form[data-form=milestone] input[name=title]', 'はじめての海水浴')
+        page.click('form[data-form=milestone] button[type=submit]'); page.wait_for_timeout(250)
+        check(f'[{tag}] v2 できごとを直せる', 'はじめての海水浴' in page.inner_text('.wtl'))
+        page.click(f'.wtl li:has-text("はじめての海水浴") [data-action=editMilestone]'); page.wait_for_selector('form[data-form=milestone]')
+        page.click('[data-action=deleteMilestone]'); page.wait_for_timeout(250)
+        check(f'[{tag}] v2 できごとを消せる', not [m for m in get_db(page).get('milestones', []) if 'はじめての海' in m['title']])
+        # シェア
+        page.click('.wh-ctrl [data-action=whShare]'); page.wait_for_selector('#sheet:not([hidden]) .sh-img')
+        sh = page.inner_text('#sheet')
+        src = page.get_attribute('#sheet .sh-img', 'src')
+        check(f'[{tag}] v2 シェアの画像ができる', src.startswith('data:image/png') and len(src) > 5000)
+        check(f'[{tag}] v2 X・LINE・Threads・Instagram・保存', all(x in sh for x in ['X', 'LINE', 'Threads', 'Instagram', '画像を保存']))
+        check(f'[{tag}] v2 シェアされるものの説明', '飼い主さんの名前や病院の情報は入りません' in sh)
+        check(f'[{tag}] v2 通院の出来事は標準では入れない', not page.is_checked('#sheet input[data-action-change=whVet]'))
+        page.keyboard.press('Escape'); page.wait_for_timeout(150)
+
+        # 問診：前置きなしで質問から
+        page.evaluate("() => { const d = JSON.parse(localStorage.getItem('pawcare.v1')); delete d.settings.ivDraft; localStorage.setItem('pawcare.v1', JSON.stringify(d)); }")
+        page.goto(URL + '#/interview'); page.reload(); wait_rendered(page)
+        first = page.inner_text('#app .ivq')
+        check(f'[{tag}] v2 問診は最初から質問', first.endswith('？'), first)
+        check(f'[{tag}] v2 問診の最初の画面に「戻る」を出さない', page.locator('#app [data-action=ivBack]').count() == 0 or page.locator('#app [data-action=ivBack]').is_hidden())
+        check(f'[{tag}] v2 問診にも緊急時への入り口', page.locator('#app .iv-urgent').count() == 1)
+
+        # 緊急時：1枚＝1つのこと。縦にスクロールしない・お祝いなし・閉じると戻る
+        page.goto(URL + '#/home'); page.reload(); wait_rendered(page)
+        page.click('.header-emergency'); page.wait_for_function('() => document.body.dataset.view === "emergency"'); page.wait_for_timeout(500)
+        check(f'[{tag}] v2 緊急時はヘッダーと下のメニューを隠す', page.locator('.app-header').is_hidden() and page.locator('.bottom-nav').is_hidden())
+        check(f'[{tag}] v2 緊急時のページ自体は縦にスクロールしない', page.evaluate('document.documentElement.scrollHeight <= window.innerHeight + 2'), str(page.evaluate('[document.documentElement.scrollHeight, window.innerHeight]')))
+        n = page.locator('#emTrack .slide').count()
+        check(f'[{tag}] v2 緊急時はカードが横に並ぶ（章の数と同じ）', n >= 6 and page.locator('.chaps button').count() == n, str(n))
+        fit = page.evaluate("() => [...document.querySelectorAll('#emTrack .slide')].filter(s => s.style.overflowY === 'auto').map(s => s.id)")
+        check(f'[{tag}] v2 緊急時のカードは中でもスクロールしない', fit == [], str(fit))
+        page.click('.chaps button >> nth=3'); page.wait_for_timeout(600)
+        idx = page.evaluate("() => { const t = document.getElementById('emTrack'); return Math.round(t.scrollLeft / (t.firstElementChild.offsetWidth + 12)); }")
+        check(f'[{tag}] v2 章を押すとそのカードへ', idx == 3, str(idx))
+        check(f'[{tag}] v2 電話のボタンは常に下に', page.locator('.em-dock a[href^="tel:"]').count() >= 1 and page.locator('.em-dock').is_visible())
+        check(f'[{tag}] v2 緊急時にお祝い・スタンプを出さない', page.locator('#celebrate, .confetti, .kp-stamp').count() == 0)
+        page.click('.em-x'); page.wait_for_function('() => document.body.dataset.view === "home"')
+        check(f'[{tag}] v2 ×で前の画面に戻る', page.locator('.app-header').is_visible())
+
+        # 明るい配色が標準
+        check(f'[{tag}] v2 明るい配色が標準', page.evaluate("document.documentElement.dataset.theme") == 'light')
+        check(f'[{tag}] v2 JavaScriptエラーなし', not errors, '; '.join(errors[:5]))
+        ctx.close()
+        browser.close()
+
+
+ONLY = os.environ.get('E2E_ONLY', '')  # 例：E2E_ONLY=v2 で v2 のテストだけ
 for d in ['iPhone 13', 'Pixel 7']:
-    run(d)
-    run_v11(d)
+    if ONLY in ('', 'v1'):
+        run(d)
+        run_v11(d)
+    if ONLY in ('', 'v2'):
+        run_v2(d)
 
 fails = [r for r in results if not r[1]]
 print(f'\n合計 {len(results)} 件 / 成功 {len(results) - len(fails)} / 失敗 {len(fails)}')

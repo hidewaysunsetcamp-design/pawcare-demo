@@ -1,9 +1,10 @@
 /* PAWCARE Service Worker：オフライン表示用。HTML/JS/CSSはネットワーク優先で常に最新を取得する */
-const CACHE = 'pawcare-v1.33.0';
+const CACHE = 'pawcare-v2.0.0';
 const ASSETS = [
   './',
   './index.html',
   './css/style.css',
+  './css/v2.css',
   './js/vendor/qrcode.js',
   './js/data.js',
   './js/triage.js',
@@ -15,6 +16,7 @@ const ASSETS = [
   './js/backup.js',
   './js/avatar.js',
   './js/motion.js',
+  './js/whist.js',
   /* うちの子の絵：既定のすがただけ先に保存し、ほかのすがたは使ったときに保存する（v1.24） */
   './img/avatars/dog.webp',
   './img/avatars/cat.webp',

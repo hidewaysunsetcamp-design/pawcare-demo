@@ -9,9 +9,10 @@
   function catIcon(cat) { return I ? I.forCat(cat) : ''; }
   /* 絵文字のかわりに使う単色アイコン（v1.26） */
   function ic(name, cls) { return I ? I.svg(name, cls) : ''; }
-  const APP_VERSION = '1.33.0';
+  const APP_VERSION = '2.0.0';
   const RESEARCH_TERMS_V = 1; // 研究・開発への協力の説明文の版。文を変えたら上げる（同意はやり直し）
   const STORAGE_KEY = 'pawcare.v1';
+  const MS_ICONS = ['star', 'groom', 'paw', 'home', 'cake', 'sprout', 'car'];
 
   /* ============================================================
    * ユーティリティ
@@ -94,7 +95,8 @@
       foods: [],
       visits: [],
       care: [],
-      settings: { activePetId: null, hospital: { name: '', phone: '', note: '' }, night: { name: '', phone: '', note: '' }, owner: { name: '', phone: '' }, backupContact: { name: '', relation: '', phone: '' }, lastBackupAt: null, account: { email: '', session: '', ent: null, at: 0 }, aiConsent: { agreed: false, at: null }, cloudBackup: { at: 0, bytes: 0 } }
+      milestones: [],
+      settings: { activePetId: null, hospital: { name: '', phone: '', note: '' }, night: { name: '', phone: '', note: '' }, owner: { name: '', phone: '' }, backupContact: { name: '', relation: '', phone: '' }, lastBackupAt: null, theme: 'light', themeV: 2, account: { email: '', session: '', ent: null, at: 0 }, aiConsent: { agreed: false, at: null }, cloudBackup: { at: 0, bytes: 0 } }
     };
   }
   let db = emptyDb();
@@ -116,7 +118,9 @@
     base.settings.dailyTime = /^\d\d:\d\d$/.test(s.dailyTime || '') ? s.dailyTime : '';
     base.settings.sound = s.sound === 'off' ? 'off' : 'on';
     base.settings.haptic = s.haptic === 'off' ? 'off' : 'on';
-    base.settings.theme = s.theme === 'light' ? 'light' : 'dark';
+    /* v2（2026-12-07）：明るい配色を標準に。以前の標準（ダーク）は一度だけ明るい配色に切りかえ、選び直したダークは残す */
+    base.settings.theme = (s.themeV === 2 && s.theme === 'dark') ? 'dark' : 'light';
+    base.settings.themeV = 2;
     const rc = s.research || {};
     base.settings.research = (rc.agreed === true && rc.v === RESEARCH_TERMS_V && typeof rc.at === 'string' && !isNaN(Date.parse(rc.at))) ? { agreed: true, at: rc.at, v: RESEARCH_TERMS_V } : { agreed: false, at: null, v: RESEARCH_TERMS_V };
     /* AIを使う同意（v1.28） */
@@ -162,6 +166,10 @@
     base.settings.backupContact = Object.assign(base.settings.backupContact, s.backupContact || {});
     if (raw.game && Array.isArray(raw.game.medals)) base.game = { medals: raw.game.medals.filter((x) => typeof x === 'string').slice(0, 50), lv: Math.max(1, +raw.game.lv || 1) };
     base.care = Array.isArray(raw.care) ? raw.care.filter((c) => c && c.id && petIds.has(c.petId) && c.date) : [];
+    /* 体重のあゆみに出す、飼い主さんが書き足した出来事（v2）。決まった形だけ受け取る */
+    base.milestones = Array.isArray(raw.milestones) ? raw.milestones.filter((m) => m && typeof m.id === 'string' && petIds.has(m.petId) && /^\d{4}-\d{2}-\d{2}$/.test(m.date) && typeof m.title === 'string' && m.title.trim())
+      .slice(0, 500).map((m) => ({ id: m.id.slice(0, 40), petId: m.petId, date: m.date, title: m.title.trim().slice(0, 40), icon: MS_ICONS.indexOf(m.icon) >= 0 ? m.icon : 'star' })) : [];
+    base.pets.forEach((pp) => { if (pp.homeDate && !/^\d{4}-\d{2}-\d{2}$/.test(pp.homeDate)) delete pp.homeDate; });
     base.visits = Array.isArray(raw.visits) ? raw.visits.filter((v) => v && v.id && petIds.has(v.petId) && v.date) : [];
     /* 受診の「その後」（v1.28）。決まった値以外は入れない */
     base.visits.forEach((v) => {
@@ -246,7 +254,7 @@
   const $banner = document.getElementById('storageBanner');
 
   function showBanner(msg, type) {
-    $banner.innerHTML = '<span>' + msg + '</span><button type="button" class="icon-btn" data-action="closeBanner" aria-label="閉じる">✕</button>';
+    $banner.innerHTML = '<span>' + msg + '</span><button type="button" class="icon-btn" data-action="closeBanner" aria-label="閉じる">' + ic('x') + '</button>';
     $banner.className = 'storage-banner ' + (type || '');
     $banner.hidden = false;
   }
@@ -325,14 +333,15 @@
     return logsSorted(db.logs.filter((l) => l.petId === petId && l.datetime >= since));
   }
 
-  const localNotice = '<p class="notice-small">🔒 データはこの端末のブラウザ内にのみ保存されます。他の端末とは自動で同期されません。定期的に「設定」からバックアップしてください。</p>';
+  const localNotice = '<p class="notice-small">' + ic('lock') + ' データはこの端末のブラウザ内にのみ保存されます。他の端末とは自動で同期されません。定期的に「設定」からバックアップしてください。</p>';
 
   /* ============================================================
    * ルーティング
    * ============================================================ */
-  const VIEWS = ['home', 'logs', 'interview', 'pets', 'emergency', 'settings', 'reminders', 'nutrition', 'card', 'visits', 'book', 'game', 'plans', 'guide', 'avatar', 'about', 'legal', 'account', 'ai'];
+  const VIEWS = ['home', 'logs', 'interview', 'pets', 'emergency', 'settings', 'reminders', 'nutrition', 'card', 'visits', 'book', 'game', 'plans', 'guide', 'avatar', 'about', 'legal', 'account', 'ai', 'weight'];
   let currentView = 'home';
   let lastView = '';
+  let lastNonEmView = '';
   let isRerender = false;
   const M = window.PAWCARE_MOTION;
   M.sheetDrag(document.querySelector('.sheet-panel'), () => closeSheet());
@@ -351,6 +360,8 @@
   let dockObserver = null;
   function afterRender() {
     if (dockObserver) { dockObserver.disconnect(); dockObserver = null; }
+    if (currentView === 'emergency') { setupEmergency(); return; }
+    if (currentView === 'weight') setupWeight();
     const dock = document.getElementById('callDock'), top = document.querySelector('.call-first');
     if (dock && top && 'IntersectionObserver' in window) {
       dockObserver = new IntersectionObserver((es) => { dock.classList.toggle('show', !es[0].isIntersecting); });
@@ -380,15 +391,16 @@
     });
     document.body.dataset.view = currentView;
     paintFab(currentView);
-    const navView = ['reminders', 'nutrition', 'card', 'visits', 'import', 'book', 'game', 'plans', 'guide', 'avatar', 'about', 'legal', 'account', 'ai'].indexOf(currentView) >= 0 ? 'home' : currentView;
+    const navView = ['reminders', 'nutrition', 'card', 'visits', 'import', 'book', 'game', 'plans', 'guide', 'avatar', 'about', 'legal', 'account', 'ai', 'weight'].indexOf(currentView) >= 0 ? 'home' : currentView;
     document.querySelectorAll('.bottom-nav [data-nav]').forEach((b) => b.classList.toggle('active', b.dataset.nav === navView));
-    const fn = { home: renderHome, logs: renderLogs, interview: renderInterview, pets: renderPets, emergency: renderEmergency, settings: renderSettings, reminders: renderReminders, nutrition: renderNutrition, view: renderSharedView, card: renderCard, cardview: renderCardView, visits: renderVisits, import: renderImport, book: renderBook, game: renderGame, plans: renderPlans, guide: renderGuide, avatar: renderAvatar, about: renderAbout, legal: renderLegal, account: renderAccount, ai: renderAI }[currentView];
+    const fn = { home: renderHome, logs: renderLogs, interview: renderInterview, pets: renderPets, emergency: renderEmergency, settings: renderSettings, reminders: renderReminders, nutrition: renderNutrition, view: renderSharedView, card: renderCard, cardview: renderCardView, visits: renderVisits, import: renderImport, book: renderBook, game: renderGame, plans: renderPlans, guide: renderGuide, avatar: renderAvatar, about: renderAbout, legal: renderLegal, account: renderAccount, ai: renderAI, weight: renderWeight }[currentView];
     if (CALM_VIEWS.indexOf(currentView) >= 0) stopCelebrations();
     else if (currentView !== lastView) { const c = document.getElementById('celebrate'); if (c) c.remove(); document.querySelectorAll('.confetti').forEach((x) => x.remove()); }
-    $app.innerHTML = fn() + (PG && currentView !== 'emergency' ? PG.footerHtml() : '');
+    $app.innerHTML = fn() + (PG && ['settings', 'about', 'legal', 'plans', 'account'].indexOf(currentView) >= 0 ? PG.footerHtml() : '');
     window.scrollTo(0, 0);
     afterRender();
     if (currentView !== lastView && currentView !== 'emergency' && !isRerender) M.enter($app);
+    if (currentView !== 'emergency') lastNonEmView = currentView;
     lastView = currentView;
     if (['view', 'cardview'].indexOf(currentView) < 0) checkGameNews();
   }
@@ -413,65 +425,55 @@
         '<button type="button" class="btn ghost block" data-nav="about">ことぽすとについて（できること・料金）</button></section>';
       return html + localNotice;
     }
-    /* 1. 緊急時は細い帯で常に見える位置に（ヘッダーの「緊急時」ボタンもある） */
-    /* モックどおりの見出し：うちの子の顔＋「〇〇の今日」＋日付・種類 */
-    {
-      const spx = speciesOf(pet.species), A2 = window.PAWCARE_AVATAR;
-      const basic = [spx.label + (pet.breed && ['ミックス', '不明', 'その他'].indexOf(pet.breed) < 0 ? '（' + pet.breed + '）' : ''), pet.birthday ? ageText(pet.birthday) : ''].filter(Boolean).join('・');
-      const d = new Date(), wd = ['日', '月', '火', '水', '木', '金', '土'][d.getDay()];
-      html += '<div class="today-head"><span class="today-av" aria-hidden="true">' + (A2 ? A2.html(pet, { size: 44, static: true, label: '' }) : '') + '</span>' +
-        '<div><h2>' + esc(pet.name) + 'の今日</h2><p>' + (d.getMonth() + 1) + '月' + d.getDate() + '日（' + wd + '）・' + esc(basic) + '</p></div></div>';
-    }
-    html += petChips(pet.id, 'selectPet');
-    html += homeDangerBanner(pet);
-    html += cardBarHtml(pet);
-    /* 2. ペット＋レベルを1行に */
+    /* v2（2026-12-07 見本どおり）：顔ぶれ → うちの子（小さめ・背景なし） → タイルを敷きつめた一覧。
+       記録は下の「＋」に集約。AIはヘッダーのマーク、体調の相談は「問診」タブから */
+    const A = window.PAWCARE_AVATAR;
     const sp = speciesOf(pet.species);
     const g = gameStats();
     const L = levelOf(g.exp);
-    /* うちの子のステージ（v1.11）：動くアバター＋しゃべりかけ＋着せかえ・じまん */
-    const A = window.PAWCARE_AVATAR;
-    const bg = A.find(A.BG, A.settings(pet).bg);
     const calm = !!homeDangerBanner(pet);
     const said = avatarLines(pet, calm);
-    /* Finchのように「会いたくなる」ホーム：上にうちの子、すぐ下に今日のお世話の一覧（v1.14） */
     const reacting = avReact && avReact.petId === pet.id && Date.now() < avReact.until && !calm;
-    html += '<section class="stage finch' + (calm ? ' calm' : '') + '" style="--bg-a:' + bg.a + ';--bg-b:' + bg.b + '">' +
+    const ds = dailyState(pet);
+    const d0 = new Date(), hr = d0.getHours();
+    const hello = hr < 10 ? 'おはよう！' : hr < 18 ? 'こんにちは！' : 'こんばんは！';
+    html += '<div class="pets-row">' + petGroupHtml(pet.id) + '<span class="hello">' + (d0.getMonth() + 1) + '月' + d0.getDate() + '日（' + WEEK[d0.getDay()] + '）　' + hello + '</span></div>';
+    html += homeDangerBanner(pet);
+    const ringC = 282.7, ringOff = ds.goal.length ? ringC * (1 - ds.done.length / ds.goal.length) : ringC;
+    html += '<section class="stage v2' + (calm ? ' calm' : '') + '">' +
       '<div class="stage-top"><button type="button" class="lv-chip game-bar" data-nav="game" aria-label="レベル' + L.lv + '、がんばり記録を開く"><span class="lv-n">Lv.' + L.lv + '</span><span class="gb-track"><span style="width:' + Math.round(L.cur / L.need * 100) + '%"></span></span></button>' +
       '<span class="streak-chip' + (g.streak.current ? '' : ' off') + '" aria-label="連続記録' + g.streak.current + '日">' + ic('flame') + ' ' + g.streak.current + '</span>' +
       '<span class="spacer"></span><button type="button" class="icon-pill" data-nav="avatar" aria-label="きせかえ">' + ic('palette') + '</button><button type="button" class="icon-pill" data-action="shareAvatar" aria-label="じまんする">' + ic('camera') + '</button></div>' +
       '<p class="bubble" id="avBubble" aria-live="polite">' + esc(reacting ? avReact.text : said[0]) + '</p>' +
-      '<button type="button" class="av-btn' + (reacting ? ' react react-' + (avReact.kind || 'joy') : '') + '" data-action="petTap" aria-label="' + esc(pet.name) + 'をなでる">' + A.html(pet, { size: 128, label: pet.name + 'のアバター' }) + '</button>' +
+      '<div class="stage-pet"><svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45" class="ring-bg"/><circle cx="50" cy="50" r="45" class="ring-fg" stroke-dasharray="' + ringC + '" stroke-dashoffset="' + ringOff.toFixed(1) + '"/></svg>' +
+      '<button type="button" class="av-btn' + (reacting ? ' react react-' + (avReact.kind || 'joy') : '') + '" data-action="petTap" aria-label="' + esc(pet.name) + 'をなでる">' + A.html(pet, { size: 96, label: pet.name + 'のアバター' }) + '</button></div>' +
       '<div class="stage-name"><h1>' + esc(pet.name) + '</h1><p class="muted">' +
-      esc([pet.breed || sp.label, ageText(pet.birthday), pet.weight ? pet.weight + 'kg' : ''].filter(Boolean).join('・')) + '</p></div>' +
-      careListHtml(pet) + '</section>';
-    /* 3. いちばん使う「ワンタップで記録」を最初の画面に */
-    const ds = dailyState(pet);
-    html += '<section class="card quick-card"><h2>ワンタップで記録</h2><div class="quick-grid channels">';
-    (D.QUICK[pet.species] || D.QUICK.other).map(categoryOf).forEach((c, n) => {
-      html += '<button type="button" class="quick-btn" data-action="quick" data-cat="' + c.id + '"' + (ds.goal.indexOf(c.id) >= 0 ? ' data-goal="' + (ds.done.indexOf(c.id) >= 0 ? 'done' : 'todo') + '"' : '') + ' style="--c:' + c.color + ';--n:' + n + '"><span class="qi" aria-hidden="true">' + catIcon(c.id) + '</span>' + esc(c.id === 'ingest' ? '誤食かも' : c.label) + '<small class="qs">' + esc(quickStatText(pet.id, c.id)) + '</small></button>';
-    });
-    html += '</div><button type="button" class="link" data-action="newLog">＋ 日時・メモを入力して記録</button></section>';
+      esc([pet.breed || sp.label, ageText(pet.birthday)].filter(Boolean).join('・')) + '</p></div></section>';
+    html += '<div class="bento">';
+    html += careListHtml(pet);
+    html += weightTileHtml(pet);
+    html += stickerTileHtml(pet);
+    /* 期限が近い予定 */
+    const due = sortedReminders(db.reminders.filter((r) => r.petId === pet.id && !r.done && r.dueAt >= toLocalInput(new Date(Date.now() - 24 * 3600000))))[0];
+    if (due) {
+      const dd = parseLocal(due.dueAt);
+      html += '<button type="button" class="tile wide next-tile" data-nav="reminders"><span class="cal" aria-hidden="true">' + (dd.getMonth() + 1) + '<small>月</small>' + dd.getDate() + '</span>' +
+        '<span class="next-txt"><b>' + esc(due.title || reminderTypeOf(due.type).label) + '</b><span>' + esc(fmtShort(due.dueAt)) + '</span></span><span class="chev" aria-hidden="true">›</span></button>';
+    }
     html += outcomeAskHtml(pet);
-    html += '<button type="button" class="ai-entry" data-nav="ai"><span class="ai-ic" aria-hidden="true">' + ic('stetho') + '</span>' +
-      '<span class="ai-txt"><strong>AIにたのむ</strong><small>' + (!SERVER_READY ? '準備中（2027年1月から）' : aiLeft() !== null ? '今月あと' + aiLeft() + '回' : '話して記録・記録から探す・病院メモを作る') + '</small></span><span class="chev" aria-hidden="true">›</span></button>';
-    html += timelineHtml(pet);
-    html += weekBarsHtml(pet);
-    /* そのほかの機能（体調が気になる・もしもカードなど）は、スクロールしすぎずに届く位置に */
-    const tiles = [['interview', 'stetho', '体調が\n気になる'], ['card', 'card', 'もしも\nカード'], ['book', 'book', '健康手帳'], ['visits', 'hospital', '受診の\n記録'],
-      ['nutrition', 'bowl', 'ごはん\nチェック'], ['reminders', 'clock', '予定'], ['@handoff', 'family', '家族に\n引き継ぐ'], ['guide', 'guide', '飼い方']];
-    html += '<section class="card tiles-card"><div class="tiles">' + tiles.map((t) => '<button type="button" class="tile" ' + (t[0][0] === '@' ? 'data-action="' + t[0].slice(1) + '"' : 'data-nav="' + t[0] + '"') + '><span class="tile-ic" aria-hidden="true">' + ic(t[1]) + '</span>' + esc(t[2]).replace('\n', '<br>') + '</button>').join('') + '</div></section>';
-    html += stickerBookHtml(pet);
-    html += weekMapHtml(pet);
-    /* 4. 期限が近い予定・もしもの準備は、あるときだけ1行で */
-    const due = sortedReminders(db.reminders.filter((r) => r.petId === pet.id && !r.done && r.dueAt <= toLocalInput(new Date(Date.now() + 24 * 3600000))));
-    if (due.length) html += '<button type="button" class="notice-row" data-nav="reminders"><span class="nr-ic" aria-hidden="true">' + ic('clock') + '</span><span><strong>' + esc(due[0].title || reminderTypeOf(due[0].type).label) + '</strong> ' + esc(fmtShort(due[0].dueAt)) + (due.length > 1 ? '　ほか' + (due.length - 1) + '件' : '') + '</span><span class="chev" aria-hidden="true">›</span></button>';
-    if (!db.settings.dailyTime && db.logs.some((l) => l.petId === pet.id)) html += '<button type="button" class="notice-row" data-action="dailyReminder"><span class="nr-ic" aria-hidden="true">' + ic('bell') + '</span><span class="grow"><strong>毎日のお知らせ</strong> 記録の時間をカレンダーに登録</span><span class="chev" aria-hidden="true">›</span></button>';
+    if (db.logs.some((l) => l.petId === pet.id && l.datetime.slice(0, 10) === todayStr())) html += timelineHtml(pet);
+    html += '<div class="divider" aria-hidden="true">' + ic('paw') + '</div>';
+    html += '<button type="button" class="tile guide-tile" data-nav="guide"><h3>' + ic('guide') + ' 飼い方のめやす</h3><p>' + esc((pet.breed && ['ミックス', '不明', 'その他'].indexOf(pet.breed) < 0 ? pet.breed : sp.label) + 'の') + '<br>暮らし方と食事</p><span class="go" aria-hidden="true">' + ic('arrowR') + '</span></button>';
+    html += '<button type="button" class="tile card-tile" data-nav="card"><h3>' + ic('card') + ' もしもカード</h3><p>持病・アレルギー・薬を<br>すぐ見せられます</p><small>' + (cardDone(pet) ? '作成済み' : esc(pet.name) + 'の情報から自動で作られます') + '</small></button>';
+    const more = [['book', 'book', '健康手帳'], ['visits', 'hospital', '受診の記録'], ['nutrition', 'bowl', 'ごはん'], ['reminders', 'clock', '予定'], ['@handoff', 'family', '引き継ぐ'], ['@openPrep', 'kit', 'もしもの準備']];
+    html += '<section class="tile wide more-tile"><h3>' + ic('grid') + ' そのほか</h3><div class="tiles">' + more.map((t) => '<button type="button" class="mtile" ' + (t[0][0] === '@' ? 'data-action="' + t[0].slice(1) + '"' : 'data-nav="' + t[0] + '"') + '><span class="tile-ic" aria-hidden="true">' + ic(t[1]) + '</span>' + esc(t[2]) + '</button>').join('') + '</div></section>';
+    if (!db.settings.dailyTime && db.logs.some((l) => l.petId === pet.id)) html += '<button type="button" class="tile wide notice-row" data-action="dailyReminder"><span class="nr-ic" aria-hidden="true">' + ic('bell') + '</span><span class="grow"><strong>毎日のお知らせ</strong> 記録の時間をカレンダーに登録</span><span class="chev" aria-hidden="true">›</span></button>';
     const prep = preparednessHtml(pet);
     if (prep) {
       const m = /(\d+) \/ (\d+)/.exec(prep);
-      html += '<button type="button" class="notice-row" data-action="openPrep"><span class="nr-ic" aria-hidden="true">' + ic('kit') + '</span><span class="grow"><strong>もしもの準備</strong> ' + (m ? m[1] + ' / ' + m[2] + '　あと' + (m[2] - m[1]) + 'つ' : '') + (m ? '<span class="progress slim" aria-hidden="true"><span style="width:' + Math.round(m[1] / m[2] * 100) + '%"></span></span>' : '') + '</span><span class="chev" aria-hidden="true">›</span></button>';
+      html += '<button type="button" class="tile wide notice-row" data-action="openPrep"><span class="nr-ic" aria-hidden="true">' + ic('kit') + '</span><span class="grow"><strong>もしもの準備</strong> ' + (m ? m[1] + ' / ' + m[2] + '　あと' + (m[2] - m[1]) + 'つ' : '') + (m ? '<span class="progress slim" aria-hidden="true"><span style="width:' + Math.round(m[1] / m[2] * 100) + '%"></span></span>' : '') + '</span><span class="chev" aria-hidden="true">›</span></button>';
     }
+    html += '</div>';
     html += adSlotHtml('home');
     return html + localNotice;
   }
@@ -501,21 +503,56 @@
     });
     return n;
   }
-  /* 今日のお世話の一覧（ステージの中）。行をタップするとそのまま記録できる */
+  /* 今日のお世話（タイル）。丸をタップするとそのまま記録できる */
   function careListHtml(pet) {
     const st = dailyState(pet);
     if (!st.goal.length) return '';
-    const t = todayStr();
-    const lastToday = (c) => logsSorted(db.logs.filter((l) => l.petId === pet.id && l.category === c && l.datetime.slice(0, 10) === t))[0];
-    return '<div class="care' + (st.perfect ? ' perfect' : '') + '"><div class="row-between"><strong>' + (st.perfect ? '🐾 今日のお世話 パーフェクト！' : '今日のお世話') + '</strong>' +
-      '<span class="daily-count">' + (st.perfect ? '🏅' : 'あと' + (st.goal.length - st.done.length) + 'つ') + '</span></div>' +
-      gaugeHtml(st.done.length, st.goal.length) +
+    return '<section class="tile wide care' + (st.perfect ? ' perfect' : '') + '"><h3>' + ic('sun') + ' ' + (st.perfect ? '今日のお世話 パーフェクト！' : '今日のお世話') +
+      '<span class="daily-count">' + st.done.length + ' / ' + st.goal.length + '</span></h3>' +
       '<ul class="care-list">' + st.goal.map((c) => {
-        const cat = categoryOf(c), done = st.done.indexOf(c) >= 0, l = done ? lastToday(c) : null;
-        return '<li><button type="button" class="care-row' + (done ? ' done' : '') + '" data-action="quick" data-cat="' + c + '"><span class="care-ic" aria-hidden="true">' + catIcon(c) + '</span>' +
-          '<span class="care-label">' + esc(cat.label) + (l ? '<small>' + esc(l.datetime.slice(11, 16)) + 'に記録</small>' : '') + '</span>' +
-          '<span class="care-check" aria-label="' + (done ? '記録ずみ' : 'まだ') + '">' + (done ? '✓' : '') + '</span></button></li>';
-      }).join('') + '</ul><button type="button" class="link small" data-action="editDaily">お世話の項目を変える</button></div>';
+        const cat = categoryOf(c), done = st.done.indexOf(c) >= 0;
+        return '<li><button type="button" class="care-row' + (done ? ' done' : '') + '" data-action="quick" data-cat="' + c + '" aria-label="' + esc(cat.label) + (done ? '（記録ずみ）' : 'を記録') + '"><span class="care-ic" style="--c:' + cat.color + '" aria-hidden="true">' + catIcon(c) + '</span>' +
+          '<span class="care-label">' + esc(cat.label) + '</span></button></li>';
+      }).join('') + '</ul><button type="button" class="link small" data-action="editDaily">お世話の項目を変える</button></section>';
+  }
+  /* 顔ぶれ（重なった丸い顔）。押すとその子に切りかわる */
+  function petGroupHtml(selectedId, noAdd) {
+    const list = db.pets.slice().sort((a, b) => (a.id === selectedId ? -1 : b.id === selectedId ? 1 : 0));
+    return '<div class="ag" role="tablist" aria-label="うちの子をえらぶ">' + list.map((p) =>
+      '<button type="button" class="chip' + (p.id === selectedId ? ' active' : '') + '" role="tab" aria-selected="' + (p.id === selectedId) + '" data-action="selectPet" data-id="' + esc(p.id) + '"><img src="' + esc(avatarUrlOf(p)) + '" alt=""><span class="sr-only">' + esc(p.name) + '</span>' + (p.id === selectedId ? '<span class="dot" aria-hidden="true"></span>' : '') + '</button>').join('') +
+      (noAdd ? '' : '<button type="button" class="add" data-action="newPet" aria-label="ペットを追加">' + ic('plus') + '</button>') + '</div>';
+  }
+  /* 体重のタイル：いまの体重・前回との差・小さな線。押すと「体重のあゆみ」 */
+  function weightSeries(pet) {
+    return logsSorted(db.logs.filter((l) => l.petId === pet.id && l.category === 'weight' && l.value && !isNaN(+l.value))).reverse().map((l) => ({ d: l.datetime, w: +l.value }));
+  }
+  function weightTileHtml(pet) {
+    if ((D.QUICK[pet.species] || []).indexOf('weight') < 0) return '';
+    const ws = weightSeries(pet);
+    const cur = ws.length ? ws[ws.length - 1].w : (pet.weight ? +pet.weight : null);
+    let spark = '', delta = '';
+    if (ws.length >= 2) {
+      const pts = ws.slice(-8), lo = Math.min.apply(null, pts.map((p) => p.w)), hi = Math.max.apply(null, pts.map((p) => p.w));
+      const y = (w) => hi === lo ? 19 : 32 - (w - lo) / (hi - lo) * 26;
+      const xy = pts.map((p, i) => (i / (pts.length - 1) * 116 + 2).toFixed(1) + ',' + y(p.w).toFixed(1));
+      spark = '<svg class="spark" viewBox="0 0 120 38" aria-hidden="true"><polyline points="' + xy.join(' ') + '"/><circle cx="' + xy[xy.length - 1].split(',')[0] + '" cy="' + xy[xy.length - 1].split(',')[1] + '" r="4"/></svg>';
+      const df = Math.round((ws[ws.length - 1].w - ws[ws.length - 2].w) * 100) / 100;
+      delta = '<span class="delta">前回より ' + (df > 0 ? '+' : df < 0 ? '−' : '±') + Math.abs(df) + 'kg</span>';
+    }
+    return '<button type="button" class="tile weight-tile" data-nav="weight"><h3>' + ic('weight') + ' 体重</h3>' +
+      '<span class="big-num">' + (cur != null ? esc(String(cur)) + '<small>kg</small>' : '<small>まだ記録なし</small>') + '</span>' + delta + spark + '</button>';
+  }
+  /* シール帳の小さなタイル（今月）。押すと記録の画面のシール帳へ */
+  function stickerTileHtml(pet) {
+    const t = todayStr();
+    const mine = new Set(db.logs.filter((l) => l.petId === pet.id && l.datetime.slice(0, 7) === t.slice(0, 7)).map((l) => l.datetime.slice(0, 10)));
+    const dim = new Date(+t.slice(0, 4), +t.slice(5, 7), 0).getDate();
+    let cells = '';
+    for (let d = 1; d <= dim; d++) {
+      const ds = t.slice(0, 8) + pad(d);
+      cells += '<span class="' + (mine.has(ds) ? 'on' : '') + (ds === t ? ' today' : '') + '">' + (mine.has(ds) ? ic('paw') : '') + '</span>';
+    }
+    return '<button type="button" class="tile sticker-tile" data-nav="logs" aria-label="シール帳 今月' + mine.size + '枚"><h3>' + ic('star') + ' シール帳 <b>' + mine.size + '</b></h3><span class="stickers" aria-hidden="true">' + cells + '</span></button>';
   }
   /* 達成度のメーター：半円に並んだ丸いバー（15本）。できた割合だけオレンジになる */
   /* 達成度のメーター：お世話の数と同じ本数のバーを半円に並べる。できた数だけ色がつくので、残りが数えられる */
@@ -578,18 +615,17 @@
   function openQuickSheet() {
     const pet = activePet();
     if (!pet) return openPetForm({});
-    const all = (D.QUICK[pet.species] || D.QUICK.other).filter((c) => c !== 'ingest' && c !== 'weight');
-    const picks = all.slice(0, 4).map(categoryOf);
-    openSheet('何を記録しますか？', '<p class="muted small">親指だけで届く場所に、よく使う記録だけを集めました。</p>' +
-      '<div class="qsheet">' + picks.map((c) => '<button type="button" class="quick-btn" data-action="quick" data-cat="' + c.id + '" style="--c:' + c.color + '">' +
-        '<span class="qi" aria-hidden="true">' + catIcon(c.id) + '</span>' + esc(c.label) + '</button>').join('') + '</div>' +
-      '<button type="button" class="btn ghost block" data-action="newLog">＋ 日時・メモを入力して記録</button>');
+    const ds = dailyState(pet);
+    const cats = (D.QUICK[pet.species] || D.QUICK.other).map(categoryOf);
+    openSheet('なにを記録する？', '<p class="muted small">' + esc(pet.name) + '・押したらすぐ記録されます</p>' +
+      '<div class="qsheet">' + cats.map((c) => '<button type="button" class="quick-btn' + (c.id === 'ingest' ? ' warn' : '') + '" data-action="quick" data-cat="' + c.id + '"' + (ds.goal.indexOf(c.id) >= 0 ? ' data-goal="' + (ds.done.indexOf(c.id) >= 0 ? 'done' : 'todo') + '"' : '') + ' style="--c:' + c.color + '">' +
+        '<span class="qi" aria-hidden="true">' + catIcon(c.id) + '</span>' + esc(c.id === 'ingest' ? '誤食かも' : c.label) + '<small class="qs">' + esc(quickStatText(pet.id, c.id)) + '</small></button>').join('') + '</div>' +
+      '<button type="button" class="btn ghost block" data-action="newLog">' + ic('edit') + ' 日時・メモを入力して記録</button>');
   }
-  /* ホームと記録の画面にだけ「＋」を出す */
-  function paintFab(view) {
+  /* 「＋」はいつでも下の真ん中に出す */
+  function paintFab() {
     const el = document.getElementById('fab');
-    if (!el) return;
-    el.hidden = !(view === 'home' || view === 'logs') || !activePet();
+    if (el) el.hidden = false;
   }
   /* v2案6：もしもカードをホーム最上部に常駐させる（緊急時に探させない） */
   function cardBarHtml(pet) {
@@ -689,7 +725,7 @@
       '<div class="cel-card"><p class="cel-title">パーフェクト！</p><p class="cel-sub">' + esc(pet.name) + 'の今日のお世話、全部できたね</p>' +
       '<ul class="cel-done">' + dailyGoal(pet).map((c) => '<li>' + catIcon(c) + ' ' + esc(categoryOf(c).label) + '</li>').join('') + '</ul>' +
       '<span class="paw-stamp" aria-hidden="true"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="5"/><ellipse cx="50" cy="62" rx="17" ry="14" fill="currentColor"/><ellipse cx="29" cy="42" rx="7" ry="9" fill="currentColor"/><ellipse cx="42" cy="30" rx="7" ry="9" fill="currentColor"/><ellipse cx="58" cy="30" rx="7" ry="9" fill="currentColor"/><ellipse cx="71" cy="42" rx="7" ry="9" fill="currentColor"/></svg></span></div>' +
-      '<div class="cel-stats"><div><span class="cel-n">+20</span><small>XP</small></div><div><span class="cel-n">' + ic('flame') + '' + g.streak.current + '</span><small>日連続</small></div><div><span class="cel-n">💯' + g.perfectDays + '</span><small>パーフェクト</small></div></div>' +
+      '<div class="cel-stats"><div><span class="cel-n">+20</span><small>XP</small></div><div><span class="cel-n">' + ic('flame') + '' + g.streak.current + '</span><small>日連続</small></div><div><span class="cel-n">' + ic('star') + ' ' + g.perfectDays + '</span><small>パーフェクト</small></div></div>' +
       '<button type="button" class="btn primary block cel-next">つづける</button></div>';
     document.body.appendChild(box);
     const close = () => { box.classList.add('out'); document.querySelectorAll('.confetti').forEach((x) => x.remove()); setTimeout(() => box.remove(), 220); };
@@ -728,7 +764,7 @@
   function researchCardHtml() {
     const r = db.settings.research || {};
     const when = researchAgreed() && r.at ? '<p class="small research-when">同意した日：' + esc(new Date(r.at).toLocaleDateString('ja-JP')) + '</p>' : '';
-    return '<section class="card research-card"><h2>🔬 研究・開発への協力（任意）</h2>' +
+    return '<section class="card research-card"><h2>' + ic('eye') + ' 研究・開発への協力（任意）</h2>' +
       '<p class="small">ことぽすとは将来、同意してくださった方の記録を、ペットの医療の研究とアプリの改良に役立てたいと考えています。</p>' +
       '<ul class="small research-points">' +
       '<li>いまは、記録はこの端末の外に出ません。集め始めるのは、ログイン機能ができて、あなたがそれを使い始めてからです。</li>' +
@@ -791,7 +827,7 @@
     return '<section class="card prep"><div class="row-between"><h2>' + ic('kit', 'h-ic') + ' もしもの準備</h2><span class="tag">' + n + ' / ' + items.length + '</span></div>' +
       '<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="' + items.length + '" aria-valuenow="' + n + '" aria-label="もしもの準備の進み具合"><span style="width:' + Math.round(n / items.length * 100) + '%"></span></div>' +
       '<p class="muted small">元気なうちに済ませておくと、いざという時に迷わずに済みます。</p><ul class="prep-list">' +
-      items.map((i) => '<li class="' + (i.done ? 'done' : '') + '"><span aria-hidden="true">' + (i.done ? '✅' : '⬜') + '</span><span class="prep-label">' + esc(i.label) + '</span>' + (i.done ? '' : i.btn) + '</li>').join('') + '</ul></section>';
+      items.map((i) => '<li class="' + (i.done ? 'done' : '') + '"><span aria-hidden="true">' + (i.done ? ic('check') : '<span class="prep-box"></span>') + '</span><span class="prep-label">' + esc(i.label) + '</span>' + (i.done ? '' : i.btn) + '</li>').join('') + '</ul></section>';
   }
 
   /* ============================================================
@@ -812,7 +848,10 @@
     }
     if (logFilter.petId !== 'all' && !getPet(logFilter.petId)) logFilter.petId = 'all';
     const list = filteredLogs();
-    let html = '<div class="row-between"><h1 class="page-title">健康記録</h1><button type="button" class="btn primary small" data-action="newLog">＋ 記録</button></div>';
+    let html = '<div class="row-between"><h1 class="page-title">' + ic('logs', 'h-ic') + ' 健康記録</h1><button type="button" class="btn primary small" data-action="newLog">' + ic('plus') + ' 記録</button></div>';
+    /* v2：シール帳（カレンダー）と今週のまとめはホームからここへ */
+    const ap = activePet();
+    if (ap && !logFilter.date && logFilter.category === 'all') html += stickerBookHtml(ap) + weekBarsHtml(ap) + weekMapHtml(ap);
     /* v1.21 絞り込みは小さなチップに。記録の一覧をすぐ見られるようにする */
     const chip = (kind, val, label, on) => '<button type="button" class="fchip' + (on ? ' active' : '') + '" aria-pressed="' + (on ? 'true' : 'false') +
       '" data-action="setFilter" data-kind="' + kind + '" data-value="' + esc(val) + '">' + esc(label) + '</button>';
@@ -953,7 +992,7 @@
       const sp = speciesOf(p.species);
       const count = db.logs.filter((l) => l.petId === p.id).length;
       html += '<section class="card pet-card' + (p.id === db.settings.activePetId ? ' is-active' : '') + '">' +
-        '<div class="pet-card-head"><span class="pet-avatar" aria-hidden="true">' + sp.emoji + '</span><div><h2>' + esc(p.name) + '</h2>' +
+        '<div class="pet-card-head"><span class="pet-avatar" aria-hidden="true"><img src="' + esc(avatarUrlOf(p)) + '" alt=""></span><div><h2>' + esc(p.name) + '</h2>' +
         '<p class="muted">' + esc(sp.label + (p.breed ? '・' + p.breed : '')) + '</p></div></div>' +
         '<dl class="pet-dl">' +
         '<dt>生年月日</dt><dd>' + (p.birthday ? esc(p.birthday.replace(/-/g, '/')) + '（' + esc(ageText(p.birthday)) + '）' : '未登録') + '</dd>' +
@@ -988,6 +1027,7 @@
     html += '<div class="breed-wrap">' + breedSelectHtml(p.species || 'dog', p.breed || '') + '</div>';
     html += '<div class="two-col"><label>生年月日<input type="date" name="birthday" max="' + todayStr() + '" value="' + esc(p.birthday || '') + '"></label>';
     html += '<label>性別<select name="sex">' + optionsHtml(D.SEXES, p.sex || '', '選択') + '</select></label></div>';
+    html += '<label>うちに来た日（任意）<input type="date" name="homeDate" max="' + todayStr() + '" value="' + esc(p.homeDate || '') + '"><small class="muted">体重のあゆみに出ます</small></label>';
     html += '<label>体重（kg）<input type="number" name="weight" inputmode="decimal" step="0.001" min="0" max="200" value="' + esc(p.weight || '') + '" placeholder="例：5.2"></label>';
     html += '<label>補足メモ<textarea name="memo" rows="3" maxlength="1000" placeholder="持病・アレルギー・服用中の薬など">' + esc(p.memo || '') + '</textarea></label>';
     html += '<p class="form-error" hidden></p><div class="form-actions"><button type="submit" class="btn primary block">' + (p.id ? '保存する' : '登録する') + '</button></div></form>';
@@ -1013,7 +1053,9 @@
     }
     const birthday = String(f.get('birthday') || '');
     if (birthday && birthday > todayStr()) return showFormError(err, '生年月日が未来の日付になっています。');
-    const data = { name: name, species: f.get('species') || 'other', breed: breed, birthday: birthday, sex: f.get('sex') || '', weight: weight, memo: String(f.get('memo') || '').trim() };
+    const homeDate = String(f.get('homeDate') || '');
+    if (homeDate && (!/^\d{4}-\d{2}-\d{2}$/.test(homeDate) || homeDate > todayStr())) return showFormError(err, 'うちに来た日が未来の日付になっています。');
+    const data = { name: name, species: f.get('species') || 'other', breed: breed, birthday: birthday, homeDate: homeDate, sex: f.get('sex') || '', weight: weight, memo: String(f.get('memo') || '').trim() };
     let newId = null;
     const ok = commit(() => {
       if (id) {
@@ -1034,7 +1076,9 @@
   /* ============================================================
    * 症状問診
    * ============================================================ */
-  const STEP_TITLES = ['はじめに', 'どの子ですか？', 'どんな症状ですか？', 'いつからですか？', '頻度・続いている時間', '食欲と水分', '元気・意識の状態', '呼吸の状態', '追加の質問', '補足情報', '問診メモ'];
+  /* v2：前置きをやめ、質問だけを1つずつ出す（0番は使わない） */
+  const STEP_TITLES = ['', 'どの子のことですか？', '{name}の、気になる様子はどれですか？', 'その様子は、いつからですか？', '何回くらいありましたか？', '食欲と、お水の量はどうですか？', '元気はありますか？', '呼吸の様子はどうですか？', 'もう少しだけ教えてください', '先生に伝えたいことはありますか？', '先生に見せるメモ'];
+  function ivFirstStep() { return db.pets.length > 1 ? 1 : 2; }
   let iv = null;
   /* v2案5：問診の下書きを端末に残し、「続きから」で再開できるようにする */
   function ivSave() {
@@ -1058,7 +1102,8 @@
   function newInterview() {
     const pet = activePet();
     return {
-      step: 0,
+      fresh: true,
+      step: ivFirstStep(),
       a: { petId: pet ? pet.id : '', symptoms: [], symptomOther: '', onset: '', onsetDetail: '', frequency: '', duration: '', appetite: '', water: '', energy: '', breathing: '', extra: {}, notes: '', includeLogs: true },
       savedId: null
     };
@@ -1069,9 +1114,9 @@
   }
   function dangerBox(compact) {
     const h = db.settings.hospital;
-    return '<div class="alert danger" role="alert"><strong>⚠️ 問診を待たずに、今すぐ動物病院へ連絡してください。</strong>' +
+    return '<div class="alert danger" role="alert"><strong>' + ic('emergency') + ' 問診を待たずに、今すぐ動物病院へ連絡してください。</strong>' +
       (compact ? '' : '<p>入力内容に、「すぐ動物病院へ連絡すべき様子」の一覧と同じ項目があります。</p>') +
-      '<div class="btn-row">' + (h.phone ? '<a class="btn danger small" href="tel:' + esc(h.phone.replace(/[^\d+]/g, '')) + '">📞 ' + esc(h.name || 'かかりつけ') + 'に電話</a>' : '') +
+      '<div class="btn-row">' + (h.phone ? '<a class="btn danger small" href="tel:' + esc(h.phone.replace(/[^\d+]/g, '')) + '">' + ic('phone') + ' ' + esc(h.name || 'かかりつけ') + 'に電話</a>' : '') +
       '<button type="button" class="btn danger-ghost small" data-nav="emergency">緊急時の案内を開く</button></div></div>';
   }
   /* 追加の質問（js/triage.js）。病名は画面に出さない。質問の出し分けにだけ使う */
@@ -1087,10 +1132,10 @@
     const r = triageAssess(pet, a);
     if (!r) return '';
     const h = db.settings.hospital, nt = db.settings.night;
-    const call = (ph, name, cls) => ph ? '<a class="btn ' + cls + ' block" href="tel:' + esc(ph.replace(/[^\d+]/g, '')) + '">📞 ' + esc(name) + 'に電話</a>' : '';
+    const call = (ph, name, cls) => ph ? '<a class="btn ' + cls + ' block" href="tel:' + esc(ph.replace(/[^\d+]/g, '')) + '">' + ic('phone') + ' ' + esc(name) + 'に電話</a>' : '';
     const now = r.level === 'now';
     let html = '<div class="tri-level ' + (now ? 'tri-now' : 'tri-soon') + '" role="alert"><strong>' +
-      (now ? '📞 いま、動物病院に電話してください' : '📞 できるだけ早く、動物病院に相談してください') + '</strong>' +
+      (now ? ic('phone') + ' いま、動物病院に電話してください' : ic('phone') + ' できるだけ早く、動物病院に相談してください') + '</strong>' +
       '<p class="small">' + (now ? '答えていただいた内容には、急いで診てもらったほうがよいものが含まれています。' :
         '急ぎかどうかを決められるのは獣医師だけです。自己判断で様子を見ず、電話で相談してください。') + '</p>' +
       '<div class="btn-row">' + call(h.phone, h.name || 'かかりつけ', 'danger small') + call(nt.phone, nt.name || '夜間・救急', 'danger-ghost small') +
@@ -1107,12 +1152,12 @@
         '<button type="button" class="btn ghost block" data-action="ivGoExtra">追加の質問にもどる</button></section>';
     }
     if (r.before.length) {
-      html += '<section class="card tri-before"><h2>🚗 病院に着くまでにできること</h2>' + (D.EMERGENCY_REVIEWED ? '' :
-        '<p class="draft-note">📝 この案内は獣医師に確認していただいている途中の下書きです。迷ったら、まず電話してください。</p>') +
+      html += '<section class="card tri-before"><h2>' + ic('car') + ' 病院に着くまでにできること</h2>' + (D.EMERGENCY_REVIEWED ? '' :
+        '<p class="draft-note">' + ic('note') + ' この案内は獣医師に確認していただいている途中の下書きです。迷ったら、まず電話してください。</p>') +
         '<ol class="small">' + r.before.map((b) => '<li>' + esc(b) + '</li>').join('') + '</ol></section>';
     }
     if (r.tell.length) {
-      html += '<section class="card tri-tell"><h2>🗒 先生に伝えると役立つこと</h2><ul class="small">' +
+      html += '<section class="card tri-tell"><h2>' + ic('note') + ' 先生に伝えると役立つこと</h2><ul class="small">' +
         r.tell.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul></section>';
     }
     return html;
@@ -1131,8 +1176,9 @@
     if (!getPet(iv.a.petId)) iv.a.petId = db.pets[0].id;
     const a = iv.a;
     const last = STEP_TITLES.length - 1;
-    let html = '<h1 class="page-title">症状問診</h1>';
-    const dr = iv.step === 0 ? ivDraft() : null;
+    let html = '<h1 class="page-title">' + ic('stetho', 'h-ic') + ' 問診</h1>';
+    if (iv.step < ivFirstStep() && iv.step < last) iv.step = ivFirstStep();
+    const dr = iv.fresh ? ivDraft() : null;
     if (dr) {
       const dd = new Date(dr.at), leftN = (last - 1) - dr.step;
       html += '<section class="card resume"><div class="resume-row">' + ringHtml(dr.step, last - 1) +
@@ -1141,25 +1187,21 @@
         '<button type="button" class="btn primary block" data-action="ivResume">続きから再開する</button>' +
         '<button type="button" class="link" data-action="ivDiscard">下書きを消して、はじめからやり直す</button></section>';
     }
-    if (iv.step > 0 && iv.step < last) {
-      html += '<div class="progress" aria-label="進捗"><div style="width:' + Math.round(iv.step / (last - 1) * 100) + '%"></div></div><p class="muted small">ステップ ' + iv.step + ' / ' + (last - 1) + '</p>';
+    const f0 = ivFirstStep();
+    if (iv.step < last) {
+      html += '<div class="iv-steps" role="progressbar" aria-label="問診の進み具合" aria-valuemin="1" aria-valuemax="' + (last - f0) + '" aria-valuenow="' + (iv.step - f0 + 1) + '">' +
+        Array.from({ length: last - f0 }, (_, i) => '<i class="' + (i <= iv.step - f0 ? 'on' : '') + '"></i>').join('') + '</div>' +
+        '<button type="button" class="iv-urgent" data-nav="emergency">' + ic('emergency') + ' いま苦しそう・ぐったりしている</button>';
     }
-    html += '<section class="card"><h2>' + esc(STEP_TITLES[iv.step]) + '</h2>';
+    const ivPet = getPet(a.petId);
+    html += '<section class="card iv-card"><h2 class="ivq">' + esc(STEP_TITLES[iv.step].replace('{name}', ivPet ? ivPet.name : 'うちの子')) + '</h2>';
     switch (iv.step) {
-      case 0:
-        html += '<p>症状を順番に入力すると、動物病院に伝えるための<strong>問診メモ</strong>を作成します。</p>' +
-          '<p class="muted small">※このアプリは病気の診断や緊急度の判定は行いません。判断は必ず獣医師に相談してください。</p>' +
-          '<div class="form-actions iv-top"><button type="button" class="btn danger block" data-nav="emergency">いま苦しそう・ぐったり → 緊急時の案内へ</button></div>' +
-          dangerSignsHtml() +
-          '<div class="form-actions"><button type="button" class="btn danger block" data-nav="emergency">当てはまる → 緊急時の案内へ</button>' +
-          '<button type="button" class="btn primary block" data-action="ivNext">当てはまらない → 問診を始める</button></div>';
-        break;
       case 1:
         html += '<div class="choice-list">' + db.pets.map((p) =>
-          '<label class="choice"><input type="radio" name="petId" value="' + esc(p.id) + '"' + (p.id === a.petId ? ' checked' : '') + ' data-iv="petId"><span>' + speciesOf(p.species).emoji + ' ' + esc(p.name) + '</span></label>').join('') + '</div>';
+          '<label class="choice pet-choice"><input type="radio" name="petId" value="' + esc(p.id) + '"' + (p.id === a.petId ? ' checked' : '') + ' data-iv="petId"><span><img src="' + esc(avatarUrlOf(p)) + '" alt="" class="pc-av">' + esc(p.name) + '</span></label>').join('') + '</div>';
         break;
       case 2:
-        html += '<p class="muted small">当てはまるものをすべて選んでください。</p><div class="chips wrap">' + D.SYMPTOMS.map((s) =>
+        html += '<p class="muted small">いくつでも選べます。</p><div class="chips wrap iv-symptoms">' + D.SYMPTOMS.map((s) =>
           '<button type="button" class="chip' + (a.symptoms.indexOf(s) >= 0 ? ' active' : '') + '" aria-pressed="' + (a.symptoms.indexOf(s) >= 0) + '" data-action="ivSymptom" data-value="' + esc(s) + '">' + esc(s) + '</button>').join('') + '</div>' +
           '<label>その他の症状・様子<textarea rows="2" data-iv="symptomOther" maxlength="500" placeholder="例：右の後ろ足を上げて歩く">' + esc(a.symptomOther) + '</textarea></label>';
         break;
@@ -1217,51 +1259,25 @@
       }
     }
     if (iv.step > 1 && a.symptoms.some((x) => D.CAUTION_SYMPTOMS.indexOf(x) >= 0)) {
-      html = html.replace('<section class="card">', '<div class="alert warn">有害なものを食べた可能性がある場合や、出血が止まらない場合は、問診を待たずに動物病院へ連絡してください。</div><section class="card">');
+      html = html.replace('<section class="card iv-card">', '<div class="alert warn">有害なものを食べた可能性がある場合や、出血が止まらない場合は、問診を待たずに動物病院へ連絡してください。</div><section class="card iv-card">');
     }
-    if (iv.step > 0 && iv.step < last && interviewDanger(a)) html = html.replace('<section class="card">', dangerBox(true) + '<section class="card">');
-    if (iv.step === last && interviewDanger(a)) html = html.replace('<section class="card">', dangerBox(false) + '<section class="card">');
-    if (iv.step > 0 && iv.step < last) {
-      html += '<div class="wizard-nav"><button type="button" class="btn ghost" data-action="ivBack">戻る</button>' +
+    if (iv.step < last && interviewDanger(a)) html = html.replace('<section class="card iv-card">', dangerBox(true) + '<section class="card iv-card">');
+    if (iv.step === last && interviewDanger(a)) html = html.replace('<section class="card iv-card">', dangerBox(false) + '<section class="card iv-card">');
+    if (iv.step < last) {
+      html += '<div class="wizard-nav">' + (iv.step > f0 ? '<button type="button" class="btn ghost" data-action="ivBack">戻る</button>' : '') +
         '<button type="button" class="btn primary" data-action="ivNext">' + (iv.step === last - 1 ? 'メモを作成' : '次へ') + '</button></div>';
     }
     html += '</section>';
-    if (iv.step === 0 && db.memos.length) {
+    if (iv.fresh && iv.step === f0 && db.memos.length) {
       html += '<section class="card"><h2>保存した問診メモ</h2><ul class="memo-list">' + db.memos.slice().reverse().slice(0, 10).map((m) =>
         '<li><button type="button" class="log-item" data-action="viewMemo" data-id="' + esc(m.id) + '"><span class="log-main"><span class="log-cat">' + esc(m.petName || '') + '</span><span class="log-memo">' + esc(fmtDateTime(m.createdAt)) + '　' + esc(m.summary || '') + '</span></span><span class="chev" aria-hidden="true">›</span></button></li>').join('') + '</ul></section>';
     }
     return html;
   }
 
-  /* 緊急時の追加（v1.15・外平先生のご意見）：食べてはいけないもの／見逃したくない様子／病院に着くまでにできること */
-  function emergencyGuidesHtml(pet) {
-    const draft = D.EMERGENCY_REVIEWED ? '' : '<p class="draft-note">📝 この案内は獣医師に確認していただいている途中の下書きです。迷ったら、まず電話してください。</p>';
-    const T = D.NUTRITION.toxic;
-    let html = '<section class="card em-guide"><h2>🍫 食べてはいけないもの</h2><p class="muted small">食べたかもしれないときは、量が少なくても様子を見ずに電話してください。</p>' +
-      '<ul class="toxic-grid">' + T.map((t) => '<li><span class="tx-ic" aria-hidden="true">' + t.icon + '</span><span class="tx-name">' + esc(t.name.replace(/（.*$/, '')) + '</span>' +
-        (t.cat ? '<span class="tx-tag">とくに猫</span>' : t.dog ? '<span class="tx-tag">とくに犬</span>' : '') + '</li>').join('') + '</ul>' +
-      (pet ? '<button type="button" class="btn danger-ghost block" data-action="quick" data-cat="ingest">⚠️ 食べたかも → 記録して電話の準備</button>' : '') + '</section>';
-    const isDogCat = pet && D.DOG_CAT.indexOf(pet.species) >= 0;
-    if (!pet || isDogCat) {
-      /* 避妊済み・男の子には子宮の項目を出さない（性別が不明なら出す） */
-      const maybeIntact = !pet || ['female', 'unknown', '', undefined].indexOf(pet.sex) >= 0;
-      const ordered = D.WATCH.filter((w) => (!pet || w.species.indexOf(pet.species) >= 0) && (!w.femaleIntact || maybeIntact));
-      if (ordered.length) {
-        html += '<section class="card em-guide"><h2>' + ic('emergency', 'h-ic') + ' 見逃したくない様子</h2><p class="muted small">下のような様子は、急いで受診が必要なことがあります。当てはまるか迷ったら電話してください（このアプリは病気を判断しません）。</p>' + draft +
-          ordered.map((w) => '<details class="em-item"><summary><span class="em-ic" aria-hidden="true">' + w.icon + '</span><span><strong>' + esc(w.title) + '</strong><small>' + esc(w.who) + '・' + esc(w.name) + 'のおそれ</small></span></summary>' +
-            '<p class="sub">こんな様子</p><ul>' + w.signs.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
-            '<p class="em-action">' + esc(w.action) + '</p><p class="sub">病院に着くまで</p><ul>' + w.before.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' + callButtonsHtml().replace('<button type="button" class="btn danger-ghost small" data-nav="emergency">緊急時の案内を開く</button>', '') + '</details>').join('') + '</section>';
-      }
-    }
-    html += '<section class="card em-guide"><h2>' + ic('kit', 'h-ic') + ' 病院に着くまでにできること</h2>' + draft +
-      D.FIRST_AID.map((f) => '<details class="em-item"' + (f.id === 'common' ? ' open' : '') + '><summary><span class="em-ic" aria-hidden="true">' + f.icon + '</span><span><strong>' + esc(f.title) + '</strong></span></summary><ol>' +
-        f.steps.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ol></details>').join('') + '</section>';
-    return html;
-  }
-
   function dangerSignsHtml() {
     return '<div class="alert danger"><strong>次のような様子があれば、問診を待たずにすぐ動物病院へ連絡してください</strong><ul>' +
-      D.DANGER_SIGNS.map((s) => '<li>' + esc(s) + '</li>').join('') + '</ul><p class="small">※この一覧は犬・猫を中心にした一般的な目安で、獣医師による監修を準備中です。迷ったら動物病院に電話で相談してください。</p>' + exoticNoteHtml() + '</div>';
+      D.DANGER_SIGNS.map((s) => '<li>' + esc(s) + '</li>').join('') + '</ul><p class="small">※犬・猫を中心にした一般的な目安です。迷ったら動物病院に電話で相談してください。</p>' + exoticNoteHtml() + '</div>';
   }
 
   /* 犬・猫以外の動物を飼っているときの一般的な案内（病名や基準は示さない） */
@@ -1390,67 +1406,114 @@
   /* ============================================================
    * 緊急時の案内
    * ============================================================ */
-  function renderEmergency() {
-    const h = db.settings.hospital;
-    const pet = activePet();
-    let html = '<h1 class="page-title emergency-title">' + ic('emergency', 'h-ic') + ' 緊急時の案内</h1>';
-    /* 電話のボタンを最初の画面に（v1.14.1）。危険な様子の一覧はそのあと */
-    html += '<section class="card call-first"><h2>📞 動物病院へ連絡する</h2>';
-    if (h.phone) {
-      html += '<a class="btn danger block big" href="tel:' + esc(h.phone.replace(/[^\d+]/g, '')) + '">' + esc(h.name || 'かかりつけの動物病院') + 'に電話する<small>' + esc(h.phone) + '</small></a>';
-      if (h.note) html += '<p class="muted small pre">' + esc(h.note) + '</p>';
-    } else {
-      html += '<p>かかりつけの動物病院を登録しておくと、ここからすぐに電話できます。</p><button type="button" class="btn ghost block" data-action="editHospital">かかりつけ病院を登録する</button>';
+  /* v2（2026-12-07）：緊急時は「1枚＝1つのこと」のカードを横に送る。文字は監修済みの文をそのまま使い、
+     カードの中に収まるよう字の大きさだけを自動で調整する（fitSlides）。電話のボタンは下に常に出す。
+     お祝い・遅れて出る動きは使わない（CLAUDE.md 決まり6） */
+  const EM_ICON = { gdv: 'faceTired', pyometra: 'water', fate: 'walk', blocked: 'urine', common: 'car', heat: 'sun' };
+  const EM_SHORT = { gdv: 'お腹がふくれる', pyometra: '水をよく飲む', fate: '後ろ足が動かない', blocked: 'おしっこが出ない', common: '着くまで', heat: '熱中症' };
+  let emSlide = 0;
+  function emSlides(pet) {
+    const h = db.settings.hospital, nt = db.settings.night;
+    const li = (arr) => '<ul>' + arr.map((x, i) => '<li><span class="n">' + (i + 1) + '</span><span>' + esc(x) + '</span></li>').join('') + '</ul>';
+    const tag = (icon, t) => '<span class="tag">' + ic(icon) + ' ' + esc(t) + '</span>';
+    const out = [];
+    /* 1. 電話 */
+    let call = tag('phone', 'いちばん最初に') + '<h2>向かう前に、<br>動物病院へ電話</h2>' +
+      '<p class="act">診療時間外や受け入れ可否は病院ごとに異なります。向かう前に必ず電話で確認してください。</p>';
+    if (!h.phone) call += '<button type="button" class="sbtn" data-action="editHospital">' + ic('hospital') + ' かかりつけ病院を登録する</button>';
+    if (!nt.phone) call += '<button type="button" class="sbtn" data-action="editHospital" data-kind="night">' + ic('moon') + ' 夜間・救急の病院を登録する</button>';
+    if (h.note) call += '<p class="fn pre">' + esc(h.note) + '</p>';
+    if (nt.note) call += '<p class="fn pre">' + esc(nt.note) + '</p>';
+    call += '<p class="lead">電話で伝えること</p>' + li(['ペットの名前・種類・年齢・体重', 'どんな症状が、いつから、何回あったか', '呼吸・意識・歩き方の様子', '食べた可能性のあるもの（パッケージがあれば手元に）', '持病・服用中の薬']);
+    if (pet) call += '<details><summary>電話で読み上げるメモ</summary><div class="in"><pre class="memo phone-script">' + esc(phoneScript(pet)) + '</pre><button type="button" class="sbtn" data-action="copyPhoneScript">' + ic('copy') + ' 読み上げメモをコピー</button></div></details>';
+    out.push({ id: 'call', label: '電話', icon: 'phone', html: call });
+    /* 2. すぐ電話（問診を待たない様子） */
+    out.push({ id: 'now', label: 'すぐ電話', icon: 'emergency', html: tag('emergency', 'すぐ電話') + '<h2>こんな様子なら、<br>問診を待たずに電話</h2>' +
+      '<p class="lead">次のような様子があれば、問診を待たずにすぐ動物病院へ連絡してください</p>' + li(D.DANGER_SIGNS) + '<p class="fn">※犬・猫を中心にした目安です。迷ったら動物病院に電話で相談してください。</p>' + exoticNoteHtml() });
+    /* 3. 見逃したくない様子（犬・猫だけ） */
+    const isDogCat = pet && D.DOG_CAT.indexOf(pet.species) >= 0;
+    if (!pet || isDogCat) {
+      const maybeIntact = !pet || ['female', 'unknown', '', undefined].indexOf(pet.sex) >= 0;
+      D.WATCH.filter((w) => (!pet || w.species.indexOf(pet.species) >= 0) && (!w.femaleIntact || maybeIntact)).forEach((w) => {
+        out.push({ id: w.id, label: EM_SHORT[w.id] || w.title, icon: EM_ICON[w.id] || 'emergency', html: tag(EM_ICON[w.id] || 'emergency', '見逃したくない様子') + '<h2>' + esc(w.title) + '</h2>' +
+          '<p class="who">' + esc(w.who) + '・' + esc(w.name) + 'のおそれ</p><p class="act">' + esc(w.action) + '</p><p class="lead">こんな様子</p>' + li(w.signs) +
+          '<details><summary>病院に着くまで</summary><div class="in">' + li(w.before) + '</div></details>' });
+      });
     }
-    const nt = db.settings.night;
-    if (nt.phone) {
-      html += '<a class="btn danger-ghost block big night-call" href="tel:' + esc(nt.phone.replace(/[^\d+]/g, '')) + '">🌙 ' + esc(nt.name || '夜間・救急の動物病院') + 'に電話する<small>' + esc(nt.phone) + '</small></a>';
-      if (nt.note) html += '<p class="muted small pre">' + esc(nt.note) + '</p>';
-    } else {
-      html += '<button type="button" class="btn ghost block" data-action="editHospital" data-kind="night">🌙 夜間・救急の病院を登録する</button>';
-    }
-    html += '<p class="muted small">診療時間外や受け入れ可否は病院ごとに異なります。<strong>向かう前に必ず電話で確認してください。</strong></p>' +
-      (pet ? '<button type="button" class="btn ghost block" data-nav="card">' + ic('card') + ' もしもカードを見せる（持病・アレルギー・薬）</button>' : '') + '</section>';
-    html += emergencyGuidesHtml(pet);
-    html += dangerSignsHtml();
-    /* 下にスクロールして上の電話ボタンが見えなくなったら、下に電話の帯を出す（v1.18） */
-    if (h.phone || nt.phone) {
-      html += '<div class="call-dock" id="callDock" aria-label="動物病院に電話">' +
-        (h.phone ? '<a class="cd-btn" href="tel:' + esc(h.phone.replace(/[^\d+]/g, '')) + '">📞 ' + esc(h.name ? h.name.replace(/（.*?）/g, '') : 'かかりつけ') + '</a>' : '') +
-        (nt.phone ? '<a class="cd-btn night" href="tel:' + esc(nt.phone.replace(/[^\d+]/g, '')) + '">🌙 ' + esc(nt.name ? nt.name.replace(/（.*?）/g, '') : '夜間・救急') + '</a>' : '') + '</div>';
-    }
-
-    html += '<section class="card"><h2>🗺️ 近くの動物病院を探す</h2><p class="muted small">地図アプリで検索します。表示される営業時間などは最新でない場合があります。</p>' +
-      '<div class="form-actions"><a class="btn ghost block" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&amp;query=' + encodeURIComponent('動物病院') + '">近くの動物病院（Googleマップ）</a>' +
-      '<a class="btn ghost block" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&amp;query=' + encodeURIComponent('夜間救急 動物病院') + '">夜間・救急の動物病院を探す</a>' +
-      (pet && D.DOG_CAT.indexOf(pet.species) < 0 ? '<a class="btn ghost block" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&amp;query=' + encodeURIComponent(speciesOf(pet.species).label + ' 診察 動物病院 エキゾチック') + '">' + esc(speciesOf(pet.species).label) + 'を診られる動物病院を探す</a>' : '') + '</div></section>';
-
-    html += '<section class="card"><h2>📝 電話で伝えること</h2><ul class="check-list">' +
-      '<li>ペットの名前・種類・年齢・体重</li><li>どんな症状が、いつから、何回あったか</li><li>呼吸・意識・歩き方の様子</li><li>食べた可能性のあるもの（パッケージがあれば手元に）</li><li>持病・服用中の薬</li></ul>';
+    /* 4. 食べてはいけないもの */
+    /* 種類で絞らず全部見せる（「とくに猫」などの印だけ付ける）。緊急時に情報を減らさない */
+    const tx = D.NUTRITION.toxic;
+    out.push({ id: 'toxic', label: '食べた', icon: 'ingest', html: tag('ingest', '食べたかも') + '<h2>量が少なくても、<br>様子を見ずに電話</h2>' +
+      '<p class="lead">食べてはいけないもの</p><div class="txg">' + tx.map((t) => '<div>' + esc(t.name.replace(/（.*$/, '')) + (t.cat ? '<small>とくに猫</small>' : t.dog ? '<small>とくに犬</small>' : '') + '</div>').join('') + '</div>' +
+      (pet ? '<button type="button" class="sbtn strong" data-action="quick" data-cat="ingest">' + ic('ingest') + ' 食べたかも → 記録して電話の準備</button>' : '') });
+    /* 5. 病院に着くまでにできること */
+    D.FIRST_AID.slice().sort((x, y) => (x.id === 'common') - (y.id === 'common')).forEach((f) => {
+      out.push({ id: 'fa-' + f.id, label: EM_SHORT[f.id] || f.title, icon: EM_ICON[f.id] || 'kit', html: tag(EM_ICON[f.id] || 'kit', '病院に着くまで') + '<h2>' + esc(f.title) + '</h2>' + li(f.steps) });
+    });
+    /* 6. 病院に見せる */
     if (pet) {
-      html += '<p class="sub">電話で読み上げるメモ</p><pre class="memo phone-script">' + esc(phoneScript(pet)) + '</pre>' +
-        '<button type="button" class="btn ghost block" data-action="copyPhoneScript">読み上げメモをコピー</button>';
-    }
-    const latest = db.memos.length ? db.memos[db.memos.length - 1] : null;
-    if (latest) {
-      html += '<p class="sub">最新の問診メモ（' + esc(fmtDateTime(latest.createdAt)) + '）</p><pre class="memo">' + esc(latest.text) + '</pre>' +
-        '<button type="button" class="btn primary block" data-action="copyLatestMemo">問診メモをコピー</button>';
-    }
-    html += '<button type="button" class="btn ghost block" data-action="startInterview">問診メモを作成する</button></section>';
-    if (pet) {
-      html += '<section class="card"><h2>🔗 病院に情報を見せる</h2><p class="muted small">プロフィール・問診メモ・最近の記録をまとめたリンクとQRコードを作ります。受付で見せたり、LINEやメールで送ったりできます。</p>' +
-        '<button type="button" class="btn primary block" data-action="openShare" data-id="' + esc(pet.id) + '">共有リンク・QRコードを作る</button></section>';
-    }
-
-    if (pet) {
-      html += petChips(pet.id, 'selectPet');
+      const latest = db.memos.length ? db.memos[db.memos.length - 1] : null;
       const logs = recentLogs(pet.id, 24);
-      html += '<section class="card"><h2>📋 ' + esc(pet.name) + 'の直近24時間の記録</h2><p class="muted small">' + esc(petSummaryLines(pet).slice(1).join(' / ')) + '</p>';
-      html += logs.length ? '<ul class="log-list">' + logs.map((l) => logItemHtml(l, false).replace('<span class="log-time">' + esc(l.datetime.slice(11, 16)), '<span class="log-time">' + esc(fmtShort(l.datetime)))).join('') + '</ul>' : '<p class="empty">直近24時間の記録はありません。</p>';
-      html += '</section>';
+      out.push({ id: 'show', label: '病院に見せる', icon: 'card', html: tag('card', '病院に見せる') + '<h2>' + esc(pet.name) + 'のことを<br>すぐ伝える</h2>' +
+        '<button type="button" class="sbtn" data-nav="card">' + ic('card') + ' もしもカードを見せる（持病・アレルギー・薬）</button>' +
+        (latest ? '<button type="button" class="sbtn" data-action="copyLatestMemo">' + ic('copy') + ' 最新の問診メモをコピー（' + esc(fmtShort(latest.createdAt)) + '）</button>' : '') +
+        '<button type="button" class="sbtn" data-action="startInterview">' + ic('stetho') + ' 問診メモを作成する</button>' +
+        '<button type="button" class="sbtn" data-action="openShare" data-id="' + esc(pet.id) + '">' + ic('link') + ' 共有リンク・QRコードを作る</button>' +
+        '<details><summary>直近24時間の記録（' + logs.length + '件）</summary><div class="in">' + (logs.length ? '<ul class="log-list">' + logs.map((l) => logItemHtml(l, false).replace('<span class="log-time">' + esc(l.datetime.slice(11, 16)), '<span class="log-time">' + esc(fmtShort(l.datetime)))).join('') + '</ul>' : '<p class="empty">直近24時間の記録はありません。</p>') + '</div></details>' });
     }
+    /* 7. 病院を探す */
+    const mq = (q) => 'https://www.google.com/maps/search/?api=1&amp;query=' + encodeURIComponent(q);
+    out.push({ id: 'find', label: '病院を探す', icon: 'pin', html: tag('pin', '病院を探す') + '<h2>近くの動物病院を<br>地図で探す</h2>' +
+      '<p class="fn">地図アプリで検索します。表示される営業時間などは最新でない場合があります。</p>' +
+      '<a class="sbtn" target="_blank" rel="noopener" href="' + mq('動物病院') + '">' + ic('pin') + ' 近くの動物病院（Googleマップ）</a>' +
+      '<a class="sbtn" target="_blank" rel="noopener" href="' + mq('夜間救急 動物病院') + '">' + ic('moon') + ' 夜間・救急の動物病院を探す</a>' +
+      (pet && D.DOG_CAT.indexOf(pet.species) < 0 ? '<a class="sbtn" target="_blank" rel="noopener" href="' + mq(speciesOf(pet.species).label + ' 診察 動物病院 エキゾチック') + '">' + ic('pin') + ' ' + esc(speciesOf(pet.species).label) + 'を診られる動物病院を探す</a>' : '') });
+    return out;
+  }
+  function renderEmergency() {
+    const h = db.settings.hospital, nt = db.settings.night;
+    const pet = activePet();
+    const sl = emSlides(pet);
+    if (emSlide >= sl.length) emSlide = 0;
+    let html = '<div class="em-hd"><h1 class="page-title emergency-title">' + ic('emergency', 'h-ic') + ' 緊急時</h1>' + (db.pets.length > 1 ? petGroupHtml(pet.id, true) : '') + '<button type="button" class="em-x" data-action="emClose" aria-label="緊急時の案内を閉じる">' + ic('x') + '</button></div>';
+    html += '<div class="chaps" role="tablist" aria-label="緊急時の案内の目次">' + sl.map((x, i) => '<button type="button" role="tab" class="' + (i === emSlide ? 'on' : '') + '" aria-selected="' + (i === emSlide) + '" data-action="emChap" data-to="' + i + '">' + ic(x.icon) + ' ' + esc(x.label) + '</button>').join('') + '</div>';
+    html += '<div class="track" id="emTrack">' + sl.map((x, i) => '<article class="slide" id="em-' + x.id + '" aria-label="' + (i + 1) + ' / ' + sl.length + '　' + esc(x.label) + '">' + x.html + '</article>').join('') + '</div>';
+    html += '<div class="edots" aria-hidden="true">' + sl.map((x, i) => '<i class="' + (i === emSlide ? 'on' : '') + '"></i>').join('') + '</div>';
+    /* 下の電話の帯（いつも出す） */
+    html += '<div class="call-dock show em-dock" id="callDock" aria-label="動物病院に電話">' +
+      (h.phone ? '<a class="cd-btn" href="tel:' + esc(h.phone.replace(/[^\d+]/g, '')) + '">' + ic('phone') + ' ' + esc(h.name ? h.name.replace(/（.*?）/g, '') : 'かかりつけ') + '<small>' + esc(h.phone) + '</small></a>' : '<button type="button" class="cd-btn" data-action="editHospital">' + ic('phone') + ' かかりつけを登録</button>') +
+      (nt.phone ? '<a class="cd-btn night" href="tel:' + esc(nt.phone.replace(/[^\d+]/g, '')) + '">' + ic('moon') + ' ' + esc(nt.name ? nt.name.replace(/（.*?）/g, '') : '夜間・救急') + '<small>' + esc(nt.phone) + '</small></a>' : '<button type="button" class="cd-btn night" data-action="editHospital" data-kind="night">' + ic('moon') + ' 夜間・救急を登録</button>') + '</div>';
     return html;
   }
+  /* カードの中に文が収まるよう、字の大きさを少しずつ小さくする（下限を超えたらカードの中だけ動かせる） */
+  function fitSlides() {
+    document.querySelectorAll('#emTrack .slide').forEach((sl) => {
+      if (!sl.offsetHeight) return;
+      let fs = 16; sl.style.setProperty('--fs', fs + 'px'); sl.style.overflowY = 'hidden';
+      while (sl.scrollHeight > sl.clientHeight + 1 && fs > 12.5) { fs -= 0.25; sl.style.setProperty('--fs', fs + 'px'); }
+      sl.style.overflowY = sl.scrollHeight > sl.clientHeight + 1 ? 'auto' : 'hidden';
+    });
+  }
+  function setupEmergency() {
+    const tr = document.getElementById('emTrack');
+    if (!tr) return;
+    fitSlides();
+    const w = () => (tr.firstElementChild ? tr.firstElementChild.offsetWidth + 12 : 1);
+    if (emSlide) tr.scrollLeft = emSlide * w();
+    let t = null;
+    tr.addEventListener('scroll', () => {
+      clearTimeout(t);
+      t = setTimeout(() => {
+        const i = Math.round(tr.scrollLeft / w());
+        if (i === emSlide) return;
+        emSlide = i;
+        document.querySelectorAll('.chaps button').forEach((b, k) => { b.classList.toggle('on', k === i); b.setAttribute('aria-selected', k === i); if (k === i && b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'center' }); });
+        document.querySelectorAll('.edots i').forEach((d, k) => d.classList.toggle('on', k === i));
+      }, 90);
+    }, { passive: true });
+  }
+  window.addEventListener('resize', () => { if (currentView === 'emergency') fitSlides(); });
+  document.addEventListener('toggle', (e) => { if (e.target.closest && e.target.closest('#emTrack')) fitSlides(); }, true);
 
   /* ============================================================
    * 設定・データ管理
@@ -1468,7 +1531,7 @@
   function renderSettings() {
     const h = db.settings.hospital;
     let html = '<h1 class="page-title">設定・データ管理</h1><!--SET-INDEX-->';
-    html += '<section class="card notice"><h2>🔒 データの保存について</h2><p>記録はこの端末のブラウザ内（ローカルストレージ）にのみ保存されます。</p><ul>' +
+    html += '<section class="card notice"><h2>' + ic('lock') + ' データの保存について</h2><p>記録はこの端末のブラウザ内（ローカルストレージ）にのみ保存されます。</p><ul>' +
       '<li>他のスマホやパソコンとは<strong>自動で同期されません</strong>。</li>' +
       '<li>ブラウザの履歴・サイトデータを消去すると記録も消えます。</li>' +
       '<li>iPhoneでは、ホーム画面に追加したアプリとSafariでは保存場所が別になります。</li></ul>' +
@@ -1479,13 +1542,13 @@
       (h.name || h.phone ? '<p><strong>' + esc(h.name || '名称未登録') + '</strong><br>' + esc(h.phone || '電話番号未登録') + '</p>' + (h.note ? '<p class="muted small pre">' + esc(h.note) + '</p>' : '') : '<p class="muted">未登録です。</p>') +
       '<button type="button" class="btn ghost block" data-action="editHospital">' + (h.name || h.phone ? '編集する' : '登録する') + '</button></section>';
     const nt = db.settings.night;
-    html += '<section class="card"><h2>🌙 夜間・救急の動物病院</h2><p class="muted small">かかりつけが閉まっている時間に連絡する病院です。元気なうちに調べて登録しておくと安心です。</p>' +
+    html += '<section class="card"><h2>' + ic('moon') + ' 夜間・救急の動物病院</h2><p class="muted small">かかりつけが閉まっている時間に連絡する病院です。元気なうちに調べて登録しておくと安心です。</p>' +
       (nt.name || nt.phone ? '<p><strong>' + esc(nt.name || '名称未登録') + '</strong><br>' + esc(nt.phone || '電話番号未登録') + '</p>' + (nt.note ? '<p class="muted small pre">' + esc(nt.note) + '</p>' : '') : '<p class="muted">未登録です。</p>') +
       '<button type="button" class="btn ghost block" data-action="editHospital" data-kind="night">' + (nt.name || nt.phone ? '編集する' : '登録する') + '</button></section>';
 
-    html += '<section class="card"><h2>' + ic('card', 'h-ic') + ' もしもカード・受診の記録・健康手帳</h2><div class="form-actions"><button type="button" class="btn ghost block" data-nav="card">もしもカード</button><button type="button" class="btn ghost block" data-nav="book">📘 健康手帳</button><button type="button" class="btn ghost block" data-nav="visits">受診の記録</button></div></section>';
+    html += '<section class="card"><h2>' + ic('card', 'h-ic') + ' もしもカード・受診の記録・健康手帳</h2><div class="form-actions"><button type="button" class="btn ghost block" data-nav="card">もしもカード</button><button type="button" class="btn ghost block" data-nav="book">' + ic('book') + ' 健康手帳</button><button type="button" class="btn ghost block" data-nav="visits">受診の記録</button></div></section>';
     html += '<section class="card"><h2>' + ic('clock', 'h-ic') + ' 予定・リマインダー</h2><p class="muted small">ワクチン・服薬・予防薬などの予定を管理し、スマホのカレンダーに登録して通知を受け取れます。</p><button type="button" class="btn ghost block" data-nav="reminders">予定を管理する</button></section>';
-    html += '<section class="card"><h2>🔊 音と振動</h2><label class="check-row"><input type="checkbox" data-action-change="toggleSound"' + (soundOn() ? ' checked' : '') + '><span>記録したときに短い音を鳴らす</span></label><label class="check-row"><input type="checkbox" data-action-change="toggleHaptic"' + (hapticOn() ? ' checked' : '') + '><span>記録したときに軽く振動する</span></label><p class="muted small">音はマナーモードでは鳴らないことがあります。振動はAndroidと、iPhone（iOS 18以降）で使えます。</p></section>';
+    html += '<section class="card"><h2>' + ic('bell') + ' 音と振動</h2><label class="check-row"><input type="checkbox" data-action-change="toggleSound"' + (soundOn() ? ' checked' : '') + '><span>記録したときに短い音を鳴らす</span></label><label class="check-row"><input type="checkbox" data-action-change="toggleHaptic"' + (hapticOn() ? ' checked' : '') + '><span>記録したときに軽く振動する</span></label><p class="muted small">音はマナーモードでは鳴らないことがあります。振動はAndroidと、iPhone（iOS 18以降）で使えます。</p></section>';
     html += '<section class="card"><h2>' + ic('card', 'h-ic') + ' アカウント・プラン</h2>' +
       '<p class="muted small">' + (!billingOpen() ? '有料プランは準備中です。いまの機能はログインなしでお使いいただけます。' : signedIn() ? esc(account().email) + '（' + (currentPlan() === 'free' ? '無料' : currentPlan() === 'pro' ? 'プロ' : 'ファミリー') + 'プラン）' : 'ログインしていません（無料プランでお使いいただけます）') + '</p>' +
       '<div class="form-actions">' + (billingOpen() ? '<button type="button" class="btn ghost block" data-nav="account">' + (signedIn() ? 'アカウントを見る' : 'メールでログイン') + '</button>' : '') +
@@ -1581,6 +1644,7 @@
       add(petId, 'walk', todayAt('14:00'), '30分');
       add(petId, 'medicine', todayAt('18:30'), '整腸剤');
       add(petId, 'stool', at(1, '07:40'), '普通の硬さ');
+      [[400, '8.1'], [360, '8.3'], [320, '8.5'], [280, '8.8'], [240, '9.0'], [200, '9.0'], [180, '8.9']].forEach((w) => add(petId, 'weight', at(w[0], '20:00'), '', w[1]));
       add(petId, 'weight', at(150, '20:00'), '', '8.9');
       add(petId, 'weight', at(90, '20:00'), '', '8.7');
       add(petId, 'weight', at(45, '20:00'), '', '8.6');
@@ -1590,6 +1654,8 @@
       db.care.push({ id: uid(), petId: petId, type: 'vaccine', title: '混合ワクチン', memo: 'さくら動物病院', date: at(120, '10:00').slice(0, 10), source: 'manual' });
       add(cat, 'food', todayAt('07:30'), '');
       add(cat, 'urine', todayAt('10:10'), '');
+      db.pets.find((x) => x.id === petId).homeDate = (d.getFullYear() - 4) + '-06-20';
+      db.milestones.push({ id: uid(), petId: petId, date: at(60, '10:00').slice(0, 10), title: 'はじめてのドッグラン', icon: 'paw' });
       db.settings.activePetId = petId;
     });
     toast('サンプルデータを追加しました（設定から削除できます）');
@@ -1634,7 +1700,7 @@
       '<span class="log-memo">' + esc(fmtDateTime(r.dueAt)) + (r.repeat !== 'none' ? '・' + esc(repeatLabel(r.repeat)) : '') + (showPet && pet ? '・' + esc(pet.name) : '') + '</span></span>' +
       '<span class="chev" aria-hidden="true">›</span></button>' +
       (r.done ? '' : '<div class="rem-actions"><button type="button" class="btn primary small" data-action="doneReminder" data-id="' + esc(r.id) + '">✓ 完了</button>' +
-        '<button type="button" class="btn ghost small" data-action="calendarReminder" data-id="' + esc(r.id) + '">📅 カレンダーに登録</button></div>') + '</li>';
+        '<button type="button" class="btn ghost small" data-action="calendarReminder" data-id="' + esc(r.id) + '">' + ic('logs') + ' カレンダーに登録</button></div>') + '</li>';
   }
   function sortedReminders(list) {
     return list.slice().sort((a, b) => (a.done - b.done) || (a.dueAt < b.dueAt ? -1 : a.dueAt > b.dueAt ? 1 : 0));
@@ -1663,7 +1729,7 @@
       '<label>メモ<textarea name="memo" rows="2" maxlength="500" placeholder="例：病院で指示された内容をそのまま記入">' + esc(r.memo || '') + '</textarea></label>' +
       '<p class="muted small">「服薬」の予定を完了にすると、健康記録に服薬が自動で記録されます。</p>' +
       '<p class="form-error" hidden></p><div class="form-actions"><button type="submit" class="btn primary block">' + (r.id ? '保存する' : '追加する') + '</button>' +
-      (r.id ? '<button type="button" class="btn ghost block" data-action="calendarReminder" data-id="' + esc(r.id) + '">📅 カレンダーに登録</button><button type="button" class="btn danger-ghost block" data-action="deleteReminder" data-id="' + esc(r.id) + '">この予定を削除</button>' : '') +
+      (r.id ? '<button type="button" class="btn ghost block" data-action="calendarReminder" data-id="' + esc(r.id) + '">' + ic('logs') + ' カレンダーに登録</button><button type="button" class="btn danger-ghost block" data-action="deleteReminder" data-id="' + esc(r.id) + '">この予定を削除</button>' : '') +
       '</div></form>';
   }
   function openReminderForm(r) {
@@ -1693,7 +1759,7 @@
     if (!ok) return;
     closeSheet();
     rerender();
-    toast(id ? '予定を保存しました' : '予定を追加しました', saved ? [{ label: '📅 カレンダーに登録', fn: () => addToCalendar(saved) }] : []);
+    toast(id ? '予定を保存しました' : '予定を追加しました', saved ? [{ label: 'カレンダーに登録', fn: () => addToCalendar(saved) }] : []);
   }
   function doneReminder(id) {
     const r = db.reminders.find((x) => x.id === id);
@@ -1917,7 +1983,7 @@
     }
     const p = s.p || {};
     const pet = { name: p.n, species: p.s, breed: p.b, birthday: p.bd, sex: p.sx, weight: p.w, memo: p.m };
-    let html = '<section class="card shared-head"><p class="tag">受診用サマリー</p><h1>' + speciesOf(pet.species).emoji + ' ' + esc(pet.name) + '</h1>' +
+    let html = '<section class="card shared-head"><p class="tag">受診用サマリー</p><h1>' + esc(pet.name) + '</h1>' +
       '<p class="muted small">作成：' + esc(fmtDateTime(s.c)) + '／表示期限：' + esc(fmtDateTime(toLocalInput(new Date(s.x)))) + '</p>' +
       '<p class="disclaimer">飼い主が ことぽすと に入力した情報です。診断や医学的な判断を含むものではなく、内容の正確性は ことぽすと では確認していません。</p></section>';
     html += keyPointsHtml(s, pet);
@@ -2135,7 +2201,7 @@
 
     if (a.foods.length) {
       html += '<section class="card"><h2>チェック結果</h2>' + (a.need ? '<p class="nu-need">1日の目安：<strong>約' + a.need + 'kcal</strong><small>体重' + esc(pet.weight) + 'kgからの計算。個体差があります</small></p>' : '') +
-        '<ul class="nu-findings">' + a.findings.map((x) => '<li class="nu-' + x.level + '"><span aria-hidden="true">' + (x.level === 'ok' ? '✅' : x.level === 'warn' ? '⚠️' : 'ℹ️') + '</span><span>' + esc(x.text) + '</span></li>').join('') + '</ul>';
+        '<ul class="nu-findings">' + a.findings.map((x) => '<li class="nu-' + x.level + '"><span aria-hidden="true">' + (x.level === 'ok' ? ic('check') : x.level === 'warn' ? ic('emergency') : ic('help')) + '</span><span>' + esc(x.text) + '</span></li>').join('') + '</ul>';
       if (a.suggestions.length) {
         html += '<p class="sub">補える食品のタイプ</p><ul class="nu-sugg">' + a.suggestions.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
           '<p class="muted small">新しい食品は少量から始め、体調の変化があればやめて先生に相談してください。</p>';
@@ -2146,7 +2212,7 @@
   }
 
   function toxicCheckHtml(pet) {
-    return '<section class="card"><h2>⚠️ 人の食べ物チェック</h2><p class="muted small">食べてしまった・あげようとしているものを入力すると、特に危険とされる食材に当てはまるかを確認します。</p>' +
+    return '<section class="card"><h2>' + ic('emergency') + ' 人の食べ物チェック</h2><p class="muted small">食べてしまった・あげようとしているものを入力すると、特に危険とされる食材に当てはまるかを確認します。</p>' +
       '<div class="toxic-row"><input id="toxicInput" maxlength="100" placeholder="例：ぶどう、玉ねぎ入りハンバーグ"><button type="button" class="btn primary small" data-action="toxicCheck">確認</button></div><div id="toxicResult"></div></section>';
   }
   function toxicCheck() {
@@ -2161,8 +2227,8 @@
     if (hits.length) {
       const h = db.settings.hospital, nt = db.settings.night;
       out.innerHTML = '<div class="alert danger"><strong>' + esc(hits.map((x) => x.name).join('、')) + 'は、' + (sp === 'cat' ? '猫' : '犬') + 'にとって特に危険とされる食材です。</strong><p>食べた・飲み込んだ可能性がある場合は、様子を見ずに今すぐ動物病院へ電話してください。何を・どれくらい・いつ食べたかを伝えられるようにしておきましょう。</p><div class="btn-row">' +
-        (h.phone ? '<a class="btn danger small" href="tel:' + esc(h.phone.replace(/[^\d+]/g, '')) + '">📞 ' + esc(h.name || 'かかりつけ') + '</a>' : '') +
-        (nt.phone ? '<a class="btn danger-ghost small" href="tel:' + esc(nt.phone.replace(/[^\d+]/g, '')) + '">🌙 ' + esc(nt.name || '夜間・救急') + '</a>' : '') +
+        (h.phone ? '<a class="btn danger small" href="tel:' + esc(h.phone.replace(/[^\d+]/g, '')) + '">' + ic('phone') + ' ' + esc(h.name || 'かかりつけ') + '</a>' : '') +
+        (nt.phone ? '<a class="btn danger-ghost small" href="tel:' + esc(nt.phone.replace(/[^\d+]/g, '')) + '">' + ic('moon') + ' ' + esc(nt.name || '夜間・救急') + '</a>' : '') +
         '<button type="button" class="btn danger-ghost small" data-nav="emergency">緊急時の案内</button></div>' +
         '<button type="button" class="btn danger block" data-action="recordIngest">食べてしまった → 誤食として記録して電話する</button></div>';
     } else {
@@ -2300,7 +2366,7 @@
     };
   }
   function cardHtml(c, opts) {
-    const telLink = (p) => (p ? '<a class="card-tel" href="tel:' + esc(p.replace(/[^\d+]/g, '')) + '">📞 ' + esc(p) + '</a>' : '');
+    const telLink = (p) => (p ? '<a class="card-tel" href="tel:' + esc(p.replace(/[^\d+]/g, '')) + '">' + ic('phone') + ' ' + esc(p) + '</a>' : '');
     const field = (label, f) => '<dt>' + esc(label) + '</dt><dd class="cf-' + f.state + '">' + esc(f.text) + '</dd>';
     return '<section class="card moshimo"><div class="moshimo-head"><span>' + ic('card') + ' もしもカード</span><strong>' + esc(c.name) + '</strong></div><dl class="kp-dl">' +
       c.rows.filter((r) => r[1]).map((r) => '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>').join('') +
@@ -2390,7 +2456,7 @@
     const pet = activePet();
     if (!pet) return;
     const c = cardData(pet);
-    const lines = [['🪪 もしもカード', ''], [c.name, '']];
+    const lines = [['もしもカード', ''], [c.name, '']];
     c.rows.filter((r) => r[1]).forEach((r) => lines.push([r[0], r[1]]));
     lines.push(['持病・手術', c.conditions.text], ['アレルギー', c.allergies.text], ['服用中の薬', c.meds.text]);
     if (c.microchip) lines.push(['マイクロチップ', c.microchip]);
@@ -2548,8 +2614,8 @@
   }
   function callButtonsHtml() {
     const h = db.settings.hospital, nt = db.settings.night;
-    return '<div class="btn-row">' + (h.phone ? '<a class="btn danger small" href="tel:' + esc(h.phone.replace(/[^\d+]/g, '')) + '">📞 ' + esc(h.name || 'かかりつけ') + 'に電話</a>' : '') +
-      (nt.phone ? '<a class="btn danger-ghost small" href="tel:' + esc(nt.phone.replace(/[^\d+]/g, '')) + '">🌙 ' + esc(nt.name || '夜間・救急') + 'に電話</a>' : '') +
+    return '<div class="btn-row">' + (h.phone ? '<a class="btn danger small" href="tel:' + esc(h.phone.replace(/[^\d+]/g, '')) + '">' + ic('phone') + ' ' + esc(h.name || 'かかりつけ') + 'に電話</a>' : '') +
+      (nt.phone ? '<a class="btn danger-ghost small" href="tel:' + esc(nt.phone.replace(/[^\d+]/g, '')) + '">' + ic('moon') + ' ' + esc(nt.name || '夜間・救急') + 'に電話</a>' : '') +
       '<button type="button" class="btn danger-ghost small" data-nav="emergency">緊急時の案内を開く</button></div>';
   }
   function openIngestSheet(log) {
@@ -2801,6 +2867,123 @@
     svg += '<text x="' + (x(lastP.d) - 8).toFixed(1) + '" y="' + (y(lastP.w) - 10).toFixed(1) + '" class="wlabel" text-anchor="end">' + lastP.w + 'kg</text>';
     return svg + '</svg>';
   }
+  /* ============================================================
+   * 体重のあゆみ（v2）：線をたどる再生・出来事・SNSへの共有
+   * 出来事は記録から自動で拾う（通院・ワクチン・誕生日・うちに来た日）＋飼い主さんが書き足したもの。
+   * アプリが体重の良し悪しを判断することはしない（ADR-007）
+   * ============================================================ */
+  const WH_PERIODS = [['month', '1か月'], ['year', '1年'], ['all', 'ぜんぶ']];
+  let whPeriod = 'year', whCtl = null, whWithVet = false;
+  function dOf(s) { const x = parseLocal(s); return x ? new Date(x.getFullYear(), x.getMonth(), x.getDate()) : null; }
+  function weightSet(pet, period) {
+    const all = weightSeries(pet).map((p) => [parseLocal(p.d), p.w]);
+    const now = new Date();
+    const from = period === 'month' ? new Date(now.getTime() - 31 * 86400000) : period === 'year' ? new Date(now.getTime() - 366 * 86400000) : null;
+    const pts = from ? all.filter((p) => p[0] >= from) : all;
+    if (pts.length < 2) return { pts: pts, ev: [], period: period, y: period === 'all' };
+    const t0 = pts[0][0], t1 = pts[pts.length - 1][0];
+    const inR = (dt) => dt && dt >= new Date(t0.getFullYear(), t0.getMonth(), t0.getDate()) && dt <= now;
+    const ev = [];
+    db.visits.filter((v) => v.petId === pet.id).forEach((v) => { const dt = dOf(v.date); if (inR(dt)) ev.push({ d: dt, i: 'hospital', t: '動物病院へ' + (v.reason ? '（' + v.reason.slice(0, 20) + '）' : ''), s: '通院', k: 'vet' }); });
+    db.care.filter((c) => c.petId === pet.id && (c.type === 'vaccine' || c.type === 'checkup')).forEach((c) => { const dt = dOf(c.date); if (inR(dt)) ev.push(c.type === 'vaccine' ? { d: dt, i: 'vaccine', t: c.title || 'ワクチン', s: 'ワクチン', k: 'vet' } : { d: dt, i: 'hospital', t: c.title || '健康診断', s: '健康診断', k: 'vet' }); });
+    const b = dOf(pet.birthday);
+    if (b) for (let y = 1; y <= 40; y++) { const dt = new Date(b.getFullYear() + y, b.getMonth(), b.getDate()); if (dt > now) break; if (inR(dt)) ev.push({ d: dt, i: 'cake', t: y + '歳になりました！', s: y + '歳', k: 'big' }); }
+    const h = dOf(pet.homeDate);
+    if (h) {
+      if (inR(h)) ev.push({ d: h, i: 'home', t: 'うちに来た日', s: 'うちに来た日', k: 'big' });
+      for (let y = 1; y <= 40; y++) { const dt = new Date(h.getFullYear() + y, h.getMonth(), h.getDate()); if (dt > now) break; if (inR(dt)) ev.push({ d: dt, i: 'home', t: 'うちの子になって' + y + '年', s: 'うちの子' + y + '年', k: 'big' }); }
+    }
+    db.milestones.filter((m) => m.petId === pet.id).forEach((m) => { const dt = dOf(m.date); if (inR(dt)) ev.push({ d: dt, i: m.icon, t: m.title, s: m.title.slice(0, 8), id: m.id }); });
+    ev.push({ d: t1, i: 'star', t: 'いちばん新しい体重', s: 'いま', k: 'now' });
+    ev.sort((x, y) => x.d - y.d);
+    /* 最後の体重より後の出来事は、線の終わりに置く */
+    ev.forEach((e) => { e.at = e.d > t1 ? t1 : e.d; });
+    return { pts: pts, ev: ev, period: period, y: period === 'all' };
+  }
+  function renderWeight() {
+    const pet = activePet();
+    if (!pet) return '<h1 class="page-title">体重のあゆみ</h1><section class="card"><button type="button" class="btn primary block" data-action="newPet">＋ ペットを登録する</button></section>';
+    const set = weightSet(pet, whPeriod);
+    let html = '<div class="row-between wh-head"><h1 class="page-title">' + ic('chart', 'h-ic') + ' 体重のあゆみ</h1>' +
+      (set.pts.length >= 2 ? '<button type="button" class="icon-pill" data-action="whShare" aria-label="SNSで共有">' + ic('share') + '</button>' : '') + '</div>';
+    html += petChips(pet.id, 'selectPet');
+    html += '<div class="seg" role="tablist" aria-label="期間">' + WH_PERIODS.map((p) => '<button type="button" role="tab" aria-selected="' + (p[0] === whPeriod) + '" class="' + (p[0] === whPeriod ? 'on' : '') + '" data-action="whPeriod" data-p="' + p[0] + '">' + p[1] + '</button>').join('') + '</div>';
+    if (set.pts.length < 2) {
+      html += '<section class="card"><p class="empty">' + (whPeriod === 'all' ? '体重の記録が2回以上になると、あゆみを再生できます。' : 'この期間の体重の記録が2回以上になると、あゆみを再生できます。「ぜんぶ」も見てみてください。') + '</p></section>';
+    } else {
+      const a = set.pts[0][1], z = set.pts[set.pts.length - 1][1], dv = z - a;
+      html += '<div class="wh-story" aria-live="polite"><span class="bub" data-wh="bub" aria-hidden="true">' + ic('paw') + '</span><span class="wh-st"><small data-wh="date"></small><b data-wh="text"></b></span><span class="kg"><b data-wh="kg">0.00</b><small>kg</small></span></div>' +
+        '<div class="wh-card"><div class="fig" data-wh="fig" role="img" aria-label="' + esc(pet.name) + 'の体重の線。' + esc(fmtShort(toLocalInput(set.pts[0][0])).split(' ')[0]) + 'の' + a.toFixed(2) + 'kgから、いまの' + z.toFixed(2) + 'kgまで"><svg data-wh="svg" aria-hidden="true"></svg></div>' +
+        '<div class="wh-ctrl"><button type="button" class="wh-play" data-wh="play">' + ic('replay') + '<span>止める</span></button><div class="bar" aria-hidden="true"><i data-wh="bar"></i></div>' +
+        '<button type="button" class="wh-shr" data-action="whShare">' + ic('share') + ' シェア</button></div></div>' +
+        '<div class="wh-sum"><div><b>' + a.toFixed(2) + '</b><small>' + (whPeriod === 'all' ? '最初の記録' : 'はじめ') + '</small></div><div><b>' + z.toFixed(2) + '</b><small>いま</small></div><div><b>' + (dv >= 0 ? '+' : '−') + Math.abs(dv).toFixed(2) + '</b><small>この期間の変化</small></div></div>';
+      html += '<div class="row-between wh-sect"><h2>' + esc(pet.name) + 'の歴史 <small>押すとその日へ</small></h2></div><ul class="wtl">' + set.ev.map((e, i) =>
+        '<li data-wh-j="' + i + '" class="' + (e.k || '') + '"><span class="wtl-ic" aria-hidden="true">' + ic(e.i) + '</span><span class="wtl-txt"><b>' + esc(e.t) + '</b><small>' + esc(WH.fmt(e.d, true)) + '</small></span><span class="w">' + WH.kgAt(set.pts, e.at).toFixed(2) + 'kg</span>' +
+        (e.id ? '<button type="button" class="wtl-edit" data-action="editMilestone" data-id="' + esc(e.id) + '" aria-label="' + esc(e.t) + 'を直す">' + ic('edit') + '</button>' : '') + '</li>').join('') + '</ul>';
+    }
+    html += '<button type="button" class="btn ghost block" data-action="newMilestone">' + ic('plus') + ' できごとを書き足す</button>';
+    html += '<p class="wh-note muted small">通院・ワクチン・誕生日・うちに来た日は、記録から自動で入ります。そのほかの出来事は自由に書き足せます。アプリが体重や病気を判断することはありません。</p>';
+    html += '<button type="button" class="btn primary block" data-action="quick" data-cat="weight">' + ic('weight') + ' 今日の体重を記録する</button>';
+    return html;
+  }
+  const WH = window.PAWCARE_WHIST;
+  function setupWeight() {
+    if (whCtl) { whCtl.destroy(); whCtl = null; }
+    const pet = activePet(), root = document.getElementById('app');
+    if (!pet || !WH || !root.querySelector('[data-wh="fig"]')) return;
+    whCtl = WH.mount(root, weightSet(pet, whPeriod));
+  }
+  function whText(pet, set) {
+    const a = set.pts[0][1], z = set.pts[set.pts.length - 1][1], dv = z - a;
+    const big = set.ev.filter((e) => e.k === 'big').map((e) => e.t);
+    const per = (WH_PERIODS.find((p) => p[0] === set.period) || [0, ''])[1];
+    return pet.name + 'の体重のあゆみ（' + per + '）：' + a.toFixed(2) + 'kg → ' + z.toFixed(2) + 'kg（' + (dv >= 0 ? '+' : '−') + Math.abs(dv).toFixed(2) + 'kg）' + (big.length ? '。' + big[big.length - 1] : '') + ' #ことぽすと #うちの子の記録';
+  }
+  let whBlob = null;
+  function openWeightShare() {
+    const pet = activePet(); if (!pet || !WH) return;
+    if (whCtl) whCtl.stop();
+    const set = weightSet(pet, whPeriod); if (set.pts.length < 2) return;
+    const per = (WH_PERIODS.find((p) => p[0] === whPeriod) || [0, ''])[1];
+    const c = WH.card(set, { name: pet.name, period: per, withVet: whWithVet });
+    const url = c.toDataURL('image/png'), t = encodeURIComponent(whText(pet, set));
+    whBlob = null; if (c.toBlob) c.toBlob((b) => { whBlob = b; }, 'image/png');
+    openSheet(pet.name + 'の体重のあゆみをシェア', '<img class="sh-img" src="' + url + '" alt="シェアする画像（' + esc(pet.name) + 'の体重の線）">' +
+      '<p class="muted small sh-hint">画像を長押しすると保存できます</p>' +
+      '<label class="check-row sh-opt"><input type="checkbox" data-action-change="whVet"' + (whWithVet ? ' checked' : '') + '><span>通院・ワクチンの出来事も入れる</span></label>' +
+      '<div class="sns">' +
+      '<button type="button" data-action="whNative"><i class="lg" style="background:var(--brand-bright)">' + ic('share') + '</i>画像で共有</button>' +
+      '<a target="_blank" rel="noopener" href="https://x.com/intent/post?text=' + t + '"><i class="lg" style="background:#111">X</i>X</a>' +
+      '<a target="_blank" rel="noopener" href="https://line.me/R/share?text=' + t + '"><i class="lg" style="background:#06C755">L</i>LINE</a>' +
+      '<a target="_blank" rel="noopener" href="https://www.threads.net/intent/post?text=' + t + '"><i class="lg" style="background:#222">@</i>Threads</a>' +
+      '<button type="button" data-action="whIg"><i class="lg" style="background:linear-gradient(45deg,#F9A13A,#E1306C,#833AB4)">' + ic('camera') + '</i>Instagram</button>' +
+      '<a download="kotopost-weight.png" href="' + url + '"><i class="lg" style="background:var(--sky)">' + ic('copy') + '</i>画像を保存</a>' +
+      '<button type="button" data-action="whCopy"><i class="lg" style="background:var(--grape)">' + ic('note') + '</i>文をコピー</button></div>' +
+      '<p class="muted small sh-priv">シェアされるのは、うちの子の名前・体重の線・誕生日などの出来事だけです。飼い主さんの名前や病院の情報は入りません。通院やワクチンの出来事は、上のスイッチを入れたときだけ入ります。</p>');
+  }
+  function milestoneFormHtml(m) {
+    return '<form data-form="milestone" novalidate><input type="hidden" name="id" value="' + esc(m.id || '') + '">' +
+      '<label>できごと<input name="title" required maxlength="40" value="' + esc(m.title || '') + '" placeholder="例：はじめてのトリミング"></label>' +
+      '<label>日付<input type="date" name="date" max="' + todayStr() + '" value="' + esc(m.date || todayStr()) + '"></label>' +
+      '<fieldset><legend>マーク</legend><div class="ms-icons">' + MS_ICONS.map((n) => '<label class="ms-ic"><input type="radio" name="icon" value="' + n + '"' + ((m.icon || 'star') === n ? ' checked' : '') + '><span aria-label="' + n + '">' + ic(n) + '</span></label>').join('') + '</div></fieldset>' +
+      '<p class="muted small">体調や病院のことは「受診の記録」に書くと、ここにも自動で出ます。</p>' +
+      '<p class="form-error" hidden></p><div class="form-actions"><button type="submit" class="btn primary block">保存する</button>' +
+      (m.id ? '<button type="button" class="btn ghost block" data-action="deleteMilestone" data-id="' + esc(m.id) + '">' + ic('trash') + ' このできごとを消す</button>' : '') + '</div></form>';
+  }
+  function saveMilestoneForm(form) {
+    const f = new FormData(form), err = form.querySelector('.form-error');
+    const pet = activePet(); if (!pet) return;
+    const title = String(f.get('title') || '').trim().slice(0, 40), date = String(f.get('date') || ''), icon = MS_ICONS.indexOf(f.get('icon')) >= 0 ? f.get('icon') : 'star';
+    if (!title) return showFormError(err, 'できごとを入力してください。');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > todayStr()) return showFormError(err, '日付を確かめてください（未来の日付は入れられません）。');
+    const id = String(f.get('id') || '');
+    if (!commit(() => {
+      const m = id && db.milestones.find((x) => x.id === id);
+      if (m) Object.assign(m, { title: title, date: date, icon: icon });
+      else db.milestones.push({ id: uid(), petId: pet.id, title: title, date: date, icon: icon });
+    })) return;
+    closeSheet(); rerender(); toast(id ? '直しました' : 'できごとを書き足しました');
+  }
   function renderBook() {
     const pet = activePet();
     let html = '<h1 class="page-title no-print">' + ic('book', 'h-ic') + ' 健康手帳</h1>';
@@ -2811,7 +2994,7 @@
       '<button type="button" class="btn ghost block" data-action="exportBook">手帳ファイルを書き出す（別の端末へ移すとき）</button></div></div>';
     const s = db.settings;
     const sp = speciesOf(pet.species);
-    html += '<section class="card book-cover"><p class="tag">ことぽすと 健康手帳</p><h1>' + sp.emoji + ' ' + esc(pet.name) + '</h1><dl class="kp-dl">' +
+    html += '<section class="card book-cover"><p class="tag">ことぽすと 健康手帳</p><h1>' + esc(pet.name) + '</h1><dl class="kp-dl">' +
       [['種類', sp.label + (pet.breed ? '・' + pet.breed : '')], ['生年月日', pet.birthday ? pet.birthday.replace(/-/g, '/') + '（' + ageText(pet.birthday) + '）' : ''], ['性別', sexLabel(pet.sex)],
         ['マイクロチップ', pet.microchip || ''], ['保険', [pet.insurer, pet.policyNo].filter(Boolean).join(' ／ ')], ['かかりつけ', [s.hospital.name, s.hospital.phone].filter(Boolean).join(' ')],
         ['飼い主', [s.owner.name, s.owner.phone].filter(Boolean).join(' ')]]
@@ -2963,20 +3146,20 @@
     return { lv: lv, title: title, cur: exp - base, need: next - base };
   }
   const MEDALS = [
-    { id: 'first', icon: '🐾', name: 'はじめの一歩', how: '最初の記録をつける', ok: (g) => db.logs.length >= 1 },
-    { id: 's3', icon: '🔥', name: '3日連続', how: '3日続けて記録する', ok: (g) => g.streak.max >= 3 },
-    { id: 's7', icon: '🔥', name: '7日連続', how: '7日続けて記録する', ok: (g) => g.streak.max >= 7 },
-    { id: 's30', icon: '🏆', name: '30日連続', how: '30日続けて記録する', ok: (g) => g.streak.max >= 30 },
-    { id: 'perfect1', icon: '💯', name: 'はじめてのパーフェクト', how: '今日のお世話を全部記録する', ok: (g) => g.perfectDays >= 1 },
-    { id: 'perfect7', icon: '🌟', name: 'パーフェクト7回', how: '今日のお世話パーフェクトを7回', ok: (g) => g.perfectDays >= 7 },
-    { id: 'weight4', icon: '⚖️', name: '体重番長', how: '4つの週で体重を記録する', ok: (g) => g.weightWeeks >= 4 },
-    { id: 'card', icon: '🪪', name: 'そなえ上手', how: '全頭のもしもカードを完成させる', ok: () => db.pets.length && db.pets.every((p) => cardDone(p)) },
-    { id: 'phones', icon: '📞', name: '連絡先ばっちり', how: 'かかりつけと夜間の病院を登録する', ok: () => !!(db.settings.hospital.phone && db.settings.night.phone) },
-    { id: 'memo', icon: '🩺', name: '問診メモデビュー', how: '問診メモを保存する', ok: () => db.memos.length >= 1 },
-    { id: 'visit', icon: '🏥', name: '受診記録デビュー', how: '受診の記録をつける', ok: () => db.visits.length >= 1 },
-    { id: 'care3', icon: '💉', name: '予防の達人', how: 'ワクチン・予防・健診を3回記録する', ok: () => db.care.length >= 3 },
-    { id: 'log100', icon: '📒', name: '記録100件', how: '記録を100件つける', ok: () => db.logs.length >= 100 },
-    { id: 'lv5', icon: '⭐', name: '記録マスター', how: 'レベル5になる', ok: (g) => levelOf(g.exp).lv >= 5 }
+    { id: 'first', icon: 'paw', name: 'はじめの一歩', how: '最初の記録をつける', ok: (g) => db.logs.length >= 1 },
+    { id: 's3', icon: 'flame', name: '3日連続', how: '3日続けて記録する', ok: (g) => g.streak.max >= 3 },
+    { id: 's7', icon: 'flame', name: '7日連続', how: '7日続けて記録する', ok: (g) => g.streak.max >= 7 },
+    { id: 's30', icon: 'crown', name: '30日連続', how: '30日続けて記録する', ok: (g) => g.streak.max >= 30 },
+    { id: 'perfect1', icon: 'star', name: 'はじめてのパーフェクト', how: '今日のお世話を全部記録する', ok: (g) => g.perfectDays >= 1 },
+    { id: 'perfect7', icon: 'star', name: 'パーフェクト7回', how: '今日のお世話パーフェクトを7回', ok: (g) => g.perfectDays >= 7 },
+    { id: 'weight4', icon: 'weight', name: '体重番長', how: '4つの週で体重を記録する', ok: (g) => g.weightWeeks >= 4 },
+    { id: 'card', icon: 'card', name: 'そなえ上手', how: '全頭のもしもカードを完成させる', ok: () => db.pets.length && db.pets.every((p) => cardDone(p)) },
+    { id: 'phones', icon: 'phone', name: '連絡先ばっちり', how: 'かかりつけと夜間の病院を登録する', ok: () => !!(db.settings.hospital.phone && db.settings.night.phone) },
+    { id: 'memo', icon: 'stetho', name: '問診メモデビュー', how: '問診メモを保存する', ok: () => db.memos.length >= 1 },
+    { id: 'visit', icon: 'hospital', name: '受診記録デビュー', how: '受診の記録をつける', ok: () => db.visits.length >= 1 },
+    { id: 'care3', icon: 'vaccine', name: '予防の達人', how: 'ワクチン・予防・健診を3回記録する', ok: () => db.care.length >= 3 },
+    { id: 'log100', icon: 'book', name: '記録100件', how: '記録を100件つける', ok: () => db.logs.length >= 100 },
+    { id: 'lv5', icon: 'star', name: '記録マスター', how: 'レベル5になる', ok: (g) => levelOf(g.exp).lv >= 5 }
   ];
   const PET_LINES = ['今日も見ててくれてありがとう！', 'きみの記録、先生にちゃんと伝わるよ', 'いっしょにいられてうれしいな', 'ごはんの時間、楽しみにしてるね', 'そばにいてくれると安心するよ', 'また明日もよろしくね'];
   function petLine(pet) {
@@ -2987,12 +3170,12 @@
     const g = gameStats();
     const L = levelOf(g.exp);
     const pet = activePet();
-    let html = '<h1 class="page-title">🎖 がんばり記録</h1>';
+    let html = '<h1 class="page-title">' + ic('ribbon') + ' がんばり記録</h1>';
     html += '<section class="card game-hero"><p class="gh-lv">Lv.' + L.lv + '</p><p class="gh-title">' + esc(L.title) + '</p><div class="gb-track big"><span style="width:' + Math.round(L.cur / L.need * 100) + '%"></span></div><p class="muted small">次のレベルまで ' + (L.need - L.cur) + ' EXP（合計 ' + g.exp + ' EXP）</p>' +
-      '<p>' + ic('flame') + ' いまの連続記録：<strong>' + g.streak.current + '日</strong>（最長 ' + g.streak.max + '日）</p>' + (pet ? '<p class="gh-say">' + speciesOf(pet.species).emoji + ' ' + esc(pet.name) + '「' + esc(petLine(pet)) + '」</p>' : '') + '</section>';
+      '<p>' + ic('flame') + ' いまの連続記録：<strong>' + g.streak.current + '日</strong>（最長 ' + g.streak.max + '日）</p>' + (pet ? '<p class="gh-say">' + esc(pet.name) + '「' + esc(petLine(pet)) + '」</p>' : '') + '</section>';
     html += '<section class="card"><h2>勲章</h2><div class="medals">' + MEDALS.map((m) => {
       const ok = m.ok(g);
-      return '<div class="medal' + (ok ? ' got' : '') + '"><span class="m-icon" aria-hidden="true">' + m.icon + '</span><span class="m-name">' + esc(m.name) + '</span><span class="m-how">' + (ok ? '獲得済み' : esc(m.how)) + '</span></div>';
+      return '<div class="medal' + (ok ? ' got' : '') + '"><span class="m-icon" aria-hidden="true">' + ic(m.icon) + '</span><span class="m-name">' + esc(m.name) + '</span><span class="m-how">' + (ok ? '獲得済み' : esc(m.how)) + '</span></div>';
     }).join('') + '</div></section>';
     html += '<section class="card"><h2>EXPのもらい方</h2><table class="shared-table"><thead><tr><th>やったこと</th><th>1回あたり</th><th>いまの回数</th></tr></thead><tbody>' +
       g.items.map((i) => '<tr><td>' + esc(i[0]) + '</td><td>' + i[2] + ' EXP</td><td>' + i[1] + '</td></tr>').join('') + '</tbody></table>' +
@@ -3019,7 +3202,7 @@
     db.game = { medals: Array.from(new Set(seen.medals.concat(got))), lv: Math.max(L.lv, seen.lv) };
     persist();
     const m = fresh.length ? MEDALS.find((x) => x.id === fresh[0]) : null;
-    const msg = m ? '🎖 勲章「' + m.name + '」を獲得！' + (lvUp ? '（Lv.' + L.lv + 'にアップ）' : '') : '⬆️ レベルアップ！ Lv.' + L.lv + '「' + L.title + '」';
+    const msg = m ? '勲章「' + m.name + '」を獲得！' + (lvUp ? '（Lv.' + L.lv + 'にアップ）' : '') : 'レベルアップ！ Lv.' + L.lv + '「' + L.title + '」';
     setTimeout(() => toastWhenFree(msg, [{ label: '見る', fn: () => go('game') }]), 300);
     /* お祝いの紙吹雪は、危険の案内や緊急の画面が出ていないときだけ */
     const ap = activePet();
@@ -3371,7 +3554,7 @@
         c.textAlign = 'center'; c.fillStyle = '#3D3436';
         c.font = 'bold 92px ' + font; c.fillText(pet.name, W / 2, 1060, W - 120);
         c.font = 'bold 50px ' + font; c.fillStyle = '#5b6b67';
-        c.fillText('Lv.' + L.lv + (g.streak.current ? '　🔥' + g.streak.current + '日 記録中' : '') , W / 2, 1150, W - 120);
+        c.fillText('Lv.' + L.lv + (g.streak.current ? '　連続' + g.streak.current + '日 記録中' : '') , W / 2, 1150, W - 120);
         c.font = 'bold 40px ' + font; c.fillStyle = '#1F5C46'; c.fillText('ことぽすと', W / 2, 1270);
         cv.toBlob((b) => b ? resolve(b) : reject(new Error('画像を作れませんでした')), 'image/png');
       }).catch(() => reject(new Error('画像を作れませんでした')));
@@ -3391,8 +3574,8 @@
     html += '<section class="card"><div class="guide-pick"><label>動物<select data-guide="species">' + optionsHtml(D.SPECIES, sp) + '</select></label>' +
       '<label>品種<select data-guide="breed">' + optionsHtml(breeds.map((b) => ({ id: b, label: b })), guideSel.breed, '（動物の基本だけ見る）') + '</select></label></div>' +
       (pet ? '<p class="small muted">はじめは「' + esc(pet.name) + '」の種類・品種を表示しています。</p>' : '') + '</section>';
-    const rows = [['temp', '温度', g.temp], ['water', '湿度', g.humid], ['bowl', 'ごはん', g.food], ['bed', '寝床・住まい', g.bed], ['🐾', '習性', g.habit]];
-    html += '<section class="card guide-env"><h2>' + esc(speciesOf(sp).emoji + ' ' + (guideSel.breed || sLabel)) + 'の基本の環境（おすすめ）</h2><dl class="guide-dl">' +
+    const rows = [['temp', '温度', g.temp], ['water', '湿度', g.humid], ['bowl', 'ごはん', g.food], ['bed', '寝床・住まい', g.bed], ['paw', '習性', g.habit]];
+    html += '<section class="card guide-env"><h2>' + esc(guideSel.breed || sLabel) + 'の基本の環境（おすすめ）</h2><dl class="guide-dl">' +
       rows.map((r) => '<div><dt><span class="care-ic" aria-hidden="true">' + ic(r[0]) + '</span>' + esc(r[1]) + '</dt><dd>' + esc(r[2]) + '</dd></div>').join('') + '</dl></section>';
     if (g.breed) {
       html += '<section class="card guide-breed"><h2>' + esc(guideSel.breed) + 'について</h2>' +
@@ -3505,6 +3688,7 @@
         db.foods = db.foods.filter((f) => f.petId !== p.id);
         db.visits = db.visits.filter((v) => v.petId !== p.id);
         db.care = db.care.filter((c) => c.petId !== p.id);
+        db.milestones = db.milestones.filter((c) => c.petId !== p.id);
         if (db.settings.activePetId === p.id) db.settings.activePetId = db.pets[0] ? db.pets[0].id : null;
       })) { toast('削除しました'); rerender(); }
     },
@@ -3577,7 +3761,11 @@
       if (cat !== 'ingest' && REACT[cat]) avReact = { petId: pet.id, text: REACT[cat], kind: REACT_KIND[cat] || 'joy', until: Date.now() + 5000 };
       if (cat !== 'ingest') { M.sound(combo > 1 ? 'combo' : 'tick', soundOn(), combo); if (hapticOn()) M.haptic(combo > 1 ? 'combo' : 'success'); }
       rerender();
-      if (cat !== 'ingest') M.pop(el.classList.contains('care-row') ? document.querySelector('.care-row[data-cat="' + cat + '"]') : document.querySelector('.quick-btn[data-cat="' + cat + '"]'), combo > 1 ? 'コンボ×' + combo : '+1');
+      if (cat !== 'ingest') {
+        M.pop(document.querySelector('.care-row[data-cat="' + cat + '"]'), combo > 1 ? 'コンボ×' + combo : '+1');
+        const st = dailyState(pet);
+        if (celebrationAllowed(pet) && !(!wasPerfect && st.perfect)) M.stamp(categoryOf(cat).label + '、記録したよ！' + (st.goal.indexOf(cat) >= 0 ? ' ' + st.done.length + '/' + st.goal.length : '') + (combo > 1 ? '　コンボ×' + combo : ''));
+      }
       if (cat !== 'ingest' && !wasPerfect && dailyState(pet).perfect && !homeDangerBanner(pet)) { setTimeout(() => { if (celebrationAllowed(pet)) celebratePerfect(pet); }, 450); return; }
       if (cat === 'ingest') {
         openIngestSheet(log);
@@ -3586,7 +3774,7 @@
       if (cat === 'ingest_old') {
         const h = db.settings.hospital;
         openSheet('誤食の疑いを記録しました', '<div class="alert danger"><strong>有害なものを食べた可能性がある場合は、様子を見ずに今すぐ動物病院へ連絡してください。</strong><p>何を・どれくらい・いつ食べたかを伝えられるよう、パッケージや残りがあれば手元に置いてください。</p>' +
-          '<div class="btn-row">' + (h.phone ? '<a class="btn danger small" href="tel:' + esc(h.phone.replace(/[^\d+]/g, '')) + '">📞 ' + esc(h.name || 'かかりつけ') + 'に電話</a>' : '') +
+          '<div class="btn-row">' + (h.phone ? '<a class="btn danger small" href="tel:' + esc(h.phone.replace(/[^\d+]/g, '')) + '">' + ic('phone') + ' ' + esc(h.name || 'かかりつけ') + 'に電話</a>' : '') +
           '<button type="button" class="btn danger-ghost small" data-nav="emergency">緊急時の案内を開く</button></div></div>' +
           '<button type="button" class="btn ghost block" data-action="editLog" data-id="' + esc(log.id) + '">何を食べたかメモする</button>');
         return;
@@ -3623,7 +3811,7 @@
       const l = db.logs.find((x) => x.id === el.dataset.id); if (!l) return;
       if (!commit(() => { db.logs = db.logs.filter((x) => x.id !== l.id); })) return;
       rerender();
-      toast('🗑 ' + categoryOf(l.category).label + 'の記録を削除しました', [{ label: '元に戻す', fn: () => { if (commit(() => { db.logs.push(l); })) { toast('元に戻しました'); rerender(); } } }]);
+      toast(categoryOf(l.category).label + 'の記録を削除しました', [{ label: '元に戻す', fn: () => { if (commit(() => { db.logs.push(l); })) { toast('元に戻しました'); rerender(); } } }]);
     },
     deleteLog: (el) => {
       if (!confirm('この記録を削除しますか？')) return;
@@ -3648,13 +3836,14 @@
     startInterview: () => { iv = newInterview(); iv.step = 1; go('interview'); },
     ivNext: () => {
       if (iv.step === 2 && !iv.a.symptoms.length && !iv.a.symptomOther.trim()) { toast('症状を1つ以上選ぶか、様子を入力してください'); return; }
+      iv.fresh = false;
       iv.step = Math.min(iv.step + 1, STEP_TITLES.length - 1);
       if (iv.step === 8 && !triageQuestions().length) iv.step++;
       ivSave(); render();
     },
     ivBack: () => {
-      iv.step = Math.max(iv.step - 1, 0);
-      if (iv.step === 8 && !triageQuestions().length) iv.step = Math.max(iv.step - 1, 0);
+      iv.step = Math.max(iv.step - 1, ivFirstStep());
+      if (iv.step === 8 && !triageQuestions().length) iv.step = Math.max(iv.step - 1, ivFirstStep());
       ivSave(); render();
     },
     ivGoExtra: () => { iv.step = 8; render(); },
@@ -3663,6 +3852,7 @@
     ivDiscard: () => { ivClearDraft(); iv = newInterview(); render(); toast('下書きを消しました'); },
     ivSymptom: (el) => {
       const v = el.dataset.value;
+      iv.fresh = false;
       const i = iv.a.symptoms.indexOf(v);
       if (i >= 0) iv.a.symptoms.splice(i, 1); else iv.a.symptoms.push(v);
       rerender();
@@ -3681,6 +3871,39 @@
         '<button type="button" class="btn danger-ghost block" data-action="deleteMemo" data-id="' + esc(m.id) + '">このメモを削除</button></div>');
     },
     copySavedMemo: (el) => { const m = db.memos.find((x) => x.id === el.dataset.id); if (m) copyText(m.text); },
+    whPeriod: (el) => { whPeriod = ['month', 'year', 'all'].indexOf(el.dataset.p) >= 0 ? el.dataset.p : 'year'; rerender(); },
+    whShare: () => openWeightShare(),
+    whNative: () => {
+      const pet = activePet(); if (!pet) return;
+      const set = weightSet(pet, whPeriod);
+      try {
+        const f = whBlob ? new File([whBlob], 'kotopost-weight.png', { type: 'image/png' }) : null;
+        if (f && navigator.canShare && navigator.canShare({ files: [f] })) { navigator.share({ files: [f], text: whText(pet, set) }).catch(() => {}); return; }
+      } catch (e) { /* 共有に対応していない端末 */ }
+      if (navigator.share) { navigator.share({ text: whText(pet, set) }).catch(() => {}); return; }
+      toast('この端末では画像の共有ができません。「画像を保存」をお使いください');
+    },
+    whIg: () => {
+      const pet = activePet(); if (!pet) return;
+      try {
+        const f = whBlob ? new File([whBlob], 'kotopost-weight.png', { type: 'image/png' }) : null;
+        if (f && navigator.canShare && navigator.canShare({ files: [f] })) { navigator.share({ files: [f] }).catch(() => {}); return; }
+      } catch (e) { /* 共有に対応していない端末 */ }
+      toast('画像を長押しで保存して、Instagramで投稿してください');
+    },
+    whCopy: () => { const pet = activePet(); if (pet) copyText(whText(pet, weightSet(pet, whPeriod))); },
+    newMilestone: () => openSheet('できごとを書き足す', milestoneFormHtml({})),
+    editMilestone: (el) => { const m = db.milestones.find((x) => x.id === el.dataset.id); if (m) openSheet('できごとを直す', milestoneFormHtml(m)); },
+    deleteMilestone: (el) => {
+      if (!confirm('このできごとを消しますか？')) return;
+      if (commit(() => { db.milestones = db.milestones.filter((x) => x.id !== el.dataset.id); })) { closeSheet(); rerender(); toast('消しました'); }
+    },
+    emClose: () => { if (history.length > 1 && lastNonEmView) history.back(); else go('home'); },
+    emChap: (el) => {
+      const tr = document.getElementById('emTrack'); if (!tr || !tr.firstElementChild) return;
+      const i = +el.dataset.to;
+      tr.scrollTo({ left: i * (tr.firstElementChild.offsetWidth + 12), behavior: M.reduced() ? 'auto' : 'smooth' });
+    },
     copyLatestMemo: () => { const m = db.memos[db.memos.length - 1]; if (m) copyText(m.text); },
     newFood: () => openSheet('食品を追加', foodFormHtml({})),
     editFood: (el) => { const f = db.foods.find((x) => x.id === el.dataset.id); if (f) openSheet('食品を編集', foodFormHtml(f)); },
@@ -3713,7 +3936,7 @@
       if (b) b.textContent = avLineIdx % 2 ? A.TAP[Math.floor(Math.random() * A.TAP.length)] : useful[(avLineIdx / 2) % useful.length];
       el.classList.remove('jump'); void el.offsetWidth; el.classList.add('jump');
       M.sound('tap', soundOn()); if (hapticOn()) M.haptic('light');
-      const h = document.createElement('span'); h.className = 'heart'; h.textContent = '❤'; h.setAttribute('aria-hidden', 'true');
+      const h = document.createElement('span'); h.className = 'heart'; h.innerHTML = ic('paw'); h.setAttribute('aria-hidden', 'true');
       el.appendChild(h); setTimeout(() => h.remove(), 1000);
     },
     avSet: (el) => {
@@ -3798,6 +4021,7 @@
     e.preventDefault();
     if (type === 'log') saveLogForm(form);
     else if (type === 'pet') savePetForm(form);
+    else if (type === 'milestone') saveMilestoneForm(form);
     else if (type === 'reminder') saveReminderForm(form);
     else if (type === 'share') createShare(form);
     else if (type === 'food') saveFoodForm(form);
@@ -3925,6 +4149,7 @@
     if (el.dataset.actionChange === 'toggleHaptic') { actions.toggleHaptic(); return; }
     if (el.dataset.actionChange === 'toggleResearch') { actions.toggleResearch(); return; }
     if (el.dataset.actionChange === 'setTheme') { actions.setTheme(el); return; }
+    if (el.dataset.actionChange === 'whVet') { whWithVet = el.checked; openWeightShare(); return; }
     if (el.dataset.tq) { iv.a.extra[el.dataset.tq] = el.value; rerender(); return; }
     if (el.dataset.actionChange === 'importJson') {
       importJson(el.files && el.files[0]);
