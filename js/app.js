@@ -9,7 +9,7 @@
   function catIcon(cat) { return I ? I.forCat(cat) : ''; }
   /* 絵文字のかわりに使う単色アイコン（v1.26） */
   function ic(name, cls) { return I ? I.svg(name, cls) : ''; }
-  const APP_VERSION = '1.32.0';
+  const APP_VERSION = '1.33.0';
   const RESEARCH_TERMS_V = 1; // 研究・開発への協力の説明文の版。文を変えたら上げる（同意はやり直し）
   const STORAGE_KEY = 'pawcare.v1';
 
@@ -454,7 +454,7 @@
     html += '</div><button type="button" class="link" data-action="newLog">＋ 日時・メモを入力して記録</button></section>';
     html += outcomeAskHtml(pet);
     html += '<button type="button" class="ai-entry" data-nav="ai"><span class="ai-ic" aria-hidden="true">' + ic('stetho') + '</span>' +
-      '<span class="ai-txt"><strong>AIにたのむ</strong><small>' + (aiLeft() !== null ? '今月あと' + aiLeft() + '回' : '話して記録・記録から探す・病院メモを作る') + '</small></span><span class="chev" aria-hidden="true">›</span></button>';
+      '<span class="ai-txt"><strong>AIにたのむ</strong><small>' + (!SERVER_READY ? '準備中（2027年1月から）' : aiLeft() !== null ? '今月あと' + aiLeft() + '回' : '話して記録・記録から探す・病院メモを作る') + '</small></span><span class="chev" aria-hidden="true">›</span></button>';
     html += timelineHtml(pet);
     html += weekBarsHtml(pet);
     /* そのほかの機能（体調が気になる・もしもカードなど）は、スクロールしすぎずに届く位置に */
@@ -3057,6 +3057,7 @@
   /* アカウント画面（v1.27）：メールでログイン・いまのプラン・解約 */
   let exchanging = false;
   function renderAccount() {
+    if (!SERVER_READY) return '<h1 class="page-title">アカウント</h1>' + comingSoonHtml('メールでログイン', '2027年1月に始める予定です。いまの機能は、ログインなしでそのままお使いいただけます。');
     const q = (location.hash.split('?')[1] || '');
     const a = account();
     /* メールのリンクから戻ってきたとき：合言葉をログインの札に替える */
@@ -3188,6 +3189,7 @@
     bkPush(false);
   }
   function cloudBackupHtml() {
+    if (!SERVER_READY) return comingSoonHtml('クラウドバックアップ', '2027年1月に始める予定です。それまでは、「ファイルに書き出す」でバックアップを保存してください。');
     if (!BK || !AC) return '';
     const inf = bkInfo();
     const h = '<section class="card"><h2>' + ic('card', 'h-ic') + ' クラウドバックアップ <span class="tag ok">無料</span></h2>';
@@ -3282,6 +3284,7 @@
       (currentPlan() === 'free' ? '<button type="button" class="btn ghost block" data-nav="plans">プロプランだと月300回つかえます</button>' : '') + '</section>';
   }
   function renderAI() {
+    if (!SERVER_READY) return '<h1 class="page-title">AIにたのむ</h1>' + comingSoonHtml('AIにたのむ', '2027年1月に始める予定です。それまでは、ワンタップ記録と「体調が気になる」（問診メモ）をお使いください。');
     const pet = activePet();
     let html = '<h1 class="page-title">' + ic('stetho', 'h-ic') + ' AIにたのむ</h1>';
     if (!pet) return html + '<section class="card"><p>先にペットを登録してください。</p><button type="button" class="btn primary block" data-action="newPet">＋ ペットを登録する</button></section>';
@@ -3429,10 +3432,18 @@
    * ・札（エンタイトルメント）は控え。切れても無料の機能と命に関わる機能は必ず使える。
    * ============================================================ */
   const AC = window.PAWCARE_ACCOUNT;
+  /* サーバー（api.kotopost.jp）を用意するまで、ログイン・AI・クラウドバックアップは「準備中」と出す（ADR-038）。
+   * 用意できたら下の false を true にするだけで、元の画面に戻る。
+   * 画面のテストでは window.PAWCARE_SERVER_READY = true を先に入れて、サーバーありの動きも確かめる。 */
+  const SERVER_READY = false || window.PAWCARE_SERVER_READY === true;
+  function comingSoonHtml(title, text) {
+    return '<section class="card"><h2>' + esc(title) + ' <span class="tag warn">準備中</span></h2><p class="muted small">' + esc(text) + '</p></section>';
+  }
   const ENT_GRACE_DAYS = 14;   /* 圏外が続いても、この日数までは前の札で使える */
   /* 事業者の情報（氏名・所在地・電話）が入るまで、申し込みの導線は出さない。
    * 特定商取引法の表記がそろっていない状態で売り始めないための歯止め。 */
   function billingOpen() {
+    if (!SERVER_READY) return false;
     const o = PG && PG.OWNER;
     return !!(AC && o && o.name && o.address && o.phone);
   }

@@ -142,6 +142,18 @@ def run(device_name):
         check(f'[{tag}] 案1 いちばん新しい記録が先頭', '散歩' in page.inner_text('.tl .tl-item >> nth=0'))
         check(f'[{tag}] 案4 今週の様子は7日ぶんのバー', page.locator('.wk-bars .wk-col').count() == 7 and page.locator('.wk-bar.now').count() == 1)
         check(f'[{tag}] 案4 体調の良し悪しは書かない', '安定' not in page.inner_text('.wk-card') and 'スコア' not in page.inner_text('.wk-card'))
+        # ---------- v1.32 サーバーを用意するまでは「準備中」（ADR-037） ----------
+        page.goto(URL + '#/home'); wait_rendered(page)
+        check(f'[{tag}] 準備中：ホームのAIの入口に「準備中」と出る', '準備中' in page.inner_text('.ai-entry'))
+        page.goto(URL + '#/ai'); wait_rendered(page)
+        check(f'[{tag}] 準備中：AIの画面は準備中だけで、ログインに誘わない', '準備中' in page.inner_text('#app') and page.locator('#app [data-nav=account], #app [data-action=aiConsent]').count() == 0)
+        page.goto(URL + '#/account'); wait_rendered(page)
+        check(f'[{tag}] 準備中：アカウントの画面にログインの欄を出さない', page.locator('form[data-form=acLogin]').count() == 0 and '準備中' in page.inner_text('#app'))
+        page.goto(URL + '#/settings'); wait_rendered(page)
+        check(f'[{tag}] 準備中：クラウドバックアップは準備中で、ファイルの書き出しは使える', page.locator('form[data-form=bkSetup]').count() == 0 and page.locator('[data-action=exportJson]').count() == 1)
+        # 以降は、サーバーを用意したあとの動きを確かめる
+        page.add_init_script('window.PAWCARE_SERVER_READY = true;')
+        page.goto(URL + '#/home'); page.reload(); wait_rendered(page)
         # ---------- v1.28 AI・クラウドバックアップ・受診のその後 ----------
         ai_store = {}
         def _stub(route):
