@@ -3433,8 +3433,9 @@
    * ============================================================ */
   const AC = window.PAWCARE_ACCOUNT;
   /* サーバー（api.kotopost.jp）を用意するまで、ログイン・AI・クラウドバックアップは「準備中」と出す（ADR-037）。
-   * 用意できたら true にするだけで、元の画面に戻る。 */
-  const SERVER_READY = false;
+   * 用意できたら下の false を true にするだけで、元の画面に戻る。
+   * 画面のテストでは window.PAWCARE_SERVER_READY = true を先に入れて、サーバーありの動きも確かめる。 */
+  const SERVER_READY = false || window.PAWCARE_SERVER_READY === true;
   function comingSoonHtml(title, text) {
     return '<section class="card"><h2>' + esc(title) + ' <span class="tag warn">準備中</span></h2><p class="muted small">' + esc(text) + '</p></section>';
   }
