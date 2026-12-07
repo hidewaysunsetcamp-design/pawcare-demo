@@ -833,17 +833,23 @@ input.haptic-input { -webkit-appearance: auto; appearance: auto; }
 .research-when { color: var(--muted, #666); margin-top: .2em; }
 
 /* v1.18 起動画面：オーナー提供のニワトリが歩く（1回の起動につき1度・約2.2秒。緊急時の画面・動きを減らす設定では出さない） */
-.splash { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; background: #FFA630; animation: splash-out .3s ease-in 1.9s both; }
-.splash-stage { position: relative; width: min(100vw, 75vh); aspect-ratio: 3 / 4; }
-.splash-bg { position: absolute; inset: 0; width: 100%; height: 100%; -webkit-mask-image: linear-gradient(transparent, #000 9%, #000 91%, transparent); mask-image: linear-gradient(transparent, #000 9%, #000 91%, transparent); }
-.splash-chick { position: absolute; left: 24.8%; top: 33.6%; width: 50.5%; height: auto; transform-origin: 50% 96%; animation: chick-walk .56s ease-in-out infinite, chick-in .35s cubic-bezier(.2, 1.5, .4, 1) both; }
-@keyframes chick-walk {
-  0%, 100% { transform: translate(-1.5%, 0) rotate(-3deg); }
-  25% { transform: translate(0, -2.2%) rotate(0deg); }
-  50% { transform: translate(1.5%, 0) rotate(3deg); }
-  75% { transform: translate(0, -2.2%) rotate(0deg); }
-}
-@keyframes chick-in { from { opacity: 0; } }
+/* 起動画面（v1.32）：ばらばらの「なんとなく」が、ひとつに重なって「伝わる記録」になる */
+.splash { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: var(--bg); color: var(--text); isolation: isolate; padding: 24px; text-align: center; animation: splash-out .3s ease-in 1.9s both; }
+.splash-merge { width: 112px; height: 112px; display: grid; place-items: center; margin-bottom: 18px; }
+.splash-merge svg { overflow: visible; }
+.sp-c { transform-box: fill-box; transform-origin: 50% 50%; opacity: .9; mix-blend-mode: multiply; }
+.sp-c1 { fill: #FF7009; animation: sp-in1 .62s cubic-bezier(.2, .9, .3, 1.25) .05s both, sp-settle 1.1s ease-in-out .85s both; }
+.sp-c2 { fill: #4D9E7A; animation: sp-in2 .62s cubic-bezier(.2, .9, .3, 1.25) .2s both, sp-settle 1.1s ease-in-out .85s both; }
+.sp-c3 { fill: #F59E0B; animation: sp-in3 .62s cubic-bezier(.2, .9, .3, 1.25) .35s both, sp-settle 1.1s ease-in-out .85s both; }
+html:not([data-theme=light]) .sp-c { mix-blend-mode: screen; opacity: .85; }
+@keyframes sp-in1 { from { opacity: 0; transform: translate(-30px, -16px) scale(.55); } to { opacity: .9; transform: none; } }
+@keyframes sp-in2 { from { opacity: 0; transform: translate(30px, -16px) scale(.55); } to { opacity: .9; transform: none; } }
+@keyframes sp-in3 { from { opacity: 0; transform: translate(0, 32px) scale(.55); } to { opacity: .9; transform: none; } }
+@keyframes sp-settle { 0%, 100% { scale: 1; } 40% { scale: 1.07; } }
+.splash-lead { margin: 0; font-size: .95rem; font-weight: 800; letter-spacing: .01em; animation: sp-text .5s ease-out .55s both; }
+.splash-sub { margin: 5px 0 0; font-size: .78rem; font-weight: 600; color: var(--muted); animation: sp-text .5s ease-out .7s both; }
+@keyframes sp-text { from { opacity: 0; transform: translateY(6px); } }
 @keyframes splash-out { to { opacity: 0; visibility: hidden; pointer-events: none; } }
 @media (prefers-reduced-motion: reduce) { .splash { display: none !important; } }
 
@@ -1071,7 +1077,6 @@ h1, h2, h3, .page-title { font-weight: 700; }
   /* 面に置く濃いオレンジの上は、明るい文字にする */
   html:not([data-theme=light]) .app-header { background: var(--brand-bright); border-bottom-color: #4A2512; }
   html:not([data-theme=light]) .brand, html:not([data-theme=light]) .app-header .btn, html:not([data-theme=light]) .header-emergency { color: #EDF6F1; }
-  html:not([data-theme=light]) .splash { background: var(--brand-bright); }
   /* 白を直に指定している所を、暗い面に合わせる */
   html:not([data-theme=light]) .card, html:not([data-theme=light]) .pg-card, html:not([data-theme=light]) .pg-plan, html:not([data-theme=light]) .pg-faq details, html:not([data-theme=light]) .fchip, html:not([data-theme=light]) .quick-btn, html:not([data-theme=light]) .tq, html:not([data-theme=light]) .step, html:not([data-theme=light]) .sb-wd { background: var(--card); }
   html:not([data-theme=light]) .btn.primary, html:not([data-theme=light]) .btn.danger, html:not([data-theme=light]) .cd-btn, html:not([data-theme=light]) .pg-num { color: #1F1410; }
