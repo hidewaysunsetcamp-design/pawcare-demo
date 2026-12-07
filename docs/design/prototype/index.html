@@ -392,6 +392,30 @@ body{font-family:var(--font);color:var(--text);background:#2A3B33;padding:28px 1
 .sbtn{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 14px;margin-top:8px;border-radius:16px;font-weight:900;font-size:.92rem;color:var(--danger-d);background:#fff;box-shadow:0 0 0 1.5px var(--danger)}
 .sbtn.alt{color:var(--brand);box-shadow:0 0 0 1.5px var(--brand)}
 
+
+/* ===== 2026-12-07 オーナーの意見：緊急のカードは1枚で完結（上下にスクロールしない）／ホームのうちの子の白い丸をなくす ===== */
+.stage .pet{background:transparent;box-shadow:none}
+.em-count,.swipe-hint{display:none}
+.chaps{padding-top:2px}
+.slide{height:540px;overflow:hidden;font-size:var(--fs,16px);padding:1.05em 1em;letter-spacing:-.01em;display:flex;flex-direction:column}
+.slide .tag{font-size:.72em;margin-bottom:.5em;align-self:flex-start}
+.slide h3{font-size:1.3em;line-height:1.3;margin:0 0 .5em}
+.slide .who{font-size:.76em;margin:-.2em 0 .6em;line-height:1.45}
+.slide .act{font-size:.98em;line-height:1.5;margin:0 0 .7em;padding:.6em .8em}
+.slide .lead{font-size:.86em;margin:0 0 .45em;line-height:1.45}
+.slide ul,.slide ol{gap:.45em}
+.slide li{font-size:.94em;line-height:1.42;gap:.5em}
+.slide li .n{width:1.55em;height:1.55em;font-size:.8em;margin-top:.05em}
+.slide details{margin-top:.7em}
+.slide summary{padding:.6em .8em;font-size:.86em}
+.slide details .in{font-size:.84em;padding:0 .9em .8em}
+.slide details .in li{font-size:1em}
+.slide .fn{font-size:.7em;margin-top:.6em}
+.txg{gap:.35em;margin-bottom:.6em;grid-template-columns:repeat(3,minmax(0,1fr))}
+.txg div{padding:.4em .5em;font-size:.78em}
+.sbtn{min-height:2.9em;font-size:.88em;margin-top:.45em;padding:0 .9em}
+.slide .lead[style]{margin-top:.8em!important}
+
 /* 動きを減らす設定 */
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
@@ -426,7 +450,14 @@ body{padding:0;display:flex;flex-direction:column;align-items:center;justify-con
   .vet .top{padding-top:max(16px,env(safe-area-inset-top))}
   .tip{top:64px}
   .mini{top:64px}
-  .slide{height:calc(100dvh - 300px)}
+  .slide{height:calc(100dvh - 214px)}
+  #v-em .em-hd{padding-bottom:4px}
+  #v-em .em-hd .x{width:36px;height:36px}
+  #v-em .chaps{padding-bottom:6px}
+  #v-em .chaps button{height:32px}
+  #v-em .track{padding-bottom:8px}
+  #v-em .dock{padding:8px 16px max(14px,env(safe-area-inset-bottom))}
+  #v-em .dock a{height:54px}
 }
 </style>
 </head>
@@ -733,7 +764,7 @@ function show(id,push){
   tabs.forEach((b,i)=>b.classList.toggle('cur',tabMap[i]===id));
   document.querySelector('#plus').classList.remove('open'); document.getElementById('sheet').classList.remove('on'); document.getElementById('scrim').classList.remove('on');
   const sc=document.querySelector('#v-'+id+' .screen'); if(sc) sc.scrollTop=0;
-  if(id==='em'){ document.querySelectorAll('.confetti,#stamp').forEach(x=>x.classList.remove('go')); document.getElementById('track').scrollLeft=0; }
+  if(id==='em'){ setTimeout(window.fitSlides,0); document.querySelectorAll('.confetti,#stamp').forEach(x=>x.classList.remove('go')); document.getElementById('track').scrollLeft=0; }
   try{ history.replaceState(null,'','#'+id) }catch(e){}
 }
 window.go=show;
@@ -768,6 +799,23 @@ function dk(){ const d=mq.matches||document.documentElement.dataset.theme==='dar
 dk(); mq.addEventListener&&mq.addEventListener('change',dk);
 /* 記録画面のシールの日・行 */
 const h=(location.hash||'').slice(1); show(['home','logs','iv','pets','em','ai','weight','memo'].includes(h)?h:'home',false);
+}
+</script>
+<script>
+/* 緊急のカードが1枚に収まるまで、文字を少しずつ小さくする（最小 12.5px） */
+{
+  function fitSlides(){
+    document.querySelectorAll('.slide').forEach(function(sl){
+      if(!sl.offsetHeight) return;
+      var fs=16; sl.style.setProperty('--fs',fs+'px');
+      while(sl.scrollHeight>sl.clientHeight+1 && fs>12.5){ fs-=0.25; sl.style.setProperty('--fs',fs+'px') }
+      sl.style.overflowY = sl.scrollHeight>sl.clientHeight+1 ? 'auto' : 'hidden';
+    });
+  }
+  window.fitSlides=fitSlides;
+  window.addEventListener('resize',fitSlides);
+  document.addEventListener('toggle',function(e){ if(e.target.closest&&e.target.closest('.slide')) fitSlides() },true);
+  setTimeout(fitSlides,300); if(document.fonts) document.fonts.ready.then(fitSlides);
 }
 </script>
 </body>
