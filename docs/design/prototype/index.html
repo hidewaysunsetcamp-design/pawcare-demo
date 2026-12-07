@@ -416,6 +416,46 @@ body{font-family:var(--font);color:var(--text);background:#2A3B33;padding:28px 1
 .sbtn{min-height:2.9em;font-size:.88em;margin-top:.45em;padding:0 .9em}
 .slide .lead[style]{margin-top:.8em!important}
 
+
+/* ===== 体重のあゆみ（走ったコースをたどるように再生） ===== */
+#v-whist .pg{padding-bottom:40px}
+.wh-story{display:flex;gap:12px;align-items:center;min-height:74px;padding:12px 14px;border-radius:20px;background:#fff;box-shadow:0 1px 0 var(--line);margin-bottom:10px}
+.wh-story .bub{width:48px;height:48px;border-radius:16px;flex:none;display:grid;place-items:center;background:var(--coral-soft);color:var(--coral-d)}
+.wh-story .bub .ic{width:26px;height:26px}
+.wh-story .bub.pop{animation:wpop .5s var(--spring)}
+@keyframes wpop{0%{transform:scale(.5)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+.wh-story small{display:block;font-size:.74rem;color:var(--muted);font-weight:700}
+.wh-story b{display:block;font-size:1.02rem;line-height:1.4}
+.wh-story .kg{margin-left:auto;text-align:right;font-variant-numeric:tabular-nums;flex:none}
+.wh-story .kg b{font-size:1.5rem;font-weight:900}
+.wh-card{background:#fff;border-radius:24px;padding:12px 10px 8px;box-shadow:0 1px 0 var(--line);margin-bottom:10px}
+.fig{position:relative;height:250px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.wmk{position:absolute;width:28px;height:28px;margin:-36px 0 0 -14px;border-radius:50%;background:#fff;display:grid;place-items:center;color:var(--muted);box-shadow:0 0 0 2px var(--line);transform:scale(.6);opacity:.55;transition:all .35s var(--spring);pointer-events:auto;cursor:pointer}
+.wmk .ic{width:16px;height:16px}
+.wmk::after{content:"";position:absolute;left:50%;top:28px;width:2px;height:6px;margin-left:-1px;background:var(--line)}
+.wmk.on{transform:scale(1);opacity:1;color:#fff;background:var(--coral);box-shadow:0 4px 10px rgba(232,93,61,.35)}
+.wmk.on.big{background:var(--sun)}
+.wmk.on.vet{background:var(--sky)}
+.wh-ctrl{display:flex;align-items:center;gap:8px;padding:4px 6px 2px}
+.wh-ctrl button{border:0;font:inherit;font-weight:900;font-size:.82rem;height:36px;padding:0 14px;border-radius:12px;background:var(--brand-soft);color:var(--brand);display:flex;align-items:center;gap:6px;cursor:pointer}
+.wh-ctrl .bar{flex:1;height:6px;border-radius:6px;background:var(--sand);overflow:hidden}
+.wh-ctrl .bar i{display:block;height:100%;width:0;background:var(--coral);border-radius:6px}
+.wh-sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.wh-sum div{background:#fff;border-radius:16px;padding:8px;text-align:center;box-shadow:0 1px 0 var(--line)}
+.wh-sum b{display:block;font-size:1.15rem;font-weight:900;font-variant-numeric:tabular-nums}
+.wh-sum small{font-size:.68rem;color:var(--muted);font-weight:700}
+.wtl{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px dashed var(--line)}
+.wtl li{position:relative;display:flex;gap:10px;align-items:center;padding:8px 10px;margin:0 0 8px 6px;border-radius:16px;background:#fff;box-shadow:0 1px 0 var(--line);opacity:.5;transition:opacity .3s,transform .4s var(--spring);cursor:pointer}
+.wtl li::before{content:"";position:absolute;left:-23px;top:50%;width:12px;height:12px;margin-top:-6px;border-radius:50%;background:var(--bg);box-shadow:0 0 0 2px var(--line)}
+.wtl li.on{opacity:1}
+.wtl li.on::before{background:var(--coral);box-shadow:0 0 0 3px var(--coral-soft)}
+.wtl li.cur{transform:translateX(4px);box-shadow:0 0 0 2px var(--coral)}
+.wtl .ic{width:22px;height:22px;color:var(--brand);flex:none}
+.wtl b{display:block;font-size:.88rem}.wtl small{display:block;font-size:.7rem;color:var(--muted)}
+.wtl .w{margin-left:auto;font-size:.8rem;font-weight:900;font-variant-numeric:tabular-nums;flex:none}
+.wh-note{font-size:.72rem;color:var(--muted);line-height:1.6;margin:8px 0 0}
+
 /* 動きを減らす設定 */
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
@@ -559,7 +599,7 @@ body{padding:0;display:flex;flex-direction:column;align-items:center;justify-con
 <button class="btn primary">通知をオンにする</button><span class="later">あとで（通知なしでも使えます）</span></div></div></div>
   <div class="view" id="v-logs"><div class="screen"><header class="hd"><div class="logo"><i class="ic" data-i="logs"></i> 記録</div><button class="em-pill"><i class="ic" data-i="emergency"></i> 緊急時</button></header>
 <div class="pg">
-<div class="statrow"><div class="stat fire"><b><i class="ic" data-i="flame"></i>7</b><small>日つづけて記録</small></div><div class="stat"><b>23</b><small>今週の記録</small></div><div class="stat"><b>3.42</b><small>体重 kg</small></div></div>
+<div class="statrow"><div class="stat fire"><b><i class="ic" data-i="flame"></i>7</b><small>日つづけて記録</small></div><div class="stat"><b>23</b><small>今週の記録</small></div><div class="stat" data-go="whist" style="cursor:pointer"><b>3.42</b><small>体重 kg ›</small></div></div>
 <div class="seg"><button>日</button><button>週</button><button class="on">月</button></div>
 <div class="calw"><div class="mh"><span>‹</span><span>2026年12月</span><span>›</span></div><div class="calg"><span class="w">日</span><span class="w">月</span><span class="w">火</span><span class="w">水</span><span class="w">木</span><span class="w">金</span><span class="w">土</span><span></span><span class="d s">1<i class="ic st" data-i="paw"></i></span><span class="d s">2<i class="ic st" data-i="star"></i></span><span class="d s">3<i class="ic st" data-i="flower"></i></span><span class="d s">4<i class="ic st" data-i="paw"></i></span><span class="d s">5<i class="ic st" data-i="clover"></i></span><span class="d s">6<i class="ic st" data-i="star"></i></span><span class="d t">7</span><span class="d">8</span><span class="d">9</span><span class="d v">10</span><span class="d">11</span><span class="d">12</span><span class="d">13</span><span class="d">14</span><span class="d">15</span><span class="d">16</span><span class="d">17</span><span class="d">18</span><span class="d">19</span><span class="d">20</span><span class="d">21</span><span class="d">22</span><span class="d">23</span><span class="d">24</span><span class="d">25</span><span class="d">26</span><span class="d">27</span><span class="d">28</span><span class="d">29</span><span class="d">30</span><span class="d">31</span></div></div>
 <div class="day">きょう 12月7日</div>
@@ -645,6 +685,18 @@ body{padding:0;display:flex;flex-direction:column;align-items:center;justify-con
 <a class="night" href="#" onclick="return false"><span><i class="ic" data-i="moon"></i> 夜間救急</span><small>登録した病院</small></a>
 </div>
 </div>
+  <div class="view" id="v-whist"><div class="screen"><header class="hd"><div class="logo"><i class="ic" data-i="chart"></i> 体重のあゆみ</div><button class="hbtn" data-back aria-label="閉じる"><i class="ic" data-i="x"></i></button></header>
+    <div class="pg">
+      <div class="seg" id="whSeg"><button data-p="month">1か月</button><button data-p="year" class="on">1年</button><button data-p="all">ぜんぶ</button></div>
+      <div class="wh-story"><div class="bub" id="whBub"><i class="ic" data-i="paw"></i></div><div><small id="whDate"></small><b id="whText"></b></div><div class="kg"><b id="whKg">0.00</b><small>kg</small></div></div>
+      <div class="wh-card"><div class="fig" id="whFig"><svg id="whSvg"></svg></div>
+        <div class="wh-ctrl"><button id="whPlay"><i class="ic" data-i="walk"></i>もう一度たどる</button><div class="bar"><i id="whBar"></i></div></div></div>
+      <div class="wh-sum" id="whSum"></div>
+      <p class="sect" style="margin:6px 0 10px">ももの歴史 <small>押すとその日へ</small></p>
+      <ul class="wtl" id="whList"></ul>
+      <p class="wh-note">通院などの出来事は、飼い主さんが記録したメモです（アプリが病気を判断することはありません）。誕生日やうちに来た日は自動で入ります。</p>
+      <button class="btn primary" data-go="weight" style="margin-top:14px">今日の体重を記録する</button>
+    </div></div></div>
   <div class="view" id="v-ai"><div class="screen"><header class="hd"><div class="logo"><i class="ic" data-i="sparkle"></i> AIにたのむ</div><button class="hbtn" data-back aria-label="閉じる"><i class="ic" data-i="x"></i></button></header>
 <div class="pg" style="text-align:center;padding-top:40px"><div class="soon"><i class="ic" data-i="sparkle"></i></div>
 <h1 style="font-size:1.35rem">AIにたのむは、準備中です</h1><p style="color:var(--muted);line-height:1.8">2027年1月に始める予定です。<br>それまでは、記録と問診メモで<br>先生に「いつも」を伝えられます。</p>
@@ -746,7 +798,7 @@ body{padding:0;display:flex;flex-direction:column;align-items:center;justify-con
 })();
 </script><script>
 /* 線のアイコンを描く（プレビュー用。本番は js/icons.js） */
-(function(){var L={"faceTired": "<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M8 10.5c.7.6 1.6.6 2.3 0M13.7 10.5c.7.6 1.6.6 2.3 0M10.2 15.5h3.6\"/>", "lungs": "<path d=\"M12 4v7.5M12 11.5 9.8 9.6M12 11.5l2.2-1.9\"/><path d=\"M8.6 7.4C6 7.8 4 11.2 4 15.6 4 18 5.3 19 6.8 19 8.9 19 10 17.6 10 15.4V9c0-1-.5-1.7-1.4-1.6ZM15.4 7.4C18 7.8 20 11.2 20 15.6 20 18 18.7 19 17.2 19 15.1 19 14 17.6 14 15.4V9c0-1 .5-1.7 1.4-1.6Z\"/>", "flower": "<circle cx=\"12\" cy=\"12\" r=\"2.3\"/><path d=\"M12 9.7C10 6 10.5 3.5 12 3.5s2 2.5 0 6.2ZM12 14.3c2 3.7 1.5 6.2 0 6.2s-2-2.5 0-6.2ZM9.7 12C6 14 3.5 13.5 3.5 12s2.5-2 6.2 0ZM14.3 12c3.7-2 6.2-1.5 6.2 0s-2.5 2-6.2 0Z\"/>", "temp": "<path d=\"M10 14.8V5a2 2 0 1 1 4 0v9.8a4 4 0 1 1-4 0Z\"/><path d=\"M12 9v6\"/>", "note": "<path d=\"M6 3h8l4 4v14H6V3Z\"/><path d=\"M9 12h6M9 16h6\"/>", "car": "<path d=\"M4 15.5v-3.2l2-5A1.7 1.7 0 0 1 7.6 6h8.8a1.7 1.7 0 0 1 1.6 1.3l2 5v3.2a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1Z\"/><path d=\"M4 12.3h16M7 16.5v2M17 16.5v2M7.5 14.3h.1M16.5 14.3h.1\"/>", "hospital": "<path d=\"M4 20V9l8-5 8 5v11\"/><path d=\"M12 11v5M9.5 13.5h5\"/>", "home": "<path d=\"m4 11 8-7 8 7v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 20v-9Z\"/><path d=\"M10 21v-6h4v6\"/>", "sparkle": "<path d=\"M11 3.5l1.8 4.9 4.9 1.8-4.9 1.8L11 16.9l-1.8-4.9-4.9-1.8 4.9-1.8Z\"/><path d=\"M18.5 14.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8Z\"/>", "logs": "<rect x=\"4\" y=\"5\" width=\"16\" height=\"15\" rx=\"3\"/><path d=\"M4 10h16M9 3v4M15 3v4\"/>", "vomit": "<path d=\"M7 5h10l-1 7a4 4 0 0 1-8 0L7 5Z\"/><path d=\"M12 16v4M9.5 18.5 12 21l2.5-2.5\"/>", "ribbon": "<path d=\"M10.6 11 5 7.8v6.4ZM13.4 11 19 7.8v6.4Z\"/><circle cx=\"12\" cy=\"11\" r=\"1.5\"/><path d=\"M10.8 12.3 9 19M13.2 12.3 15 19\"/>", "bell": "<path d=\"M18 9a6 6 0 0 0-12 0c0 5-2 6-2 6h16s-2-1-2-6Z\"/><path d=\"M10.3 20a2 2 0 0 0 3.4 0\"/>", "faceNo": "<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M9.3 15.8a3.2 3.2 0 0 1 5.4 0\"/><path d=\"M8.3 9l2 1M15.7 9l-2 1\"/>", "sprout": "<path d=\"M12 20v-8\"/><path d=\"M12 12c0-3.5-2.5-5.5-6.5-5.5 0 3.5 2.5 5.5 6.5 5.5Z\"/><path d=\"M12 14c0-3 2-5 5.5-5 0 3-2 5-5.5 5Z\"/>", "guide": "<path d=\"M5.6 4.4h10a2 2 0 0 1 2 2v13.2h-10a2 2 0 0 1-2-2V4.4Z\"/><path d=\"M17.6 19.6H7.2\"/><path d=\"M11 4.4v6.2l2-1.4 2 1.4V4.4\"/>", "clover": "<path d=\"M12 11c-3.5-.5-5-2.6-4.2-4.3S11 5 12 7.6c1-2.6 3.4-2.6 4.2-.9S15.5 10.5 12 11Z\"/><path d=\"M11 12c-.5 3.5-2.6 5-4.3 4.2S5 13 7.6 12M13 12c.5 3.5 2.6 5 4.3 4.2S19 13 16.4 12\"/><path d=\"M12 12c.5 3 1.5 5.5 3.5 8\"/>", "eye": "<path d=\"M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>", "stetho": "<path d=\"M6.5 3.2v4.4a3.8 3.8 0 0 0 7.6 0V3.2\"/><path d=\"M5 3.2h3M12.6 3.2h3\"/><path d=\"M10.3 11.4v2.9a4.4 4.4 0 0 0 8.8 0v-1.1\"/><circle cx=\"19.1\" cy=\"10.6\" r=\"1.9\"/>", "stool": "<path d=\"M9 20h8a2.5 2.5 0 0 0 .4-5 2.5 2.5 0 0 0-1.6-3.4A2.5 2.5 0 0 0 13 8.6 2.4 2.4 0 0 0 10.4 6\"/><path d=\"M9 20a3 3 0 0 1 0-6 2.5 2.5 0 0 1 .6-4.6\"/>", "food": "<path d=\"M4 12h16a8 8 0 0 1-16 0Z\"/><path d=\"M9 8c0-1.5 1-1.5 1-3M14 8c0-1.5 1-1.5 1-3\"/>", "moon": "<path d=\"M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z\"/>", "weight": "<path d=\"M6 7h12l-1.2 12.2a1.8 1.8 0 0 1-1.8 1.6H9a1.8 1.8 0 0 1-1.8-1.6L6 7Z\"/><path d=\"M9.5 7a2.5 2.5 0 0 1 5 0\"/>", "crown": "<path d=\"M4 8l4 4 4-6 4 6 4-4-1.5 10h-13Z\"/><path d=\"M5.5 20h13\"/>", "star": "<path d=\"m12 3.6 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.8l5.9-.9L12 3.6Z\"/>", "camera": "<path d=\"M4 8.6h2.8L8.2 6.5h7.6l1.4 2.1H20a1.6 1.6 0 0 1 1.6 1.6v7.6A1.6 1.6 0 0 1 20 19.4H4a1.6 1.6 0 0 1-1.6-1.6v-7.6A1.6 1.6 0 0 1 4 8.6Z\"/><circle cx=\"12\" cy=\"13.6\" r=\"3.1\"/>", "paw": "<circle cx=\"5.6\" cy=\"10.2\" r=\"1.8\"/><circle cx=\"9.3\" cy=\"6.2\" r=\"1.9\"/><circle cx=\"14.7\" cy=\"6.2\" r=\"1.9\"/><circle cx=\"18.4\" cy=\"10.2\" r=\"1.8\"/><path d=\"M12 12.6c3 0 5.4 2.3 5.4 4.5 0 1.6-1.1 2.6-2.6 2.6-1.1 0-1.8-.5-2.8-.5s-1.7.5-2.8.5c-1.5 0-2.6-1-2.6-2.6 0-2.2 2.4-4.5 5.4-4.5Z\"/>", "faceLittle": "<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M9.5 15h5\"/><path d=\"M9 9.5v.6M15 9.5v.6\"/>", "phone": "<path d=\"M6.5 3.5h3l1.5 4-2 1.5a12 12 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.5 5.7 2 2 0 0 1 6.5 3.5Z\"/>", "pets": "<ellipse cx=\"6.2\" cy=\"11\" rx=\"1.8\" ry=\"2.3\" transform=\"rotate(-18 6.2 11)\"/><ellipse cx=\"10\" cy=\"8\" rx=\"1.9\" ry=\"2.4\" transform=\"rotate(-6 10 8)\"/><ellipse cx=\"14\" cy=\"8\" rx=\"1.9\" ry=\"2.4\" transform=\"rotate(6 14 8)\"/><ellipse cx=\"17.8\" cy=\"11\" rx=\"1.8\" ry=\"2.3\" transform=\"rotate(18 17.8 11)\"/><path d=\"M12 13.4c2.9 0 5.4 2.2 5.4 4.5 0 1.4-1 2.3-2.4 2.3-1 0-1.9-.5-3-.5s-2 .5-3 .5c-1.4 0-2.4-.9-2.4-2.3 0-2.3 2.5-4.5 5.4-4.5Z\"/>", "sun": "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4\"/>", "scarf": "<path d=\"M5 8c2 1.5 4.5 2 7 2s5-.5 7-2v2.2c-2 1.5-4.5 2-7 2s-5-.5-7-2Z\"/><path d=\"M14 12.1V20l1.5-1 1.5 1v-8.5\"/>", "leaf": "<path d=\"M5 19c0-8 5-13 14-14 0 9-5 14-13 14\"/><path d=\"M5 19l8-8\"/>", "cat": "<path d=\"M5 19.5V12L4.2 5l4.3 3h7l4.3-3-.8 7v7.5Z\"/><path d=\"M9.5 13v.1M14.5 13v.1M11 16h2\"/>", "help": "<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M9.6 9.5a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2-2.4 3.5M12 17v.1\"/>", "water": "<path d=\"M12 3.5s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11Z\"/>", "cake": "<path d=\"M4 20h16M5 20v-6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v6\"/><path d=\"M5 15.5c1.2 1 2.3 1 3.5 0s2.3-1 3.5 0 2.3 1 3.5 0 2.3-1 3.5 0M12 12V9\"/><path d=\"M12 6.6c.8-.8.8-1.7 0-2.6-.8.9-.8 1.8 0 2.6Z\"/>", "card": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"3\"/><path d=\"M3 10h18M7 14.5h4\"/>", "x": "<path d=\"M6 6l12 12M18 6 6 18\"/>", "faceHappy": "<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M8.3 13a4 4 0 0 0 7.4 0Z\"/><path d=\"M9 9.3v.6M15 9.3v.6\"/>", "faceOk": "<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M9.3 14a3.2 3.2 0 0 0 5.4 0\"/><path d=\"M9 9.5v.6M15 9.5v.6\"/>", "emergency": "<path d=\"M12 3.6 21 19.4H3L12 3.6Z\"/><path d=\"M12 10v4M12 16.6v.1\"/>", "flame": "<path d=\"M12 21a6 6 0 0 0 6-6c0-4.1-3.4-6.4-5-9.7-.7 2.2-2 3.3-3.3 4.3C8 11 6 12.4 6 15a6 6 0 0 0 6 6Z\"/><path d=\"M12 21a2.7 2.7 0 0 0 2.7-2.7c0-1.6-1.2-2.6-2.7-4.3-1.5 1.7-2.7 2.7-2.7 4.3A2.7 2.7 0 0 0 12 21Z\"/>", "lock": "<rect x=\"5\" y=\"10.5\" width=\"14\" height=\"10\" rx=\"2.5\"/><path d=\"M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5M12 14.5v2\"/>", "med": "<rect x=\"3.5\" y=\"8.5\" width=\"17\" height=\"7\" rx=\"3.5\" transform=\"rotate(-30 12 12)\"/><path d=\"m10 6.8 4.5 8.4\"/>", "walk": "<path d=\"M13 4.5a1.4 1.4 0 1 0 0-.1Z\"/><path d=\"M11 21l1.5-5-2.5-2.5.8-4.5 3.2 2 2.5 1\"/><path d=\"m10.8 9-2.6 1.6L7 14\"/><path d=\"m14 16 2 5\"/>", "vaccine": "<path d=\"M14.6 3.9 20 9.3M17.6 6.9 9.9 14.6a2 2 0 0 0-.5.9l-.8 3 3-.8a2 2 0 0 0 .9-.5l7.7-7.7\"/><path d=\"M4.2 19.8 7 17M12.4 12.1l1.8 1.8M14.8 9.7l1.8 1.8\"/>", "urine": "<path d=\"M12 4.5s4.5 5 4.5 8.3a4.5 4.5 0 0 1-9 0C7.5 9.5 12 4.5 12 4.5Z\"/><path d=\"M8 20h8\"/>", "settings": "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M19.4 14.5a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1v.3a2 2 0 1 1-4 0v-.2a1.6 1.6 0 0 0-2.8-1.1l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3.5 13h-.3a2 2 0 1 1 0-4h.2A1.6 1.6 0 0 0 4.6 6.2l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 10 2.5v-.3a2 2 0 1 1 4 0v.2a1.6 1.6 0 0 0 2.8 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7h.3a2 2 0 1 1 0 4h-.2a1.6 1.6 0 0 0-1.4 1.5Z\"/>", "pin": "<path d=\"M12 21.2v-6.4\"/><path d=\"M8.2 3.6h7.6l-1 5.6 2.4 2.6v2.6H6.8v-2.6l2.4-2.6-1-5.6Z\"/>", "ingest": "<path d=\"M12 3.6 21 19.4H3L12 3.6Z\"/><path d=\"M12 10v4M12 16.6v.1\"/>", "clock": "<circle cx=\"12\" cy=\"12\" r=\"8.4\"/><path d=\"M12 7.3V12l3.1 2\"/>"};
+(function(){var L={"faceTired": "<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M8 10.5c.7.6 1.6.6 2.3 0M13.7 10.5c.7.6 1.6.6 2.3 0M10.2 15.5h3.6\"/>", "lungs": "<path d=\"M12 4v7.5M12 11.5 9.8 9.6M12 11.5l2.2-1.9\"/><path d=\"M8.6 7.4C6 7.8 4 11.2 4 15.6 4 18 5.3 19 6.8 19 8.9 19 10 17.6 10 15.4V9c0-1-.5-1.7-1.4-1.6ZM15.4 7.4C18 7.8 20 11.2 20 15.6 20 18 18.7 19 17.2 19 15.1 19 14 17.6 14 15.4V9c0-1 .5-1.7 1.4-1.6Z\"/>", "flower": "<circle cx=\"12\" cy=\"12\" r=\"2.3\"/><path d=\"M12 9.7C10 6 10.5 3.5 12 3.5s2 2.5 0 6.2ZM12 14.3c2 3.7 1.5 6.2 0 6.2s-2-2.5 0-6.2ZM9.7 12C6 14 3.5 13.5 3.5 12s2.5-2 6.2 0ZM14.3 12c3.7-2 6.2-1.5 6.2 0s-2.5 2-6.2 0Z\"/>", "temp": "<path d=\"M10 14.8V5a2 2 0 1 1 4 0v9.8a4 4 0 1 1-4 0Z\"/><path d=\"M12 9v6\"/>", "note": "<path d=\"M6 3h8l4 4v14H6V3Z\"/><path d=\"M9 12h6M9 16h6\"/>", "car": "<path d=\"M4 15.5v-3.2l2-5A1.7 1.7 0 0 1 7.6 6h8.8a1.7 1.7 0 0 1 1.6 1.3l2 5v3.2a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1Z\"/><path d=\"M4 12.3h16M7 16.5v2M17 16.5v2M7.5 14.3h.1M16.5 14.3h.1\"/>", "hospital": "<path d=\"M4 20V9l8-5 8 5v11\"/><path d=\"M12 11v5M9.5 13.5h5\"/>", "home": "<path d=\"m4 11 8-7 8 7v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 20v-9Z\"/><path d=\"M10 21v-6h4v6\"/>", "sparkle": "<path d=\"M11 3.5l1.8 4.9 4.9 1.8-4.9 1.8L11 16.9l-1.8-4.9-4.9-1.8 4.9-1.8Z\"/><path d=\"M18.5 14.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8Z\"/>", "logs": "<rect x=\"4\" y=\"5\" width=\"16\" height=\"15\" rx=\"3\"/><path d=\"M4 10h16M9 3v4M15 3v4\"/>", "vomit": "<path d=\"M7 5h10l-1 7a4 4 0 0 1-8 0L7 5Z\"/><path d=\"M12 16v4M9.5 18.5 12 21l2.5-2.5\"/>", "ribbon": "<path d=\"M10.6 11 5 7.8v6.4ZM13.4 11 19 7.8v6.4Z\"/><circle cx=\"12\" cy=\"11\" r=\"1.5\"/><path d=\"M10.8 12.3 9 19M13.2 12.3 15 19\"/>", "bell": "<path d=\"M18 9a6 6 0 0 0-12 0c0 5-2 6-2 6h16s-2-1-2-6Z\"/><path d=\"M10.3 20a2 2 0 0 0 3.4 0\"/>", "faceNo": "<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M9.3 15.8a3.2 3.2 0 0 1 5.4 0\"/><path d=\"M8.3 9l2 1M15.7 9l-2 1\"/>", "sprout": "<path d=\"M12 20v-8\"/><path d=\"M12 12c0-3.5-2.5-5.5-6.5-5.5 0 3.5 2.5 5.5 6.5 5.5Z\"/><path d=\"M12 14c0-3 2-5 5.5-5 0 3-2 5-5.5 5Z\"/>", "guide": "<path d=\"M5.6 4.4h10a2 2 0 0 1 2 2v13.2h-10a2 2 0 0 1-2-2V4.4Z\"/><path d=\"M17.6 19.6H7.2\"/><path d=\"M11 4.4v6.2l2-1.4 2 1.4V4.4\"/>", "clover": "<path d=\"M12 11c-3.5-.5-5-2.6-4.2-4.3S11 5 12 7.6c1-2.6 3.4-2.6 4.2-.9S15.5 10.5 12 11Z\"/><path d=\"M11 12c-.5 3.5-2.6 5-4.3 4.2S5 13 7.6 12M13 12c.5 3.5 2.6 5 4.3 4.2S19 13 16.4 12\"/><path d=\"M12 12c.5 3 1.5 5.5 3.5 8\"/>", "eye": "<path d=\"M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>", "stetho": "<path d=\"M6.5 3.2v4.4a3.8 3.8 0 0 0 7.6 0V3.2\"/><path d=\"M5 3.2h3M12.6 3.2h3\"/><path d=\"M10.3 11.4v2.9a4.4 4.4 0 0 0 8.8 0v-1.1\"/><circle cx=\"19.1\" cy=\"10.6\" r=\"1.9\"/>", "stool": "<path d=\"M9 20h8a2.5 2.5 0 0 0 .4-5 2.5 2.5 0 0 0-1.6-3.4A2.5 2.5 0 0 0 13 8.6 2.4 2.4 0 0 0 10.4 6\"/><path d=\"M9 20a3 3 0 0 1 0-6 2.5 2.5 0 0 1 .6-4.6\"/>", "food": "<path d=\"M4 12h16a8 8 0 0 1-16 0Z\"/><path d=\"M9 8c0-1.5 1-1.5 1-3M14 8c0-1.5 1-1.5 1-3\"/>", "moon": "<path d=\"M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z\"/>", "weight": "<path d=\"M6 7h12l-1.2 12.2a1.8 1.8 0 0 1-1.8 1.6H9a1.8 1.8 0 0 1-1.8-1.6L6 7Z\"/><path d=\"M9.5 7a2.5 2.5 0 0 1 5 0\"/>", "crown": "<path d=\"M4 8l4 4 4-6 4 6 4-4-1.5 10h-13Z\"/><path d=\"M5.5 20h13\"/>", "star": "<path d=\"m12 3.6 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.8l5.9-.9L12 3.6Z\"/>", "camera": "<path d=\"M4 8.6h2.8L8.2 6.5h7.6l1.4 2.1H20a1.6 1.6 0 0 1 1.6 1.6v7.6A1.6 1.6 0 0 1 20 19.4H4a1.6 1.6 0 0 1-1.6-1.6v-7.6A1.6 1.6 0 0 1 4 8.6Z\"/><circle cx=\"12\" cy=\"13.6\" r=\"3.1\"/>", "paw": "<circle cx=\"5.6\" cy=\"10.2\" r=\"1.8\"/><circle cx=\"9.3\" cy=\"6.2\" r=\"1.9\"/><circle cx=\"14.7\" cy=\"6.2\" r=\"1.9\"/><circle cx=\"18.4\" cy=\"10.2\" r=\"1.8\"/><path d=\"M12 12.6c3 0 5.4 2.3 5.4 4.5 0 1.6-1.1 2.6-2.6 2.6-1.1 0-1.8-.5-2.8-.5s-1.7.5-2.8.5c-1.5 0-2.6-1-2.6-2.6 0-2.2 2.4-4.5 5.4-4.5Z\"/>", "faceLittle": "<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M9.5 15h5\"/><path d=\"M9 9.5v.6M15 9.5v.6\"/>", "phone": "<path d=\"M6.5 3.5h3l1.5 4-2 1.5a12 12 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.5 5.7 2 2 0 0 1 6.5 3.5Z\"/>", "pets": "<ellipse cx=\"6.2\" cy=\"11\" rx=\"1.8\" ry=\"2.3\" transform=\"rotate(-18 6.2 11)\"/><ellipse cx=\"10\" cy=\"8\" rx=\"1.9\" ry=\"2.4\" transform=\"rotate(-6 10 8)\"/><ellipse cx=\"14\" cy=\"8\" rx=\"1.9\" ry=\"2.4\" transform=\"rotate(6 14 8)\"/><ellipse cx=\"17.8\" cy=\"11\" rx=\"1.8\" ry=\"2.3\" transform=\"rotate(18 17.8 11)\"/><path d=\"M12 13.4c2.9 0 5.4 2.2 5.4 4.5 0 1.4-1 2.3-2.4 2.3-1 0-1.9-.5-3-.5s-2 .5-3 .5c-1.4 0-2.4-.9-2.4-2.3 0-2.3 2.5-4.5 5.4-4.5Z\"/>", "sun": "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4\"/>", "scarf": "<path d=\"M5 8c2 1.5 4.5 2 7 2s5-.5 7-2v2.2c-2 1.5-4.5 2-7 2s-5-.5-7-2Z\"/><path d=\"M14 12.1V20l1.5-1 1.5 1v-8.5\"/>", "leaf": "<path d=\"M5 19c0-8 5-13 14-14 0 9-5 14-13 14\"/><path d=\"M5 19l8-8\"/>", "cat": "<path d=\"M5 19.5V12L4.2 5l4.3 3h7l4.3-3-.8 7v7.5Z\"/><path d=\"M9.5 13v.1M14.5 13v.1M11 16h2\"/>", "help": "<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M9.6 9.5a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2-2.4 3.5M12 17v.1\"/>", "water": "<path d=\"M12 3.5s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11Z\"/>", "cake": "<path d=\"M4 20h16M5 20v-6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v6\"/><path d=\"M5 15.5c1.2 1 2.3 1 3.5 0s2.3-1 3.5 0 2.3 1 3.5 0 2.3-1 3.5 0M12 12V9\"/><path d=\"M12 6.6c.8-.8.8-1.7 0-2.6-.8.9-.8 1.8 0 2.6Z\"/>", "card": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"3\"/><path d=\"M3 10h18M7 14.5h4\"/>", "x": "<path d=\"M6 6l12 12M18 6 6 18\"/>", "faceHappy": "<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M8.3 13a4 4 0 0 0 7.4 0Z\"/><path d=\"M9 9.3v.6M15 9.3v.6\"/>", "faceOk": "<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M9.3 14a3.2 3.2 0 0 0 5.4 0\"/><path d=\"M9 9.5v.6M15 9.5v.6\"/>", "emergency": "<path d=\"M12 3.6 21 19.4H3L12 3.6Z\"/><path d=\"M12 10v4M12 16.6v.1\"/>", "flame": "<path d=\"M12 21a6 6 0 0 0 6-6c0-4.1-3.4-6.4-5-9.7-.7 2.2-2 3.3-3.3 4.3C8 11 6 12.4 6 15a6 6 0 0 0 6 6Z\"/><path d=\"M12 21a2.7 2.7 0 0 0 2.7-2.7c0-1.6-1.2-2.6-2.7-4.3-1.5 1.7-2.7 2.7-2.7 4.3A2.7 2.7 0 0 0 12 21Z\"/>", "lock": "<rect x=\"5\" y=\"10.5\" width=\"14\" height=\"10\" rx=\"2.5\"/><path d=\"M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5M12 14.5v2\"/>", "med": "<rect x=\"3.5\" y=\"8.5\" width=\"17\" height=\"7\" rx=\"3.5\" transform=\"rotate(-30 12 12)\"/><path d=\"m10 6.8 4.5 8.4\"/>", "walk": "<path d=\"M13 4.5a1.4 1.4 0 1 0 0-.1Z\"/><path d=\"M11 21l1.5-5-2.5-2.5.8-4.5 3.2 2 2.5 1\"/><path d=\"m10.8 9-2.6 1.6L7 14\"/><path d=\"m14 16 2 5\"/>", "vaccine": "<path d=\"M14.6 3.9 20 9.3M17.6 6.9 9.9 14.6a2 2 0 0 0-.5.9l-.8 3 3-.8a2 2 0 0 0 .9-.5l7.7-7.7\"/><path d=\"M4.2 19.8 7 17M12.4 12.1l1.8 1.8M14.8 9.7l1.8 1.8\"/>", "urine": "<path d=\"M12 4.5s4.5 5 4.5 8.3a4.5 4.5 0 0 1-9 0C7.5 9.5 12 4.5 12 4.5Z\"/><path d=\"M8 20h8\"/>", "settings": "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M19.4 14.5a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1v.3a2 2 0 1 1-4 0v-.2a1.6 1.6 0 0 0-2.8-1.1l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3.5 13h-.3a2 2 0 1 1 0-4h.2A1.6 1.6 0 0 0 4.6 6.2l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 10 2.5v-.3a2 2 0 1 1 4 0v.2a1.6 1.6 0 0 0 2.8 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7h.3a2 2 0 1 1 0 4h-.2a1.6 1.6 0 0 0-1.4 1.5Z\"/>", "pin": "<path d=\"M12 21.2v-6.4\"/><path d=\"M8.2 3.6h7.6l-1 5.6 2.4 2.6v2.6H6.8v-2.6l2.4-2.6-1-5.6Z\"/>", "ingest": "<path d=\"M12 3.6 21 19.4H3L12 3.6Z\"/><path d=\"M12 10v4M12 16.6v.1\"/>", "clock": "<circle cx=\"12\" cy=\"12\" r=\"8.4\"/><path d=\"M12 7.3V12l3.1 2\"/>", "chart": "<path d=\"M4 20V4\"/><path d=\"M4 20h16\"/><path d=\"m7.5 15 3.5-4 3 2.5L19 7\"/>", "groom": "<path d=\"M7 3v8M11 3v8M15 3v8\"/><path d=\"M5 11h14v3a5 5 0 0 1-5 5h-4a5 5 0 0 1-5-5v-3Z\"/>"};
 function draw(){document.querySelectorAll('.ic[data-i]:not([data-drawn])').forEach(function(el){var d=L[el.dataset.i];if(!d)return;el.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';el.setAttribute('data-drawn','1')})}
 draw();window.drawIcons=draw;new MutationObserver(draw).observe(document.body,{childList:true,subtree:true});})();
 </script><script>
@@ -764,6 +816,7 @@ function show(id,push){
   tabs.forEach((b,i)=>b.classList.toggle('cur',tabMap[i]===id));
   document.querySelector('#plus').classList.remove('open'); document.getElementById('sheet').classList.remove('on'); document.getElementById('scrim').classList.remove('on');
   const sc=document.querySelector('#v-'+id+' .screen'); if(sc) sc.scrollTop=0;
+  if(id==='whist'&&window.openWhist) window.openWhist();
   if(id==='em'){ setTimeout(window.fitSlides,0); document.querySelectorAll('.confetti,#stamp').forEach(x=>x.classList.remove('go')); document.getElementById('track').scrollLeft=0; }
   try{ history.replaceState(null,'','#'+id) }catch(e){}
 }
@@ -781,7 +834,7 @@ document.addEventListener('click',e=>{
   if(t.closest('#v-memo')&&t.matches('[aria-label="閉じる"]')){ hist.length=0; toast('問診メモを保存しました'); return show('home',false) }
   if(t.matches('[data-back],.x,[aria-label="閉じる"]')) return back();
   if(t.matches('.vet .foot button')) return toast(t.textContent.trim()==='コピー'?'メモをコピーしました（見本）':'共有の画面を開きます（見本）');
-  if(t.matches('.tile')){ const h=t.textContent; if(h.includes('体重')) return show('weight'); if(h.includes('シール')) return show('logs'); if(h.includes('もしもカード')||h.includes('飼い方')) return show('pets'); if(h.includes('今日のお世話')) return document.getElementById('plus').click(); return; }
+  if(t.matches('.tile')){ const h=t.textContent; if(h.includes('体重')) return show('whist'); if(h.includes('シール')) return show('logs'); if(h.includes('もしもカード')||h.includes('飼い方')) return show('pets'); if(h.includes('今日のお世話')) return document.getElementById('plus').click(); return; }
   if(t.matches('.links div')) return toast('見本では省略しています');
 });
 let tt; function toast(m){ const el=document.getElementById('toast'); el.textContent=m; el.classList.add('on'); clearTimeout(tt); tt=setTimeout(()=>el.classList.remove('on'),1800) }
@@ -798,7 +851,7 @@ const mq=matchMedia('(prefers-color-scheme: dark)');
 function dk(){ const d=mq.matches||document.documentElement.dataset.theme==='dark'; document.getElementById('v-em').classList.toggle('dark',d); document.querySelector('#v-em .em-screen').classList.toggle('dark',d); document.querySelector('#v-em .dock').classList.toggle('dk',d) }
 dk(); mq.addEventListener&&mq.addEventListener('change',dk);
 /* 記録画面のシールの日・行 */
-const h=(location.hash||'').slice(1); show(['home','logs','iv','pets','em','ai','weight','memo'].includes(h)?h:'home',false);
+const h=(location.hash||'').slice(1); show(['home','logs','iv','pets','em','ai','weight','memo','whist'].includes(h)?h:'home',false);
 }
 </script>
 <script>
@@ -816,6 +869,102 @@ const h=(location.hash||'').slice(1); show(['home','logs','iv','pets','em','ai',
   window.addEventListener('resize',fitSlides);
   document.addEventListener('toggle',function(e){ if(e.target.closest&&e.target.closest('.slide')) fitSlides() },true);
   setTimeout(fitSlides,300); if(document.fonts) document.fonts.ready.then(fitSlides);
+}
+</script>
+<script>
+/* 体重のあゆみ：線を走るようにたどり、出来事の地点で止まって知らせる */
+{
+const rnd=(i)=>{const x=Math.sin(i*12.9898+4.1)*43758.5453;return (x-Math.floor(x))-.5};
+const D=(y,m,d)=>new Date(y,m-1,d);
+const add=(dt,n)=>new Date(dt.getFullYear(),dt.getMonth(),dt.getDate()+n);
+const fmt=(dt,y)=>(y?dt.getFullYear()+'年':'')+(dt.getMonth()+1)+'月'+dt.getDate()+'日';
+const TODAY=D(2026,12,7);
+function build(){
+  const all=[],year=[],month=[];
+  for(let i=0;i<36;i++){let kg=3.3-2.2*Math.exp(-i/3)+.003*i+rnd(i)*.05; if(i===18)kg-=.24; if(i===19)kg-=.1; all.push([new Date(2023,11+i,20),kg])}
+  all.push([TODAY,3.42]);
+  for(let k=0;k<=52;k++){let kg=3.3+.11*(k/52)+.025*Math.sin(k/3)+rnd(k+90)*.03; if(k>=34&&k<=36)kg-=.12*(1-Math.abs(k-35)/2); year.push([add(D(2025,12,7),k*7),kg])}
+  year[52][1]=3.42;
+  for(let d=0;d<=30;d++){month.push([add(D(2026,11,7),d),3.36+.06*(d/30)+rnd(d+300)*.025])}
+  month[30][1]=3.42;
+  return {
+    month:{pts:month,y:false,ev:[{d:D(2026,11,20),i:'groom',t:'トリミングでさっぱり'},{d:TODAY,i:'star',t:'今日の体重',k:'now'}]},
+    year:{pts:year,y:false,ev:[{d:D(2026,5,12),i:'vaccine',t:'狂犬病の予防注射',k:'vet'},{d:D(2026,8,3),i:'hospital',t:'暑さで食欲が落ちて、動物病院へ',k:'vet'},{d:D(2026,10,15),i:'cake',t:'3歳になりました！',k:'big'},{d:D(2026,11,20),i:'groom',t:'トリミングでさっぱり'},{d:TODAY,i:'star',t:'今日の体重',k:'now'}]},
+    all:{pts:all,y:true,ev:[{d:D(2023,12,20),i:'home',t:'うちに来た日'},{d:D(2024,2,14),i:'vaccine',t:'はじめてのワクチン',k:'vet'},{d:D(2024,10,15),i:'cake',t:'1歳になりました！',k:'big'},{d:D(2025,6,20),i:'hospital',t:'おなかの調子をくずして、動物病院へ',k:'vet'},{d:D(2025,10,15),i:'cake',t:'2歳になりました！',k:'big'},{d:D(2026,10,15),i:'cake',t:'3歳になりました！',k:'big'},{d:TODAY,i:'star',t:'今日の体重',k:'now'}]}
+  };
+}
+const DATA=build();
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fig=document.getElementById('whFig'), svg=document.getElementById('whSvg');
+const $=id=>document.getElementById(id);
+let cur='year', geo=null, raf=0, prog=0, lastEv=-1;
+function kgAt(set,dt){const p=set.pts;for(let i=1;i<p.length;i++){if(p[i][0]>=dt){const a=p[i-1],b=p[i];const f=(dt-a[0])/((b[0]-a[0])||1);return a[1]+(b[1]-a[1])*f}}return p[p.length-1][1]}
+function draw(){
+  const set=DATA[cur], W=fig.clientWidth, H=fig.clientHeight; if(!W) return;
+  const L=34,R=12,T=80,B=24, t0=+set.pts[0][0], t1=+set.pts[set.pts.length-1][0];
+  const ks=set.pts.map(p=>p[1]); let lo=Math.min(...ks), hi=Math.max(...ks); const pad=(hi-lo)*.15||.1; lo-=pad; hi+=pad;
+  const X=t=>L+(W-L-R)*((t-t0)/(t1-t0)), Y=k=>T+(H-T-B)*(1-(k-lo)/(hi-lo));
+  const P=set.pts.map(p=>[X(+p[0]),Y(p[1])]);
+  let d='M'+P[0][0].toFixed(1)+' '+P[0][1].toFixed(1);
+  for(let i=0;i<P.length-1;i++){const p0=P[i-1]||P[i],p1=P[i],p2=P[i+1],p3=P[i+2]||p2;
+    d+=' C'+(p1[0]+(p2[0]-p0[0])/6).toFixed(1)+' '+(p1[1]+(p2[1]-p0[1])/6).toFixed(1)+' '+(p2[0]-(p3[0]-p1[0])/6).toFixed(1)+' '+(p2[1]-(p3[1]-p1[1])/6).toFixed(1)+' '+p2[0].toFixed(1)+' '+p2[1].toFixed(1)}
+  const ticks=[lo+pad,(lo+hi)/2,hi-pad];
+  const xl=[set.pts[0][0],set.pts[Math.floor(set.pts.length/2)][0],set.pts[set.pts.length-1][0]];
+  svg.innerHTML='<defs><linearGradient id="whG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7A59" stop-opacity=".28"/><stop offset="1" stop-color="#FF7A59" stop-opacity="0"/></linearGradient><clipPath id="whClip"><rect id="whClipR" x="0" y="0" width="0" height="'+H+'"/></clipPath></defs>'+
+    ticks.map(k=>'<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(k)+'" y2="'+Y(k)+'" stroke="#EFE7D6" stroke-dasharray="3 5"/><text x="'+(L-6)+'" y="'+(Y(k)+4)+'" text-anchor="end" font-size="10" fill="#8A8475">'+k.toFixed(1)+'</text>').join('')+
+    xl.map((dt,i)=>'<text x="'+X(+dt)+'" y="'+(H-6)+'" text-anchor="'+['start','middle','end'][i]+'" font-size="10" fill="#8A8475">'+(set.y?dt.getFullYear()+'/'+(dt.getMonth()+1):(dt.getMonth()+1)+'/'+dt.getDate())+'</text>').join('')+
+    '<path d="'+d+'" fill="none" stroke="#E9DFCC" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 7"/>'+
+    '<path d="'+d+' L'+P[P.length-1][0]+' '+(H-B)+' L'+P[0][0]+' '+(H-B)+'Z" fill="url(#whG)" clip-path="url(#whClip)"/>'+
+    '<path id="whPath" d="'+d+'" fill="none" stroke="#FF7A59" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>'+
+    '<circle id="whHalo" r="12" fill="#FF7A59" opacity=".18"/><circle id="whDot" r="6.5" fill="#fff" stroke="#E85D3D" stroke-width="3.5"/>';
+  fig.querySelectorAll('.wmk').forEach(m=>m.remove());
+  const path=svg.querySelector('#whPath'), len=path.getTotalLength();
+  let px=-99,lv=0;const evs=set.ev.map((e,i)=>{const x=X(+e.d),y=Y(kgAt(set,e.d));lv=(x-px<30)?lv+1:0;px=x;const m=document.createElement('div');m.className='wmk'+(e.k?' '+e.k:'');m.style.left=x+'px';m.style.top=Math.max(36,y-lv*32)+"px";m.innerHTML='<i class="ic" data-i="'+e.i+'"></i>';m.title=e.t;m.onclick=()=>jump(i);fig.appendChild(m);return {x,m,e}});
+  geo={set,path,len,X,t0,t1,W,L,R,evs,lenAtX:x=>{let a=0,b=len;for(let k=0;k<22;k++){const mid=(a+b)/2;(path.getPointAtLength(mid).x<x)?a=mid:b=mid}return b}};
+  path.style.strokeDasharray=len; 
+  list(); paint(prog);
+}
+function paint(f){
+  if(!geo) return; prog=f; const {path,len,evs,set,X,t0,t1,W,L,R}=geo;
+  const l=len*f, pt=path.getPointAtLength(l);
+  path.style.strokeDashoffset=len-l;
+  $('whClipR').setAttribute('width',pt.x);
+  ['whDot','whHalo'].forEach(id=>{$(id).setAttribute('cx',pt.x);$(id).setAttribute('cy',pt.y)});
+  $('whBar').style.width=(f*100)+'%';
+  const dt=new Date(t0+(t1-t0)*((pt.x-L)/(W-L-R)));
+  $('whKg').textContent=kgAt(set,dt).toFixed(2);
+  let last=-1; evs.forEach((v,i)=>{const on=pt.x>=v.x-1; v.m.classList.toggle('on',on); if(on) last=i});
+  document.querySelectorAll('#whList li').forEach((li,i)=>{li.classList.toggle('on',i<=last);li.classList.toggle('cur',i===last)});
+  if(last!==lastEv){ lastEv=last; const e=last>=0?set.ev[last]:null;
+    $('whDate').textContent=e?fmt(e.d,true):fmt(set.pts[0][0],true)+'から';
+    $('whText').textContent=e?e.t:'ここからスタート';
+    const b=$('whBub'); b.innerHTML='<i class="ic" data-i="'+(e?e.i:'paw')+'"></i>'; b.classList.remove('pop'); void b.offsetWidth; if(e) b.classList.add('pop');
+  }
+  if(lastEv<0) $('whDate').textContent=fmt(dt,true);
+}
+function play(){
+  cancelAnimationFrame(raf); lastEv=-2;
+  if(reduce){ paint(1); return }
+  const dur={month:2200,year:3600,all:4600}[cur]; let st=null;
+  /* 出来事の地点では少しゆっくり（走っていて、見どころで速度を落とす感じ） */
+  const stops=geo.evs.map(v=>geo.lenAtX(v.x)/geo.len);
+  function speed(f){let s=1;stops.forEach(sf=>{const dd=Math.abs(f-sf);if(dd<.025)s=Math.min(s,.25+dd*30)});return s}
+  let f=0, tPrev=null;
+  function step(t){ if(tPrev===null) tPrev=t; const dt=t-tPrev; tPrev=t; f=Math.min(1,f+dt/dur*speed(f)); paint(f); if(f<1) raf=requestAnimationFrame(step) }
+  paint(0); raf=requestAnimationFrame(step);
+}
+function jump(i){ cancelAnimationFrame(raf); paint(geo.lenAtX(geo.evs[i].x)/geo.len) }
+function list(){
+  const set=DATA[cur];
+  $('whList').innerHTML=set.ev.map((e,i)=>'<li data-j="'+i+'"><i class="ic" data-i="'+e.i+'"></i><div><b>'+e.t+'</b><small>'+fmt(e.d,true)+'</small></div><span class="w">'+kgAt(set,e.d).toFixed(2)+'kg</span></li>').join('');
+  $('whList').querySelectorAll('li').forEach(li=>li.onclick=()=>jump(+li.dataset.j));
+  const a=set.pts[0][1], z=set.pts[set.pts.length-1][1], dv=z-a;
+  $('whSum').innerHTML='<div><b>'+a.toFixed(2)+'</b><small>'+(set.y?'うちに来たとき':'はじめ')+'</small></div><div><b>'+z.toFixed(2)+'</b><small>いま</small></div><div><b style="color:var(--brand)">'+(dv>=0?'+':'')+dv.toFixed(2)+'</b><small>この期間の変化</small></div>';
+}
+$('whSeg').querySelectorAll('button').forEach(b=>b.onclick=()=>{ $('whSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); cur=b.dataset.p; prog=0; draw(); play() });
+$('whPlay').onclick=play;
+const ro=new ResizeObserver(()=>{ if(document.getElementById('v-whist').classList.contains('on')) draw() }); ro.observe(fig);
+window.openWhist=function(){ prog=0; setTimeout(()=>{ draw(); play() },60) };
 }
 </script>
 </body>
