@@ -9,7 +9,7 @@
   function catIcon(cat) { return I ? I.forCat(cat) : ''; }
   /* 絵文字のかわりに使う単色アイコン（v1.26） */
   function ic(name, cls) { return I ? I.svg(name, cls) : ''; }
-  const APP_VERSION = '1.32.0';
+  const APP_VERSION = '1.33.0';
   const RESEARCH_TERMS_V = 1; // 研究・開発への協力の説明文の版。文を変えたら上げる（同意はやり直し）
   const STORAGE_KEY = 'pawcare.v1';
 
@@ -3432,7 +3432,7 @@
    * ・札（エンタイトルメント）は控え。切れても無料の機能と命に関わる機能は必ず使える。
    * ============================================================ */
   const AC = window.PAWCARE_ACCOUNT;
-  /* サーバー（api.kotopost.jp）を用意するまで、ログイン・AI・クラウドバックアップは「準備中」と出す（ADR-037）。
+  /* サーバー（api.kotopost.jp）を用意するまで、ログイン・AI・クラウドバックアップは「準備中」と出す（ADR-038）。
    * 用意できたら下の false を true にするだけで、元の画面に戻る。
    * 画面のテストでは window.PAWCARE_SERVER_READY = true を先に入れて、サーバーありの動きも確かめる。 */
   const SERVER_READY = false || window.PAWCARE_SERVER_READY === true;
