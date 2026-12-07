@@ -1,6 +1,6 @@
 ---
 name: concept-planner
-description: PAWCAREの事業・プロダクトコンセプトを考案し、オーナーとすり合わせるための案を出す担当。新しい方向性の検討、機能の優先順位づけ、ターゲットや価値提案の見直しを頼むときに使う。
+description: 【休止中・2026-12-06 strategy-lead に統合。呼ばずに strategy-lead を使う】PAWCAREの事業・プロダクトコンセプトを考案し、オーナーとすり合わせるための案を出す担当。新しい方向性の検討、機能の優先順位づけ、ターゲットや価値提案の見直しを頼むときに使う。
 tools: Read, Glob, Grep, Write, WebSearch, WebFetch
 ---
 

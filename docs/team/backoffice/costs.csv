@@ -1,0 +1,30 @@
+﻿区分,項目,金額,通貨,単位,支払い先,更新日・支払いの時期,必須か,いつから要るか,出典URL,調べた日,メモ
+訂正,【前回版からの訂正】この行は説明用（2026-12-06 作り直し）,,,,,,,,,2026-12-06,前回は古いブランチ（v1.11.2）を見ていた。main（v1.31.0・公開中）に合わせ、ドメインの登録先（お名前.com）・AIの窓口（Cloudflare Workers＋D1）・メール（Resend）・既定のAI（Haiku 5.5）・問い合わせ先（Gmail）を事実に直した。Open-Meteo・Google Workspace・名刺は今の計画にないので外した
+ドメイン,kotopost.jp の更新料,3124,JPY,年額（税込）,GMOインターネットグループ（お名前.com）,2027-11-30（自動更新あり）,必須,公開中,https://www.onamae.com/service/d-renew/price.html,2026-12-06,金額と期限は docs/DECISIONS.md ADR-020 追記と docs/HANDOFF.md の記録（EPが取得時に見た表示）。公式ページは登録時期で金額が違うとの案内があり、お名前.com Navi で要確認。Whois公開代行は無料で付いている
+ドメイン,DNS（いまの名前の管理）,0,JPY,なし,お名前.com（dnsv.jp）,なし,必須,公開中,,2026-12-06,2026-12-06 に調べたネームサーバーは 01〜04.dnsv.jp（お名前.com）。docs/billing/SETUP.md ではCloudflareへ移す手順（無料）
+公開（ホスティング）,GitHub Free ＋ GitHub Pages,0,USD,月額,GitHub,なし,必須,公開中,https://github.com/pricing,2026-12-06,無料プランのPagesは公開リポジトリが条件（ソースは誰でも見られる）。HTTPSの証明書も無料（期限 2027-02-18・自動更新：docs/team/ops/runbook.md）
+公開（ホスティング）,Google Fonts（丸ゴシックの文字）,0,JPY,なし,Google,なし,使っている,公開中,,2026-12-06,料金はかからないが、開くたびに利用者のIPアドレスなどがGoogleに渡る（ADR-023・設定画面に記載済み）
+サーバー,Cloudflare Workers（無料プラン）＝ api.kotopost.jp,0,USD,月額,Cloudflare,なし,必須（AI・クラウドバックアップ・課金を出すなら）,サーバー公開時,https://developers.cloudflare.com/workers/platform/pricing/,2026-12-06,1日10万リクエスト・1回のCPU時間10ミリ秒まで。2026-12-06時点で api.kotopost.jp は未公開（つながらない）
+サーバー,Cloudflare Workers（有料プラン）,5,USD,月額（最低料金）,Cloudflare,毎月,任意,無料枠を超えたら,https://developers.cloudflare.com/workers/platform/pricing/,2026-12-06,月1000万リクエスト込み。仮説：1ドル160円で約800円/月
+サーバー,Cloudflare D1（データベース・無料枠）,0,USD,月額,Cloudflare,なし,必須（サーバーを出すなら）,サーバー公開時,https://developers.cloudflare.com/d1/platform/pricing/,2026-12-06,無料：保存5GB・書き込み1日10万行・読み込み1日500万行。上限を超えると翌日（日本時間9時）まで止まる。暗号化バックアップは1人最大700KB（server/src/backup.js）なので、仮説：約7000人分で5GBに近づく
+サーバー,Cloudflare D1（有料プランの超過分）,0.75,USD,1GBあたり月額（5GB超の保存）,Cloudflare,毎月,任意,5GBを超えたら,https://developers.cloudflare.com/d1/platform/pricing/,2026-12-06,Workers有料プラン（月5ドル）に入っている前提
+メール送信,Resend（ログイン用メール・無料プラン）,0,USD,月額,Resend,なし,必須（ログインを出すなら）,サーバー公開時,https://resend.com/pricing,2026-12-06,月3000通・1日100通まで。仮説：1日100回を超えるログインがあるとその日は送れなくなる
+メール送信,Resend（Pro）,20,USD,月額,Resend,毎月,任意,1日100通を超えそうなら,https://resend.com/pricing,2026-12-06,月5万通。仮説：約3200円/月
+AIのAPI,Claude Haiku 5.5（いまの設定 AI_MODEL）,入力0.10／出力0.50,USD,従量（100万トークンあたり・10万トークン以下の場合）,Anthropic,毎月（使った分）・前払いは最低5ドル,必須（AIを出すなら）,サーバー公開時,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-06,無料枠なし。仮説：1回＝入力約1万トークン（抜粋8000文字＋指示）＋出力最大700トークンで約0.00135ドル＝約0.2円（1ドル160円）。上限まで使っても 無料5回≒1円／プロ300回≒65円。ADR-033の「1回約0.08円」は平均的な場合とみられる
+AIのAPI,参考：Claude Sonnet 5.5（質を上げる場合）,入力2／出力10,USD,従量（100万トークンあたり）,Anthropic,毎月（使った分）,選択肢,未定,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-06,Haikuの20倍。仮説：同じ条件で1回約4.3円・プロ300回で約1300円となり月480円を超える
+為替,為替の目安（この表の円換算）,160,JPY,1ドルあたり,なし,なし,参考,なし,https://www.boj.or.jp/en/statistics/market/forex/fxdaily/fxlist/fx261203.pdf,2026-12-06,日本銀行 2026-12-03 17時 160.83円（事業計画担当の調べ）を丸めた
+決済手数料,Stripe カード決済,3.6%,JPY,1回の決済ごと,Stripe Japan,売上から差し引き,必須（有料プランを売るなら）,有料プラン開始時,https://stripe.com/jp/pricing,2026-12-06,初期費用・月額なし。通貨の両替が要るときは＋2%。カスタムドメインのCheckoutは月10ドル（使わない前提）
+決済手数料,Stripe Billing（月額・年額の自動更新）,0.7%,JPY,サブスク売上に対して,Stripe Japan,売上から差し引き,必須（有料プランを売るなら）,有料プラン開始時,https://stripe.com/jp/pricing,2026-12-06,カード3.6%と合わせて約4.3%。月480円で約21円・年4800円で約206円
+決済手数料,Stripe チャージバック（不正利用の申し立て）,1500,JPY,1件ごと,Stripe Japan,発生時,発生時のみ,有料プラン開始時,,2026-12-06,docs/billing/ARCHITECTURE.md の記載。公式ページでは今回確認できず（仮説）
+クラウドファンディング,CAMPFIRE（All-or-Nothing）,12%＋決済5%＋税,JPY,集まった金額に対して,CAMPFIRE,終了後の入金時に差し引き,任意,クラファン時,,2026-12-06,docs/HANDOFF.md の記載。公式の手数料ページは今回確認できず（仮説）。開始前に公式で再確認
+問い合わせ窓口,Gmail（kotopost.jp@gmail.com）,0,JPY,なし,Google,なし,使っている,公開中,,2026-12-06,js/pages.js の連絡先。2段階認証済み（HANDOFF）
+アプリストア,App Store / Google Play の登録,0,JPY,なし,なし,なし,不要,なし,,2026-12-06,PWAなのでストアの登録料はかからない
+名前を守る,商標の出願（ことぽすと）,3400＋8600×区分数,JPY,1回,特許庁,出願時,任意,クラファン前に要否を決める,https://www.jpo.go.jp/system/process/tesuryo/hyou.html,2026-12-06,公式ページは自動取得できず（403）。数字は検索結果の要約なのでEPがページで再確認。先に J-PlatPat（無料）で同じ名前がないか調べる（ADR-020で未実施）
+名前を守る,商標の登録料（10年分）,32900×区分数,JPY,10年ごと,特許庁,登録時,任意,未定,https://www.jpo.go.jp/system/process/tesuryo/hyou.html,2026-12-06,仮説：2023年時点の資料の数字。現在の額は要確認
+住所,特定商取引法の表記用の住所・電話（バーチャルオフィス等）,1000〜3000,JPY,月額,未定,毎月,任意（自宅を出したくない場合）,有料プラン開始前,,2026-12-06,docs/billing/SETUP.md の目安。公式未確認（仮説）。その住所で表記してよいかは要確認（弁護士）
+専門家,弁護士（規約・ポリシー・特商法表記・研究同意の確認）,100000,JPY,1回,未定,依頼時,必須（正式公開・有料化の前）,有料プラン開始前,,2026-12-06,仮説：事業計画（docs/team/plan/2026-12-06-kpi-and-forecast.md）の仮置き「法務・税務10万円」を使用。見積もりを取る
+専門家,税理士（開業・消費税・海外サービスの扱い）,要確認,JPY,1回または月額,未定,依頼時,推奨,最初の売上の前,,2026-12-06,仮説：未調査。上の10万円に含めるかは見積もり次第
+専門家,獣医師の監修（外平先生）,要確認,JPY,要確認,外平先生,要確認,要確認,未定,,2026-12-06,緊急時の文章は監修済み（ADR-034）。謝礼の有無・金額は未決定（事業計画は仮置き月2万円）
+物販,首輪用QRタグ（実物）・健康手帳の製本版,要確認,JPY,1回（仕入れ）,未定,注文ごと,任意,物販開始時,,2026-12-06,仮説：未調査
+手続き,開業届（個人事業の開業届出書）,0,JPY,1回,税務署,開業時,要確認（税理士に確認）,最初の売上の前,https://www.nta.go.jp/taxes/tetsuzuki/shinsei/annai/shinkoku/annai/04.htm,2026-12-06,提出は無料。時期・青色申告もあわせて税理士に確認
+使っていない,Firebase / Supabase,0,JPY,なし,なし,なし,不要,なし,,2026-12-06,HANDOFFのFirebase案と事業計画のSupabase Pro（月約4000円）は、ADR-032/033 で Cloudflare Workers＋D1 に決まったため不要。事業計画の費用の差し替えが必要
