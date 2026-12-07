@@ -431,12 +431,16 @@ body{font-family:var(--font);color:var(--text);background:#2A3B33;padding:28px 1
 .wh-card{background:#fff;border-radius:24px;padding:12px 10px 8px;box-shadow:0 1px 0 var(--line);margin-bottom:10px}
 .fig{position:relative;height:250px}
 .fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.wmk{position:absolute;width:28px;height:28px;margin:-36px 0 0 -14px;border-radius:50%;background:#fff;display:grid;place-items:center;color:var(--muted);box-shadow:0 0 0 2px var(--line);transform:scale(.6);opacity:.55;transition:all .35s var(--spring);pointer-events:auto;cursor:pointer}
+.wmk{position:absolute;width:28px;height:28px;margin:-36px 0 0 -14px;border-radius:50%;background:#fff;display:grid;place-items:center;color:var(--muted);box-shadow:0 0 0 2px var(--line);transform:scale(.2) translateY(14px);opacity:0;transition:all .35s var(--spring);pointer-events:auto;cursor:pointer}
 .wmk .ic{width:16px;height:16px}
 .wmk::after{content:"";position:absolute;left:50%;top:28px;width:2px;height:6px;margin-left:-1px;background:var(--line)}
 .wmk.on{transform:scale(1);opacity:1;color:#fff;background:var(--coral);box-shadow:0 4px 10px rgba(232,93,61,.35)}
 .wmk.on.big{background:var(--sun)}
 .wmk.on.vet{background:var(--sky)}
+.wtag{position:absolute;margin:-13px 0 0 14px;height:26px;padding:0 8px;border-radius:8px;background:var(--text);color:#fff;font-size:.78rem;font-weight:900;line-height:26px;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none;z-index:2}
+.wtag::before{content:"";position:absolute;left:-5px;top:50%;margin-top:-5px;border:5px solid transparent;border-left:0;border-right-color:var(--text)}
+.wtag.left{margin-left:0;transform:translateX(calc(-100% - 14px))}
+.wtag.left::before{left:auto;right:-5px;border-right:0;border-left:5px solid var(--text);border-top-color:transparent;border-bottom-color:transparent}
 .wh-ctrl{display:flex;align-items:center;gap:8px;padding:4px 6px 2px}
 .wh-ctrl button{border:0;font:inherit;font-weight:900;font-size:.82rem;height:36px;padding:0 14px;border-radius:12px;background:var(--brand-soft);color:var(--brand);display:flex;align-items:center;gap:6px;cursor:pointer}
 .wh-ctrl .bar{flex:1;height:6px;border-radius:6px;background:var(--sand);overflow:hidden}
@@ -913,11 +917,12 @@ function draw(){
   svg.innerHTML='<defs><linearGradient id="whG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7A59" stop-opacity=".28"/><stop offset="1" stop-color="#FF7A59" stop-opacity="0"/></linearGradient><clipPath id="whClip"><rect id="whClipR" x="0" y="0" width="0" height="'+H+'"/></clipPath></defs>'+
     ticks.map(k=>'<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(k)+'" y2="'+Y(k)+'" stroke="#EFE7D6" stroke-dasharray="3 5"/><text x="'+(L-6)+'" y="'+(Y(k)+4)+'" text-anchor="end" font-size="10" fill="#8A8475">'+k.toFixed(1)+'</text>').join('')+
     xl.map((dt,i)=>'<text x="'+X(+dt)+'" y="'+(H-6)+'" text-anchor="'+['start','middle','end'][i]+'" font-size="10" fill="#8A8475">'+(set.y?dt.getFullYear()+'/'+(dt.getMonth()+1):(dt.getMonth()+1)+'/'+dt.getDate())+'</text>').join('')+
-    '<path d="'+d+'" fill="none" stroke="#E9DFCC" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 7"/>'+
+    '<line id="whHL" x1="'+L+'" x2="'+L+'" y1="0" y2="0" stroke="#E85D3D" stroke-width="1.2" stroke-dasharray="3 4" opacity=".6"/>'+
     '<path d="'+d+' L'+P[P.length-1][0]+' '+(H-B)+' L'+P[0][0]+' '+(H-B)+'Z" fill="url(#whG)" clip-path="url(#whClip)"/>'+
     '<path id="whPath" d="'+d+'" fill="none" stroke="#FF7A59" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>'+
     '<circle id="whHalo" r="12" fill="#FF7A59" opacity=".18"/><circle id="whDot" r="6.5" fill="#fff" stroke="#E85D3D" stroke-width="3.5"/>';
-  fig.querySelectorAll('.wmk').forEach(m=>m.remove());
+  fig.querySelectorAll('.wmk,.wtag').forEach(m=>m.remove());
+  const tag=document.createElement('div'); tag.className='wtag'; tag.id='whTag'; fig.appendChild(tag);
   const path=svg.querySelector('#whPath'), len=path.getTotalLength();
   let px=-99,lv=0;const evs=set.ev.map((e,i)=>{const x=X(+e.d),y=Y(kgAt(set,e.d));lv=(x-px<30)?lv+1:0;px=x;const m=document.createElement('div');m.className='wmk'+(e.k?' '+e.k:'');m.style.left=x+'px';m.style.top=Math.max(36,y-lv*32)+"px";m.innerHTML='<i class="ic" data-i="'+e.i+'"></i>';m.title=e.t;m.onclick=()=>jump(i);fig.appendChild(m);return {x,m,e}});
   geo={set,path,len,X,t0,t1,W,L,R,evs,lenAtX:x=>{let a=0,b=len;for(let k=0;k<22;k++){const mid=(a+b)/2;(path.getPointAtLength(mid).x<x)?a=mid:b=mid}return b}};
@@ -930,9 +935,11 @@ function paint(f){
   path.style.strokeDashoffset=len-l;
   $('whClipR').setAttribute('width',pt.x);
   ['whDot','whHalo'].forEach(id=>{$(id).setAttribute('cx',pt.x);$(id).setAttribute('cy',pt.y)});
+  const hl=$('whHL'); hl.setAttribute('x2',pt.x); hl.setAttribute('y1',pt.y); hl.setAttribute('y2',pt.y);
+  const tg=$('whTag'); tg.style.left=pt.x+'px'; tg.style.top=pt.y+'px'; tg.classList.toggle('left',pt.x>W-70);
   $('whBar').style.width=(f*100)+'%';
   const dt=new Date(t0+(t1-t0)*((pt.x-L)/(W-L-R)));
-  $('whKg').textContent=kgAt(set,dt).toFixed(2);
+  const kgNow=kgAt(set,dt); $('whKg').textContent=kgNow.toFixed(2); $('whTag').textContent=kgNow.toFixed(2)+'kg';
   let last=-1; evs.forEach((v,i)=>{const on=pt.x>=v.x-1; v.m.classList.toggle('on',on); if(on) last=i});
   document.querySelectorAll('#whList li').forEach((li,i)=>{li.classList.toggle('on',i<=last);li.classList.toggle('cur',i===last)});
   if(last!==lastEv){ lastEv=last; const e=last>=0?set.ev[last]:null;
