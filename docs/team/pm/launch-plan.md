@@ -1,7 +1,7 @@
 # ことぽすと 正式公開までの工程表と公開判定チェックリスト
 
 - 作成：program-manager（2026-12-06 第2版）
-- 公開までは、このファイルを工程の正とする（docs/team/TEAM.md「リズム」）
+- 公開までは、このファイルを工程の正とする（docs/team/README.md）
 - 見たもの：`main`（v1.31.0、1934268、公開中と同じ）、CLAUDE.md、docs/HANDOFF.md、docs/team/README.md、docs/team/work-attitude.md、docs/DECISIONS.md（ADR-001〜036）、docs/tasks/、docs/legal・billing・ops・review、`git log --oneline -60`、9担当の最初の成果物（docs/team/ 以下）
 - 実物の確認（2026-12-06 午前 curl）：https://kotopost.jp/ は 200 で v1.31.0 を配信。旧アドレス github.io は kotopost.jp へ転送（301）。**https://api.kotopost.jp/ は名前が引けず、つながらない**
 
