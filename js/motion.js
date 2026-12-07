@@ -46,27 +46,28 @@
     setTimeout(function () { b.remove(); el.classList.remove('popped'); }, 900);
   }
 
-  /* 4. 紙吹雪：レベルアップや勲章など、がんばりを祝うときだけ */
-  function confetti() {
-    if (reduced()) return;
-    var colors = ['#1F5C46', '#FF7A59', '#3E7D63', '#FFC4B0', '#E85D3D', '#A7C8B5'];
-    document.querySelectorAll('.confetti').forEach(function (x) { x.remove(); });
+  /* 4. お祝い：紙吹雪をやめ、肉球のスタンプが「ポン」と押されて小さな丸がはじける（v2 2026-12-07） */
+  var PAW = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 13.2c2.9 0 5.6 2.1 5.6 4.4 0 1.4-1 2.3-2.5 2.3-1 0-1.9-.5-3.1-.5s-2.1.5-3.1.5c-1.5 0-2.5-.9-2.5-2.3 0-2.3 2.7-4.4 5.6-4.4Z"/><ellipse cx="5.4" cy="10.4" rx="1.7" ry="2.1"/><ellipse cx="9.2" cy="7.6" rx="1.8" ry="2.3"/><ellipse cx="14.8" cy="7.6" rx="1.8" ry="2.3"/><ellipse cx="18.6" cy="10.4" rx="1.7" ry="2.1"/></svg>';
+  function stamp(msg, big) {
+    document.querySelectorAll('.kp-stamp').forEach(function (x) { x.remove(); });
     var box = document.createElement('div');
-    box.className = 'confetti'; box.setAttribute('aria-hidden', 'true');
-    for (var i = 0; i < 32; i++) {
-      var p = document.createElement('i');
-      p.style.left = (Math.random() * 100) + 'vw';
-      p.style.background = colors[i % colors.length];
-      p.style.animationDelay = (Math.random() * 0.35) + 's';
-      p.style.animationDuration = (1.4 + Math.random() * 1.1) + 's';
-      p.style.setProperty('--x', ((Math.random() - 0.5) * 140) + 'px');
-      p.style.setProperty('--r', (Math.random() * 720 - 360) + 'deg');
-      if (i % 3 === 0) p.style.borderRadius = '50%';
-      box.appendChild(p);
+    box.className = 'confetti kp-stamp' + (big ? ' big' : '') + (reduced() ? ' still' : '');
+    box.setAttribute('aria-hidden', 'true');
+    var bits = '';
+    if (!reduced()) {
+      var colors = ['#FF7A59', '#F59E0B', '#3E7D63', '#5B9BD5', '#8B6FD6', '#E85D3D'];
+      for (var i = 0; i < 10; i++) {
+        var a = i / 10 * Math.PI * 2, r = 70 + (i % 3) * 14;
+        bits += '<i style="background:' + colors[i % colors.length] + ';--x:' + Math.round(Math.cos(a) * r) + 'px;--y:' + Math.round(Math.sin(a) * r) + 'px"></i>';
+      }
     }
+    box.innerHTML = '<div class="ks-paw">' + PAW + '</div>' + bits + (msg ? '<p class="ks-msg"></p>' : '');
+    if (msg) box.querySelector('.ks-msg').textContent = msg;
     document.body.appendChild(box);
-    setTimeout(function () { box.remove(); }, 3000);
+    setTimeout(function () { box.classList.add('out'); }, big ? 1700 : 1150);
+    setTimeout(function () { box.remove(); }, big ? 2000 : 1450);
   }
+  function confetti() { stamp('', true); }
 
   /* 5. くるくる→チェック：時間のかかる処理のあいだボタンを「処理中」に */
   function withLoading(el, promise) {
@@ -218,5 +219,5 @@
     }
   }
 
-  window.PAWCARE_MOTION = { silence: silence, hapticOn: function () { return true; }, sound: sound, haptic: haptic, shake: shake, pop: pop, confetti: confetti, withLoading: withLoading, sheetDrag: sheetDrag, closeSwipes: closeSwipes, enter: enter, reduced: reduced };
+  window.PAWCARE_MOTION = { silence: silence, hapticOn: function () { return true; }, sound: sound, haptic: haptic, shake: shake, pop: pop, confetti: confetti, stamp: stamp, withLoading: withLoading, sheetDrag: sheetDrag, closeSwipes: closeSwipes, enter: enter, reduced: reduced };
 })();

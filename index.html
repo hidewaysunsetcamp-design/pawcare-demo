@@ -27,6 +27,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/v2.css">
 </head>
 <body>
   <noscript>
@@ -66,7 +67,8 @@
       </span>
       <span class="logo-name">ことぽすと<small>KOTOPOST</small></span>
     </button>
-    <button type="button" class="header-emergency" data-nav="emergency" aria-label="緊急時の案内を開く">緊急時</button>
+    <button type="button" class="header-ai" data-nav="ai" aria-label="AIにたのむ"><span class="ico" data-icon="sparkle" aria-hidden="true"></span></button>
+    <button type="button" class="header-emergency" data-nav="emergency" aria-label="緊急時の案内を開く"><span class="ico" data-icon="emergency" aria-hidden="true"></span>緊急時</button>
     <button type="button" class="header-set" data-nav="settings" aria-label="設定を開く"><span class="ico" data-icon="settings" aria-hidden="true"></span></button>
   </header>
 
@@ -75,14 +77,12 @@
   <main id="app" class="app-main" aria-live="polite">
     <p class="loading">読み込み中…</p>
   </main>
-  <button type="button" id="fab" class="fab" data-action="quickSheet" aria-label="記録する" hidden><span aria-hidden="true">＋</span></button>
-
   <nav class="bottom-nav" aria-label="メインメニュー">
     <button type="button" data-nav="home"><span class="ico" data-icon="home" aria-hidden="true"></span><span>ホーム</span></button>
     <button type="button" data-nav="logs"><span class="ico" data-icon="logs" aria-hidden="true"></span><span>記録</span></button>
-    <button type="button" data-nav="interview"><span class="ico" data-icon="interview" aria-hidden="true"></span><span>問診</span></button>
+    <button type="button" id="fab" class="fab" data-action="quickSheet" aria-label="記録する"><span class="ico" data-icon="plus" aria-hidden="true"></span></button>
+    <button type="button" data-nav="interview"><span class="ico" data-icon="stetho" aria-hidden="true"></span><span>問診</span></button>
     <button type="button" data-nav="pets"><span class="ico" data-icon="pets" aria-hidden="true"></span><span>うちの子</span></button>
-    <button type="button" class="nav-em" data-nav="emergency"><span class="ico" data-icon="emergency" aria-hidden="true"></span><span>緊急</span></button>
   </nav>
 
   <div id="sheet" class="sheet" hidden>
@@ -91,7 +91,7 @@
       <div class="sheet-grab" aria-hidden="true"></div>
       <div class="sheet-head">
         <h2 id="sheetTitle"></h2>
-        <button type="button" class="icon-btn" data-close-sheet aria-label="閉じる">✕</button>
+        <button type="button" class="icon-btn" data-close-sheet aria-label="閉じる"><span class="ico" data-icon="x" aria-hidden="true"></span></button>
       </div>
       <div id="sheetBody" class="sheet-body"></div>
     </div>
@@ -100,8 +100,8 @@
   <div id="toast" class="toast" role="status" hidden></div>
 
   <script>
-    /* 画面が白く光らないよう、保存済みの設定を描画前に読む（標準は暗い配色） */
-    try { if (JSON.parse(localStorage.getItem('pawcare.v1') || '{}').settings.theme === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
+    /* 画面がちらつかないよう、保存済みの設定を描画前に読む（標準は明るい配色・v2） */
+    var kpDark = false; try { var kpS = JSON.parse(localStorage.getItem('pawcare.v1') || '{}').settings; kpDark = !!(kpS && kpS.themeV === 2 && kpS.theme === 'dark'); } catch (e) {} if (!kpDark) document.documentElement.dataset.theme = 'light';
   </script>
   <script src="js/vendor/qrcode.js"></script>
   <script src="js/data.js"></script>
@@ -114,6 +114,7 @@
   <script src="js/backup.js"></script>
   <script src="js/avatar.js"></script>
   <script src="js/motion.js"></script>
+  <script src="js/whist.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
