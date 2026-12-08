@@ -9,7 +9,7 @@
   function catIcon(cat) { return I ? I.forCat(cat) : ''; }
   /* 絵文字のかわりに使う単色アイコン（v1.26） */
   function ic(name, cls) { return I ? I.svg(name, cls) : ''; }
-  const APP_VERSION = '2.1.0';
+  const APP_VERSION = '2.2.0';
   const RESEARCH_TERMS_V = 1; // 研究・開発への協力の説明文の版。文を変えたら上げる（同意はやり直し）
   const STORAGE_KEY = 'pawcare.v1';
   const MS_ICONS = ['star', 'groom', 'paw', 'home', 'cake', 'sprout', 'car'];
@@ -362,6 +362,7 @@
     if (dockObserver) { dockObserver.disconnect(); dockObserver = null; }
     if (currentView === 'emergency') { setupEmergency(); return; }
     if (currentView === 'weight') setupWeight();
+    if (currentView === 'plans') setupPlans();
     const dock = document.getElementById('callDock'), top = document.querySelector('.call-first');
     if (dock && top && 'IntersectionObserver' in window) {
       dockObserver = new IntersectionObserver((es) => { dock.classList.toggle('show', !es[0].isIntersecting); });
@@ -3310,20 +3311,51 @@
       '<button type="button" class="btn primary block" data-action="acCheckout" data-plan="' + esc(plan) + '" data-period="' + esc(period) + '">この内容で申し込む</button>' +
       '<button type="button" class="btn ghost block" data-close-sheet>やめる</button>');
   }
-  /* プランの案内（v2.1）：3つのカードから1つを選ぶ（role="radiogroup" ＋ role="radio" ＋ aria-checked）。
-     選んだプランの中身と申し込みを下に出す。最初は今のプランが選ばれている。矢印キーでも選べる */
+  /* プランの案内（v2.2）：プランを横にめくるスライドで見せる。
+     上の「無料・プロ・ファミリー」は 1つを選ぶボタン（role="radiogroup" ＋ role="radio" ＋ aria-checked）で、
+     めくると選択が、選ぶとスライドが動く。申し込みは選んだプランのものだけ下に出す。最初は今のプラン */
   let planSel = '';
-  function plansHtml() {
+  function planIdx() {
     const cur = currentPlan();
-    const sel = PLANS.some((p) => p.id === planSel) ? planSel : (PLANS.some((p) => p.id === cur) ? cur : 'free');
-    const sp = PLANS.find((p) => p.id === sel);
+    const id = PLANS.some((p) => p.id === planSel) ? planSel : (PLANS.some((p) => p.id === cur) ? cur : 'free');
+    return Math.max(0, PLANS.findIndex((p) => p.id === id));
+  }
+  function plansHtml() {
+    const cur = currentPlan(), si = planIdx();
     const tagOf = (p) => (p.id === cur ? '<span class="tag ok">利用中</span>' : p.id === 'free' ? '' : '<span class="tag warn">準備中</span>');
-    return '<div class="plans plan-pick" role="radiogroup" aria-label="プランをえらぶ">' + PLANS.map((p) =>
-      '<button type="button" role="radio" aria-checked="' + (p.id === sel) + '" tabindex="' + (p.id === sel ? '0' : '-1') + '" class="plan-card plan plan-' + p.id + '" data-action="planPick" data-plan="' + p.id + '">' +
-        '<span class="ind" aria-hidden="true"></span><span class="pc-main"><span class="pc-head"><b>' + esc(p.name) + '</b>' + tagOf(p) + '</span>' +
-        '<span class="plan-price">' + esc(p.price) + '</span><small class="muted">' + esc(p.note) + '</small></span></button>').join('') + '</div>' +
-      '<section class="card plan-detail" aria-live="polite"><h2>' + esc(sp.name) + 'プランでできること</h2><ul class="plan-items">' + sp.items.map((i) => '<li>' + esc(i) + '</li>').join('') + '</ul>' + planBuyHtml(sp.id) + '</section>' +
+    return '<div class="plan-pick" role="radiogroup" aria-label="プランをえらぶ">' + PLANS.map((p, i) =>
+      '<button type="button" role="radio" aria-checked="' + (i === si) + '" tabindex="' + (i === si ? '0' : '-1') + '" aria-controls="plan-' + p.id + '" data-action="planPick" data-plan="' + p.id + '">' + esc(p.name) + '</button>').join('') + '</div>' +
+      '<div class="plan-track" id="planTrack" aria-label="プランの一覧（横にめくれます）">' + PLANS.map((p, i) =>
+        '<article class="plan-slide plan plan-' + p.id + '" id="plan-' + p.id + '" aria-label="' + (i + 1) + ' / ' + PLANS.length + '　' + esc(p.name) + 'プラン">' +
+        '<div class="pc-head"><h2>' + esc(p.name) + '</h2>' + tagOf(p) + '</div><p class="plan-price">' + esc(p.price) + '</p><p class="muted small">' + esc(p.note) + '</p>' +
+        '<ul class="plan-items">' + p.items.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></article>').join('') + '</div>' +
+      '<div class="plan-dots" aria-hidden="true">' + PLANS.map((p, i) => '<i class="' + (i === si ? 'on' : '') + '"></i>').join('') + '</div>' +
+      '<div id="planBuy" class="plan-buy" aria-live="polite">' + planBuyHtml(PLANS[si].id) + '</div>' +
       '<p class="notice-small">無料プランには広告（PRと表示）が出ます。広告の収益は、サーバーとAIの費用にあてています。有料プランでは広告を出しません。<br>プロ・ファミリーは準備中です（クラウドファンディングでの先行受付を予定しています）。価格は予定で、変わることがあります。<br>AIは病気の診断や治療の指示はしません。</p>';
+  }
+  /* 選んだプランを画面に反映（描き直さない：めくっている途中の位置がとばないように） */
+  function planShow(i, scroll) {
+    const tr = document.getElementById('planTrack'); if (!tr) return;
+    i = (i + PLANS.length) % PLANS.length; planSel = PLANS[i].id;
+    document.querySelectorAll('.plan-pick [role=radio]').forEach((b, k) => { b.setAttribute('aria-checked', k === i); b.tabIndex = k === i ? 0 : -1; });
+    document.querySelectorAll('.plan-dots i').forEach((d, k) => d.classList.toggle('on', k === i));
+    const buy = document.getElementById('planBuy'); if (buy) buy.innerHTML = planBuyHtml(planSel);
+    if (scroll) { const sl = tr.children[i]; tr.scrollTo({ left: sl.offsetLeft - tr.offsetLeft - (tr.clientWidth - sl.offsetWidth) / 2, behavior: window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
+  }
+  function setupPlans() {
+    const tr = document.getElementById('planTrack'); if (!tr) return;
+    const si = planIdx(), sl = tr.children[si];
+    tr.scrollLeft = sl.offsetLeft - tr.offsetLeft - (tr.clientWidth - sl.offsetWidth) / 2;
+    let t = null;
+    tr.addEventListener('scroll', () => {
+      clearTimeout(t);
+      t = setTimeout(() => {
+        const mid = tr.scrollLeft + tr.clientWidth / 2;
+        let best = 0, bd = Infinity;
+        [...tr.children].forEach((c, k) => { const d = Math.abs(c.offsetLeft - tr.offsetLeft + c.offsetWidth / 2 - mid); if (d < bd) { bd = d; best = k; } });
+        if (PLANS[best].id !== planSel || !planSel) planShow(best, false);
+      }, 90);
+    }, { passive: true });
   }
   /* すがたの選択（v1.24）：絵そのものを見て選べるようにする */
   function lookSw(pet, A, s) {
@@ -3881,7 +3913,7 @@
         '<button type="button" class="btn danger-ghost block" data-action="deleteMemo" data-id="' + esc(m.id) + '">このメモを削除</button></div>');
     },
     copySavedMemo: (el) => { const m = db.memos.find((x) => x.id === el.dataset.id); if (m) copyText(m.text); },
-    planPick: (el) => { planSel = PLANS.some((p) => p.id === el.dataset.plan) ? el.dataset.plan : ''; rerender(); const b = document.querySelector('.plan-pick [aria-checked="true"]'); if (b) b.focus(); },
+    planPick: (el) => { const i = PLANS.findIndex((p) => p.id === el.dataset.plan); if (i >= 0) planShow(i, true); },
     whPeriod: (el) => { whPeriod = ['month', 'year', 'all'].indexOf(el.dataset.p) >= 0 ? el.dataset.p : 'year'; rerender(); },
     whShare: () => openWeightShare(),
     whNative: () => {
@@ -4184,8 +4216,7 @@
     e.preventDefault();
     const list = [...r.parentNode.querySelectorAll('[role=radio]')];
     const nx = list[(list.indexOf(r) + step + list.length) % list.length];
-    planSel = nx.dataset.plan; rerender();
-    const b = document.querySelector('.plan-pick [aria-checked="true"]'); if (b) b.focus();
+    planShow(list.indexOf(nx), true); nx.focus();
   });
   window.addEventListener('hashchange', render);
   window.addEventListener('storage', (e) => { if (e.key === STORAGE_KEY) { loadDb(); rerender(); } });
