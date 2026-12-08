@@ -337,3 +337,20 @@ body[data-view=emergency] .app-main { padding-top: calc(10px + env(safe-area-ins
 .chip .chip-av { background: var(--sand); border-radius: 50%; }
 .prep-box { display: inline-block; width: 1em; height: 1em; border-radius: 4px; box-shadow: inset 0 0 0 2px var(--line); vertical-align: -.15em; }
 .pet-avatar img { width: 100%; height: 100%; object-fit: contain; }
+
+/* v2.1 プランの案内：1つを選ぶカード（role=radiogroup ＋ aria-checked） */
+.plan-pick { display: grid; gap: 10px; margin-bottom: 12px; }
+.plan-card { position: relative; display: flex; gap: 12px; align-items: flex-start; width: 100%; text-align: left; font: inherit; color: var(--text); background: var(--card); border: 0; border-radius: 20px; padding: 14px 16px; cursor: pointer; box-shadow: 0 0 0 1.5px var(--line); transition: box-shadow .2s, background .2s, transform .15s; }
+.plan-card:active { transform: scale(.98); }
+.plan-card:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+.plan-card .ind { flex: none; width: 22px; height: 22px; margin-top: 2px; border-radius: 50%; box-shadow: inset 0 0 0 2px #D5CBB8; display: grid; place-items: center; transition: background .2s, box-shadow .2s; }
+.plan-card[aria-checked=true] { background: color-mix(in srgb, var(--coral) 9%, var(--card)); box-shadow: 0 0 0 2.5px var(--coral); }
+.plan-card[aria-checked=true] .ind { background: var(--coral); box-shadow: none; }
+.plan-card[aria-checked=true] .ind::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #fff; }
+.plan-card .pc-main { display: grid; gap: 2px; min-width: 0; }
+.plan-card .pc-head { display: flex; align-items: center; gap: 8px; }
+.plan-card .pc-head b { font-size: 1.05rem; font-weight: 900; }
+.plan-card .plan-price { font-size: 1rem; margin: 2px 0 0; }
+.plan-card small { font-size: .78rem; line-height: 1.5; }
+.plan-detail h2 { font-size: 1rem; }
+@media (prefers-reduced-motion: reduce) { .plan-card { transition: none; } .plan-card:active { transform: none; } }

@@ -318,6 +318,7 @@ def run(device_name):
         check(f'[{tag}] アカウント：リンクを送ったことを知らせる', page.locator('#sheet').is_visible() and 'メール' in page.inner_text('#sheetTitle'))
         page.click('#sheet [data-close-sheet] >> nth=0'); page.wait_for_timeout(200)
         page.goto(URL + '#/plans'); wait_rendered(page)
+        page.click('.plan-pick [data-plan=pro]'); page.wait_for_timeout(150)
         check(f'[{tag}] プラン：申し込みは月額・年額の2つ（プロのみ）', page.locator('[data-action=acBuy]').count() == 2 and page.locator('[data-action=acBuy][data-plan=pro]').count() == 2)
         check(f'[{tag}] プラン：ファミリーは準備中のまま', '準備中' in page.inner_text('.plan-family'))
         page.click('[data-action=acBuy][data-period=month]'); page.wait_for_timeout(300)
@@ -1654,6 +1655,19 @@ def run_v2(device_name):
         check(f'[{tag}] v2 緊急時にお祝い・スタンプを出さない', page.locator('#celebrate, .confetti, .kp-stamp').count() == 0)
         page.click('.em-x'); page.wait_for_function('() => document.body.dataset.view === "home"')
         check(f'[{tag}] v2 ×で前の画面に戻る', page.locator('.app-header').is_visible())
+
+        # プランの案内：1つを選ぶカード（role=radiogroup ＋ aria-checked）
+        page.goto(URL + '#/plans'); wait_rendered(page)
+        st = lambda: page.eval_on_selector_all('.plan-pick [role=radio]', 'e => e.map(x => x.dataset.plan + ":" + x.getAttribute("aria-checked") + ":" + x.tabIndex)')
+        check(f'[{tag}] v2.1 プランはラジオのカード3つ', page.locator('.plan-pick[role=radiogroup] [role=radio]').count() == 3)
+        check(f'[{tag}] v2.1 最初は今のプラン（無料）が選ばれている', st() == ['free:true:0', 'pro:false:-1', 'family:false:-1'], str(st()))
+        page.click('.plan-pick [data-plan=pro]'); page.wait_for_timeout(150)
+        check(f'[{tag}] v2.1 押すとそのプランが選ばれ中身が出る', st()[1] == 'pro:true:0' and st().count('pro:true:0') == 1 and 'プロプランでできること' in page.inner_text('.plan-detail') and '広告なし' in page.inner_text('.plan-detail'), str(st()))
+        page.keyboard.press('ArrowDown'); page.wait_for_timeout(150)
+        check(f'[{tag}] v2.1 矢印キーで次のプランへ（フォーカスもつく）', st()[2] == 'family:true:0' and page.evaluate('document.activeElement.dataset.plan') == 'family', str(st()))
+        page.keyboard.press('ArrowDown'); page.wait_for_timeout(150)
+        check(f'[{tag}] v2.1 最後から先頭へ回る', st()[0] == 'free:true:0', str(st()))
+        check(f'[{tag}] v2.1 準備中・広告・診断しないの案内は残す', page.locator('.plan-family .tag.warn').count() == 1 and 'PRと表示' in page.inner_text('#app') and '診断や治療の指示はしません' in page.inner_text('#app'))
 
         # 明るい配色が標準
         check(f'[{tag}] v2 明るい配色が標準', page.evaluate("document.documentElement.dataset.theme") == 'light')
