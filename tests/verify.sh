@@ -13,4 +13,6 @@ python3 tests/html_check.py index.html || fail=1
 for f in index.html css/style.css js/data.js js/app.js; do
   size=$(wc -c < "$f"); [ "$size" -gt 1000 ] || { echo "NG: $f が小さすぎます(${size}B)"; fail=1; }
 done
+# 病院側のデータベースの試験（Postgres がなければ SKIP）
+bash supabase/tests/run.sh || { echo "NG: 病院側DBの試験が不合格"; fail=1; }
 [ $fail -eq 0 ] && echo "OK: 静的チェックはすべて合格" || exit 1
