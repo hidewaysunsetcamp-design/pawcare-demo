@@ -1,7 +1,8 @@
 # 引き継ぎメモ（Claude Code 向け）— ことぽすと
 
-最終更新：2026-12-07（クラウド側の Claude より）
+最終更新：2026-12-08（クラウド側の Claude より）
 
+> **2026-12-08：v2.3.0。病院側「ことぽすと for 病院」を作った（ADR-043）。** 病院の画面は `clinic/`、DB は `supabase/`（試験 `bash supabase/tests/run.sh`）、飼い主のアプリの受け取りは `js/postbox.js`。**まだスイッチの裏**（`js/cloud-config.js` の `clinicLink: false`、`clinic/js/config.js` は空）。動かす手順は `docs/ops/clinic-setup.md`。**本物の患者さんの記録を入れる前に、Supabase の有料プランか控えの方法をオーナーに確認する。**
 > **2026-12-07：アプリを v2.0.0 に作り直した（ADR-040）。** 見た目は `css/v2.css`、体重のあゆみは `js/whist.js`。下の「いまの状態」の版・件数は古い。最新は v2.0.0・E2E 727件合格。
 このメモと `CLAUDE.md`・`docs/DECISIONS.md`（ADR-001〜020）を読めば、これまでの会話を知らなくても続きができるようにしてある。
 

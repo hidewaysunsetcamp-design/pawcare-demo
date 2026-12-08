@@ -13,6 +13,10 @@ python3 tests/html_check.py index.html || fail=1
 for f in index.html css/style.css js/data.js js/app.js; do
   size=$(wc -c < "$f"); [ "$size" -gt 1000 ] || { echo "NG: $f が小さすぎます(${size}B)"; fail=1; }
 done
+# 病院の画面（clinic/）は端末に残さない（Service Worker のキャッシュから外す）
+grep -q "/clinic/" sw.js || { echo "NG: sw.js が clinic/ をキャッシュから外していません"; fail=1; }
+# 公開する設定は、病院とのつながりを切ったまま
+grep -q "clinicLink: false" js/cloud-config.js || { echo "NG: js/cloud-config.js の clinicLink が false ではありません"; fail=1; }
 # 病院の画面の試験（python3 -m http.server 8765 が動いているとき）
 if curl -s -o /dev/null http://localhost:8765/clinic/; then python3 tests/clinic_e2e.py > /tmp/kp-clinic-e2e.log 2>&1 && tail -1 /tmp/kp-clinic-e2e.log || { tail -20 /tmp/kp-clinic-e2e.log; echo "NG: 病院の画面の試験が不合格"; fail=1; }
 else echo "SKIP: 8765番のサーバーが動いていないため、病院の画面の試験は飛ばしました"; fi
