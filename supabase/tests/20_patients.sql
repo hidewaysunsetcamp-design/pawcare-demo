@@ -27,6 +27,10 @@ begin
   perform clinic_patient_upsert(json_build_object('patient_id', p1, 'owner', json_build_object('name','山田花子','phone','090-1111-2222'), 'pet', json_build_object('name','ポチ丸','species','dog')));
   select count(*) into n from clinic_patients('ポチ丸'); assert n = 1, '更新された';
 
+  -- 合鍵のないQR：要点だけ取り込む（imported）
+  perform clinic_patient_upsert(json_build_object('patient_id', p2, 'owner', json_build_object('name','山田花子','phone','090-1111-2222'), 'pet', json_build_object('name','タマ','species','cat'), 'imported', json_build_object('memo','食欲がない')));
+  assert clinic_patient_get(p2)->'patient'->'imported'->>'memo' = '食欲がない', 'imported を保存';
+  assert (clinic_patient_get(p2)->'patient'->>'linked_at') is null, '合鍵なしではつながらない';
   -- 名前が空
   begin perform clinic_patient_upsert('{"owner":{"name":"x"},"pet":{"name":"  "}}'); assert false, '空の名前は通らない';
   exception when others then if sqlerrm like '空の名前%' then raise; end if; end;

@@ -196,6 +196,10 @@ begin
       birthday = nullif(p->'pet'->>'birthday', '')::date, sex = app.clean(p->'pet'->>'sex', 10)
     where id = pid;
   end if;
+  -- 合鍵のないQRから取り込んだ要点（あれば。64KB まで）
+  if json_typeof(p->'imported') = 'object' and octet_length((p->'imported')::text) <= 65536 then
+    update patients set imported = (p->'imported')::jsonb where id = pid;
+  end if;
   perform app.audit(c, 'patient_save', pid::text);
   return pid;
 end $$;
@@ -400,6 +404,22 @@ begin
   perform app.audit(c, 'withdraw', visit_id::text);
   return json_build_object('seq', s, 'kind', 'withdraw');
 end $$;
+
+-- 直した履歴（版の一覧、新しい順）。見たことを記録する
+create or replace function clinic_visit_versions(visit_id uuid) returns json
+language plpgsql security definer set search_path = public, app, extensions, pg_temp as $$
+declare c uuid := app.require_clinic(); r json;
+begin
+  if not exists (select 1 from visits v where v.id = clinic_visit_versions.visit_id and v.clinic_id = c) then
+    raise exception 'visit not found';
+  end if;
+  perform app.audit(c, 'view_versions', visit_id::text);
+  select coalesce(json_agg(json_build_object('version', vv.version, 'edited_at', vv.edited_at, 'edited_by', vv.edited_by, 'data', vv.data) order by vv.version desc), '[]'::json)
+    into r from visit_versions vv where vv.visit_id = clinic_visit_versions.visit_id;
+  return r;
+end $$;
+revoke all on function clinic_visit_versions(uuid) from public, anon;
+grant execute on function clinic_visit_versions(uuid) to authenticated;
 
 -- ───────── 飼い主のポスト（匿名。合鍵を知っている人だけが読める） ─────────
 create or replace function post_fetch(key text, after bigint default 0)

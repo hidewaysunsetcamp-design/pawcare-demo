@@ -63,3 +63,39 @@ textarea { min-height: 96px; resize: vertical; }
 .c-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--text); color: #fff; padding: 10px 18px; border-radius: 14px; z-index: 20; max-width: 90vw; }
 .loading { color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* ───── 一覧 ───── */
+.search label { margin: 0; }
+.p-head, .p-row { display: grid; grid-template-columns: 1.3fr 1.3fr 1fr 1.2fr; gap: 12px; align-items: center; padding: 10px 6px; }
+.p-head { font-size: .8rem; color: var(--muted); font-weight: 700; border-bottom: 1px solid var(--line); }
+.p-row { color: inherit; text-decoration: none; border-bottom: 1px solid var(--line); border-radius: 10px; }
+.p-row:hover, .p-row:focus-visible { background: var(--brand-soft); }
+@media (max-width: 720px) { .p-head { display: none; } .p-row { grid-template-columns: 1fr 1fr; } }
+
+/* ───── 受付 ───── */
+.scan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.cam { aspect-ratio: 4 / 3; background: #1d2420; border-radius: 16px; overflow: hidden; margin-bottom: 12px; }
+.cam video { width: 100%; height: 100%; object-fit: cover; }
+
+/* ───── 患者さん・診察 ───── */
+.pt-head h1 { margin: 0; }
+.imported h3, .visit-card h3 { font-size: 1rem; margin: 10px 0 4px; }
+.imported .logs { padding-left: 1.1em; margin: 4px 0; }
+.visit-card h3 { margin: 0; }
+.note-inner, .note-letter { border-radius: 12px; padding: 8px 12px; margin: 8px 0; }
+.note-inner { background: var(--surface2); }
+.note-letter { background: var(--coral-soft); }
+.note-inner .label, .note-letter .label { font-size: .78rem; font-weight: 700; color: var(--muted); }
+.note-inner p, .note-letter p { margin: 2px 0 0; }
+.meds { margin: 6px 0; padding-left: 1.2em; }
+.actions { margin-top: 8px; }
+.why { margin: 6px 0 0; }
+.send-confirm { margin-top: 10px; }
+.versions { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 8px; }
+.versions h4 { margin: 0 0 6px; }
+.ver { background: var(--surface2); border-radius: 12px; padding: 6px 10px; margin: 6px 0; }
+.lbl-inner textarea { background: #F7F3EA; }
+.lbl-letter textarea { background: #FFF8F5; border-color: #F6C9B9; }
+.med-rows { display: grid; gap: 8px; margin-bottom: 8px; }
+.med-row { display: grid; grid-template-columns: 1.4fr 1.6fr 90px; gap: 8px; }
+@media (max-width: 600px) { .med-row { grid-template-columns: 1fr 1fr; } }

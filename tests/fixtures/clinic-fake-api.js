@@ -18,7 +18,7 @@
   const fold = (t) => String(t || '').toLowerCase().replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
   const digits = (t) => String(t || '').replace(/[^0-9]/g, '') || null;
   const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
-  const clone = (x) => JSON.parse(JSON.stringify(x));
+  const clone = (x) => (x === undefined ? null : JSON.parse(JSON.stringify(x)));
   async function gate() {
     await new Promise((r) => setTimeout(r, 10));
     if (window.__fakeNet === false) throw new Error('offline');
@@ -106,6 +106,7 @@
       if (!o) { o = { id: uuid(), clinic: c, name: oname, phone: ph, email: (p.owner || {}).email || null }; S.owners.push(o); }
       const pet = p.pet || {};
       if (!pt) { pt = { id: uuid(), clinic: c, created_at: new Date().toISOString() }; S.patients.push(pt); }
+      if (p.imported && typeof p.imported === 'object') pt.imported = clone(p.imported);
       Object.assign(pt, { owner_id: o.id, name: pname, species: pet.species || null, breed: pet.breed || null, birthday: pet.birthday || null, sex: pet.sex || null });
       audit('patient_save', pt.id);
       return pt.id;

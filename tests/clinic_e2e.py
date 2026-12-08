@@ -77,9 +77,165 @@ def run(label, ctx_args):
         browser.close()
 
 
+def share_link(page, payload):
+    return page.evaluate("async (p) => location.origin + '/#/view/' + await window.PAWCARE_SHARE.encode(p)", payload)
+
+
+def fake(page, expr):
+    return page.evaluate('() => ' + expr)
+
+
+def go(page, h, view):
+    page.evaluate(f'location.hash = "{h}"')
+    page.wait_for_function(f'() => document.body.dataset.view === "{view}" && !document.querySelector("#app .loading")')
+
+
+def new_patient(page, owner, phone, pet, species='dog'):
+    go(page, '#/new-patient', 'patient-form')
+    page.fill('form[data-form=patient] [name=owner_name]', owner)
+    page.fill('form[data-form=patient] [name=owner_phone]', phone)
+    page.fill('form[data-form=patient] [name=pet_name]', pet)
+    page.select_option('form[data-form=patient] [name=species]', species)
+    page.click('form[data-form=patient] button[type=submit]')
+    page.wait_for_function('() => document.body.dataset.view === "patient" && !document.querySelector("#app .loading")')
+    return page.evaluate('location.hash.split("/")[2]')
+
+
 def run_task7(page, tag, errors):
-    """Task 7 以降の試験をここに足す"""
-    pass
+    # 一覧
+    new_patient(page, '山田花子', '090-1111-2222', 'ポチ')
+    new_patient(page, '山田花子', '09011112222', 'タマ', 'cat')
+    new_patient(page, '佐藤一郎', '080-3333-4444', 'ハナ')
+    go(page, '#/patients', 'patients')
+    page.wait_for_selector('.patients .p-row')
+    check(f'[{tag}] 一覧に3行', page.locator('.patients .p-row').count() == 3)
+    check(f'[{tag}] 同じ電話の2匹は「2頭」', page.locator('.patients .p-row:has-text("2頭")').count() == 2)
+    page.fill('form[data-form=search] [name=q]', 'ぽち'); page.wait_for_timeout(500)
+    check(f'[{tag}] 検索「ぽち」で1行', page.locator('.patients .p-row').count() == 1)
+    page.fill('form[data-form=search] [name=q]', ''); page.wait_for_timeout(500)
+
+    # QRで受付（リンクを貼り付け）
+    key = 'Q' * 42 + 'w'
+    xss = '<img src=x onerror="window.__xss=1">'
+    link = share_link(page, {'v': 1, 'c': '2026-12-08T09:00', 'x': 9999999999999, 'p': {'n': 'モカ', 's': 'cat', 'b': '雑種'},
+                             'memo': '昨日から食欲がない' + xss, 'l': [['2026-12-07T20:00', 'vomit', '', '2回' + xss]], 'k': key})
+    go(page, '#/scan', 'scan')
+    check(f'[{tag}] 受付にカメラの場所', page.locator('#app video').count() == 1)
+    check(f'[{tag}] 受付に「リンクを貼り付け」', 'リンクを貼り付け' in page.inner_text('#app'))
+    page.fill('form[data-form=paste] [name=link]', link); page.click('form[data-form=paste] button[type=submit]')
+    page.wait_for_function('() => document.body.dataset.view === "patient-form"')
+    check(f'[{tag}] 初めての子は登録のフォーム（名前・種類が入る）', page.input_value('[name=pet_name]') == 'モカ' and page.input_value('[name=species]') == 'cat')
+    page.fill('[name=owner_name]', '鈴木'); page.fill('[name=owner_phone]', '070-5555-6666')
+    page.click('form[data-form=patient] button[type=submit]')
+    page.wait_for_function('() => document.body.dataset.view === "patient" && !document.querySelector("#app .loading")')
+    pid = page.evaluate('location.hash.split("/")[2]')
+    check(f'[{tag}] 保存すると「つながっています」', 'つながっています' in page.inner_text('#app'))
+    imp = page.inner_text('#app .imported') if page.locator('#app .imported').count() else ''
+    check(f'[{tag}] 飼い主さんからの記録（問診メモ・直近の記録）', '昨日から食欲がない' in imp and '2回' in imp, imp[:200])
+    check(f'[{tag}] リンクの中の <img> は実行されない', page.evaluate('window.__xss') is None and page.locator('#app .imported img').count() == 0)
+    check(f'[{tag}] 合鍵そのものはサーバーに送らない', key not in fake(page, 'JSON.stringify(window.__fake)'))
+    n_before = fake(page, 'window.__fake.patients.length')
+    go(page, '#/scan', 'scan')
+    page.fill('form[data-form=paste] [name=link]', link); page.click('form[data-form=paste] button[type=submit]')
+    page.wait_for_function('() => document.body.dataset.view === "patient" && !document.querySelector("#app .loading")')
+    check(f'[{tag}] 同じリンクはその子の画面へ（新しく登録しない）', page.evaluate('location.hash.split("/")[2]') == pid and fake(page, 'window.__fake.patients.length') == n_before)
+    link2 = share_link(page, {'v': 1, 'c': '2026-12-08T09:00', 'x': 9999999999999, 'p': {'n': 'ラテ', 's': 'dog'}, 'memo': 'せきが出る'})
+    go(page, '#/scan', 'scan')
+    page.fill('form[data-form=paste] [name=link]', link2); page.click('form[data-form=paste] button[type=submit]')
+    page.wait_for_function('() => document.body.dataset.view === "patient-form"')
+    page.fill('[name=owner_name]', '高橋'); page.click('form[data-form=patient] button[type=submit]')
+    page.wait_for_function('() => document.body.dataset.view === "patient" && !document.querySelector("#app .loading")')
+    t = page.inner_text('#app')
+    check(f'[{tag}] 合鍵のないリンクはつながらず、要点だけ', 'まだつながっていません' in t and 'せきが出る' in t)
+
+    # 診察を書く（モカ）
+    go(page, f'#/visit/{pid}/new', 'visit')
+    page.fill('[name=symptom]', '嘔吐')
+    page.fill('[name=clinic_note]', '院内だけ：血液検査は次回')
+    page.fill('[name=letter]', 'お薬を出しました。吐いたら電話してください')
+    page.fill('[name=med_name_0]', '吐き気止め'); page.fill('[name=med_how_0]', '1日1回'); page.fill('[name=med_days_0]', '3')
+    page.click('[data-action=addMed]')
+    page.fill('[name=med_name_1]', '整腸剤'); page.fill('[name=med_how_1]', '朝晩'); page.fill('[name=med_days_1]', '5')
+    page.fill('[name=next_date]', '2026-12-15'); page.fill('[name=next_label]', '再診')
+    page.click('form[data-form=visit] button[type=submit]')
+    page.wait_for_function('() => document.body.dataset.view === "patient" && !document.querySelector("#app .loading")')
+    t = page.inner_text('#app')
+    check(f'[{tag}] 診察の記録が出る', '嘔吐' in t and '吐き気止め' in t and '整腸剤' in t)
+    go(page, f'#/visit/{pid}/new', 'visit')
+    page.click('[data-action=copyMeds]')
+    check(f'[{tag}] 前回の薬を同じ内容で書く', page.input_value('[name=med_name_0]') == '吐き気止め' and page.input_value('[name=med_name_1]') == '整腸剤' and page.input_value('[name=med_days_1]') == '5')
+    go(page, f'#/patient/{pid}', 'patient')
+
+    # 送る
+    page.click('.visit-card >> nth=0 >> [data-action=sendLetter]')
+    page.wait_for_selector('.send-confirm')
+    cf = page.inner_text('.send-confirm')
+    check(f'[{tag}] 送る前の確かめに薬の名前・量・日数', '吐き気止め' in cf and '1日1回' in cf and '3日分' in cf)
+    check(f'[{tag}] 確かめに病院だけのメモは出ない', '院内だけ' not in cf)
+    page.click('.send-confirm [data-action=confirmSend]')
+    page.wait_for_function('() => document.querySelector("#toast") && document.querySelector("#toast").textContent.includes("送りました")')
+    posts = fake(page, 'window.__fake.posts')
+    check(f'[{tag}] 送ると posts に1件、病院だけのメモは入らない', len(posts) == 1 and '院内だけ' not in str(posts))
+
+    # 訂正
+    page.wait_for_function('() => document.body.dataset.view === "patient" && !document.querySelector("#app .loading")')
+    page.click('.visit-card >> nth=0 >> [data-action=editVisit]')
+    page.wait_for_function('() => document.body.dataset.view === "visit"')
+    page.fill('[name=med_days_0]', '4')
+    page.click('form[data-form=visit] button[type=submit]')
+    page.wait_for_function('() => document.body.dataset.view === "patient" && !document.querySelector("#app .loading")')
+    check(f'[{tag}] 直すと「訂正を送る」', page.locator('.visit-card >> nth=0 >> [data-action=sendLetter]:has-text("訂正を送る")').count() == 1)
+    page.click('.visit-card >> nth=0 >> [data-action=sendLetter]'); page.wait_for_selector('.send-confirm')
+    page.click('.send-confirm [data-action=confirmSend]')
+    page.wait_for_function('() => window.__fake && window.__fake.posts.length === 2')
+    check(f'[{tag}] 2件目は correction', fake(page, 'window.__fake.posts[1].kind') == 'correction')
+    page.wait_for_function('() => document.body.dataset.view === "patient" && !document.querySelector("#app .loading") && !!document.querySelector("[data-action=withdrawLetter]")')
+    page.click('.visit-card >> nth=0 >> [data-action=withdrawLetter]')
+    page.wait_for_function('() => window.__fake.posts.length === 3')
+    check(f'[{tag}] 取り消しは withdraw', fake(page, 'window.__fake.posts[2].kind') == 'withdraw')
+
+    # 版：もう1回直して、直した履歴（3）
+    page.wait_for_function('() => document.body.dataset.view === "patient" && !document.querySelector("#app .loading")')
+    page.click('.visit-card >> nth=0 >> [data-action=editVisit]')
+    page.wait_for_function('() => document.body.dataset.view === "visit"')
+    page.fill('[name=symptom]', '嘔吐・下痢')
+    page.click('form[data-form=visit] button[type=submit]')
+    page.wait_for_function('() => document.body.dataset.view === "patient" && !document.querySelector("#app .loading")')
+    hb = page.locator('.visit-card >> nth=0 >> [data-action=showVersions]')
+    check(f'[{tag}] 直した履歴（3）', hb.count() == 1 and '直した履歴（3）' in hb.inner_text())
+    hb.click(); page.wait_for_selector('.versions .ver')
+    check(f'[{tag}] 履歴を開くと前の内容', page.locator('.versions .ver').count() == 3 and '3日分' in page.inner_text('.versions'))
+
+    # 送れないとき：つながっていない子（ハナ）
+    hana = fake(page, 'window.__fake.patients.find(p => p.name === "ハナ").id')
+    go(page, f'#/visit/{hana}/new', 'visit')
+    page.fill('[name=symptom]', '健診'); page.click('form[data-form=visit] button[type=submit]')
+    page.wait_for_function('() => document.body.dataset.view === "patient" && !document.querySelector("#app .loading")')
+    b = page.locator('.visit-card >> nth=0 >> [data-action=sendLetter]')
+    check(f'[{tag}] つながっていない子は送れず、理由が出る', b.count() == 1 and b.is_disabled() and '飼い主さんがQRコードを見せるとつながります' in page.inner_text('.visit-card >> nth=0'))
+    page.evaluate('() => { window.__fake.clinics.A.verified = false; }')
+    go(page, f'#/patient/{pid}', 'patient')
+    check(f'[{tag}] 未確認の病院は「運営の確認が済むと送れます」', '運営の確認が済むと送れます' in page.inner_text('#app'))
+    page.evaluate('() => { window.__fake.clinics.A.verified = true; }')
+
+    # ネットが切れたとき：入力は消えず、書きかけが残る
+    go(page, f'#/visit/{pid}/new', 'visit')
+    page.fill('[name=symptom]', '書きかけの症状')
+    page.fill('[name=letter]', '書きかけのお手紙')
+    page.evaluate('window.__fakeNet = false')
+    page.click('form[data-form=visit] button[type=submit]')
+    page.wait_for_selector('form[data-form=visit] .form-error:not([hidden])')
+    check(f'[{tag}] 圏外で保存→「つながっていません」', 'つながっていません' in page.inner_text('form[data-form=visit] .form-error'))
+    check(f'[{tag}] 圏外でも入力は消えない', page.input_value('[name=symptom]') == '書きかけの症状')
+    dr = page.evaluate("localStorage.getItem('kotopost.clinic.draft') || ''")
+    check(f'[{tag}] 書きかけが端末に残る', '書きかけのお手紙' in dr)
+    page.evaluate('window.__fakeNet = true')
+    page.reload(); page.wait_for_function('() => document.body.dataset.view === "visit"')
+    check(f'[{tag}] 開き直すと書きかけが戻る', page.input_value('[name=symptom]') == '書きかけの症状' and page.input_value('[name=letter]') == '書きかけのお手紙')
+    page.click('form[data-form=visit] button[type=submit]')
+    page.wait_for_function('() => document.body.dataset.view === "patient"')
+    check(f'[{tag}] 保存できたら書きかけは消す', page.evaluate("localStorage.getItem('kotopost.clinic.draft')") is None)
+    go(page, '#/patients', 'patients')
 
 
 for label, args in [('iPad', 'iPad (gen 7)'), ('PC', {'viewport': {'width': 1280, 'height': 800}})]:

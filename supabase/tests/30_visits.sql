@@ -107,3 +107,22 @@ do $$ begin
   assert exists (select 1 from audit_log where action = 'delete'), 'audit delete';
   assert exists (select 1 from audit_log where action = 'send'), 'audit send';
 end $$;
+
+-- 直した履歴（版の一覧）：新しい順。他の病院からは見えない
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
+do $$
+declare r json; ok bool := false;
+begin
+  r := clinic_visit_versions(current_setting('test.vid')::uuid);
+  assert json_array_length(r) = 4, '版は4つ: ' || json_array_length(r);
+  assert (r->0->>'version')::int = 4 and (r->3->>'version')::int = 1, '新しい順';
+  assert r->3->'data'->>'letter' = 'お薬を5日分お出ししました', '最初の版の中身';
+end $$;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
+do $$ declare ok bool := false; begin
+  begin perform clinic_visit_versions(current_setting('test.vid')::uuid); exception when others then ok := true; end;
+  assert ok, '他院の版は見られない';
+end $$;
+reset role;
+do $$ begin assert exists (select 1 from audit_log where action = 'view_versions'), 'audit view_versions'; end $$;
