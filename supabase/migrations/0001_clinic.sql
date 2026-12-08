@@ -1,6 +1,7 @@
 -- ことぽすと for 病院：表と権限（設計書 docs/superpowers/specs/2026-12-08-clinic-side-design.md）
 -- 方針：表は直接読み書きさせない。病院の読み書きはすべて記録つきの関数（0002 以降）を通す。
-create extension if not exists pgcrypto;
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
 create schema if not exists app;
 
 create table clinics (
@@ -132,7 +133,7 @@ create or replace function app.digits(t text) returns text
 language sql immutable as $$ select nullif(regexp_replace(coalesce(t, ''), '[^0-9]', '', 'g'), '') $$;
 
 create or replace function app.require_clinic() returns uuid
-language plpgsql stable security definer set search_path = public, app, pg_temp as $$
+language plpgsql stable security definer set search_path = public, app, extensions, pg_temp as $$
 declare c uuid := app.my_clinic();
 begin
   if c is null then raise exception 'not a clinic member'; end if;
@@ -140,7 +141,7 @@ begin
 end $$;
 
 create or replace function app.audit(c uuid, act text, tgt text) returns void
-language sql security definer set search_path = public, app, pg_temp as $$
+language sql security definer set search_path = public, app, extensions, pg_temp as $$
   insert into audit_log (clinic_id, user_id, action, target) values (c, auth.uid(), act, tgt)
 $$;
 
@@ -149,7 +150,7 @@ language sql immutable as $$ select nullif(left(btrim(coalesce(t, '')), maxlen),
 
 -- ───────── 病院の関数（ログインした病院スタッフだけ） ─────────
 create or replace function clinic_me() returns json
-language plpgsql security definer set search_path = public, app, pg_temp as $$
+language plpgsql security definer set search_path = public, app, extensions, pg_temp as $$
 declare c uuid := app.require_clinic(); r json;
 begin
   select json_build_object('clinic_id', k.id, 'clinic_name', k.name, 'verified', k.verified,
@@ -159,7 +160,7 @@ begin
 end $$;
 
 create or replace function clinic_patient_upsert(p json) returns uuid
-language plpgsql security definer set search_path = public, app, pg_temp as $$
+language plpgsql security definer set search_path = public, app, extensions, pg_temp as $$
 declare
   c uuid := app.require_clinic();
   pid uuid := nullif(p->>'patient_id', '')::uuid;
@@ -202,7 +203,7 @@ end $$;
 create or replace function clinic_patients(q text default '')
 returns table(patient_id uuid, owner_id uuid, owner_name text, owner_phone text, pet_name text, species text,
               owner_pet_count int, last_visit date, last_symptom text, last_meds text, linked bool)
-language plpgsql security definer set search_path = public, app, pg_temp as $$
+language plpgsql security definer set search_path = public, app, extensions, pg_temp as $$
 declare c uuid := app.require_clinic(); fq text := app.fold(btrim(coalesce(q, ''))); dq text := app.digits(q);
 begin
   perform app.audit(c, 'list', left(coalesce(q, ''), 60));
@@ -227,7 +228,7 @@ begin
 end $$;
 
 create or replace function clinic_patient_get(pid uuid) returns json
-language plpgsql security definer set search_path = public, app, pg_temp as $$
+language plpgsql security definer set search_path = public, app, extensions, pg_temp as $$
 declare c uuid := app.require_clinic(); r json;
 begin
   if not exists (select 1 from patients where id = pid and clinic_id = c and deleted_at is null) then
@@ -256,7 +257,7 @@ begin
 end $$;
 
 create or replace function clinic_link_key(pid uuid, key_hash text, summary json) returns void
-language plpgsql security definer set search_path = public, app, pg_temp as $$
+language plpgsql security definer set search_path = public, app, extensions, pg_temp as $$
 declare c uuid := app.require_clinic();
 begin
   if key_hash is null or key_hash !~ '^[0-9a-f]{64}$' then raise exception 'bad key'; end if;
@@ -272,12 +273,158 @@ begin
 end $$;
 
 create or replace function clinic_find_by_key(key_hash text) returns uuid
-language plpgsql stable security definer set search_path = public, app, pg_temp as $$
+language plpgsql stable security definer set search_path = public, app, extensions, pg_temp as $$
 declare c uuid := app.require_clinic(); r uuid;
 begin
   select id into r from patients p where p.clinic_id = c and p.post_key_hash = key_hash and p.deleted_at is null limit 1;
   return r;
 end $$;
+
+-- ───────── 来院の記録（版を残す）とお手紙 ─────────
+-- 入力をそろえて、上限を確かめた data を返す
+create or replace function app.visit_data(v json) returns jsonb
+language plpgsql immutable as $$
+declare meds jsonb := '[]'::jsonb; m json; d int; nm text;
+begin
+  if char_length(coalesce(v->>'symptom', '')) > 200 then raise exception 'symptom too long'; end if;
+  if char_length(coalesce(v->>'clinic_note', '')) > 4000 then raise exception 'clinic_note too long'; end if;
+  if char_length(coalesce(v->>'letter', '')) > 4000 then raise exception 'letter too long'; end if;
+  if char_length(coalesce(v->>'next_label', '')) > 60 then raise exception 'next_label too long'; end if;
+  if json_typeof(v->'meds') = 'array' then
+    if json_array_length(v->'meds') > 20 then raise exception 'too many meds'; end if;
+    for m in select * from json_array_elements(v->'meds') loop
+      nm := app.clean(m->>'name', 1000);
+      if nm is null then continue; end if;
+      if char_length(nm) > 60 then raise exception 'med name too long'; end if;
+      if char_length(coalesce(m->>'how', '')) > 100 then raise exception 'med how too long'; end if;
+      d := nullif(m->>'days', '')::int;
+      if d is not null and (d < 1 or d > 365) then raise exception 'med days out of range'; end if;
+      meds := meds || jsonb_build_array(jsonb_build_object('name', nm, 'how', coalesce(btrim(m->>'how'), ''), 'days', d));
+    end loop;
+  end if;
+  return jsonb_build_object(
+    'date', (v->>'date')::date::text,
+    'symptom', coalesce(btrim(v->>'symptom'), ''),
+    'clinic_note', coalesce(v->>'clinic_note', ''),
+    'letter', coalesce(v->>'letter', ''),
+    'meds', meds,
+    'next_date', nullif(v->>'next_date', '')::date::text,
+    'next_label', coalesce(btrim(v->>'next_label'), ''));
+end $$;
+
+create or replace function clinic_visit_save(v json) returns json
+language plpgsql security definer set search_path = public, app, extensions, pg_temp as $$
+declare
+  c uuid := app.require_clinic();
+  pid uuid := (v->>'patient_id')::uuid;
+  vid uuid := nullif(v->>'visit_id', '')::uuid;
+  d jsonb;
+  ver int;
+begin
+  if v->>'date' is null or v->>'date' = '' then raise exception 'date required'; end if;
+  d := app.visit_data(v);
+  if not exists (select 1 from patients where id = pid and clinic_id = c and deleted_at is null) then
+    raise exception 'patient not found';
+  end if;
+  if vid is null then
+    insert into visits (clinic_id, patient_id) values (c, pid) returning id into vid;
+    ver := 1;
+  else
+    update visits set current_version = current_version + 1
+      where id = vid and clinic_id = c and patient_id = pid and deleted_at is null
+      returning current_version into ver;
+    if ver is null then raise exception 'visit not found'; end if;
+  end if;
+  insert into visit_versions (visit_id, version, data, edited_by) values (vid, ver, d, auth.uid());
+  perform app.audit(c, 'visit_save', vid::text);
+  return json_build_object('visit_id', vid, 'version', ver);
+end $$;
+
+create or replace function clinic_visit_delete(visit_id uuid) returns void
+language plpgsql security definer set search_path = public, app, extensions, pg_temp as $$
+declare c uuid := app.require_clinic();
+begin
+  update visits v set deleted_at = now() where v.id = clinic_visit_delete.visit_id and v.clinic_id = c and v.deleted_at is null;
+  if not found then raise exception 'visit not found'; end if;
+  perform app.audit(c, 'delete', visit_id::text);
+end $$;
+
+create or replace function clinic_letter_send(visit_id uuid) returns json
+language plpgsql security definer set search_path = public, app, extensions, pg_temp as $$
+declare
+  c uuid := app.require_clinic();
+  k record; vi record; d jsonb; kh text; last_ver int; knd text; s bigint;
+begin
+  select * into k from clinics where id = c;
+  if not k.verified then raise exception 'clinic not verified'; end if;
+  select v.id, v.current_version, v.patient_id into vi from visits v
+    where v.id = clinic_letter_send.visit_id and v.clinic_id = c and v.deleted_at is null;
+  if vi.id is null then raise exception 'visit not found'; end if;
+  select post_key_hash into kh from patients where id = vi.patient_id;
+  if kh is null then raise exception 'not linked'; end if;
+  select data into d from visit_versions where visit_versions.visit_id = vi.id and version = vi.current_version;
+  select (body->>'version')::int into last_ver from posts p
+    where p.visit_id = vi.id and p.kind in ('letter','correction') order by seq desc limit 1;
+  if last_ver is null then knd := 'letter';
+  elsif last_ver = vi.current_version then raise exception 'nothing changed';
+  else knd := 'correction';
+  end if;
+  insert into posts (key_hash, clinic_id, visit_id, kind, body, verified)
+  values (kh, c, vi.id, knd, jsonb_build_object(
+      'visit_ref', vi.id, 'version', vi.current_version, 'clinic_name', k.name,
+      'date', d->'date', 'symptom', d->'symptom', 'letter', d->'letter', 'meds', d->'meds',
+      'next_date', d->'next_date', 'next_label', d->'next_label'), k.verified)
+  returning seq into s;
+  perform app.audit(c, 'send', vi.id::text);
+  return json_build_object('seq', s, 'kind', knd);
+end $$;
+
+create or replace function clinic_letter_withdraw(visit_id uuid) returns json
+language plpgsql security definer set search_path = public, app, extensions, pg_temp as $$
+declare c uuid := app.require_clinic(); k record; kh text; pid uuid; s bigint;
+begin
+  select * into k from clinics where id = c;
+  select v.patient_id into pid from visits v where v.id = clinic_letter_withdraw.visit_id and v.clinic_id = c;
+  if pid is null then raise exception 'visit not found'; end if;
+  if not exists (select 1 from posts p where p.visit_id = clinic_letter_withdraw.visit_id and p.kind in ('letter','correction')) then
+    raise exception 'not sent';
+  end if;
+  select post_key_hash into kh from patients where id = pid;
+  if kh is null then  -- つながりが外れていたら、最後に送った合鍵あてに出す
+    select p.key_hash into kh from posts p where p.visit_id = clinic_letter_withdraw.visit_id order by seq desc limit 1;
+  end if;
+  insert into posts (key_hash, clinic_id, visit_id, kind, body, verified)
+  values (kh, c, clinic_letter_withdraw.visit_id, 'withdraw',
+          jsonb_build_object('visit_ref', clinic_letter_withdraw.visit_id, 'clinic_name', k.name), k.verified)
+  returning seq into s;
+  perform app.audit(c, 'withdraw', visit_id::text);
+  return json_build_object('seq', s, 'kind', 'withdraw');
+end $$;
+
+-- ───────── 飼い主のポスト（匿名。合鍵を知っている人だけが読める） ─────────
+create or replace function post_fetch(key text, after bigint default 0)
+returns table(seq bigint, kind text, verified bool, sent_at timestamptz, body jsonb)
+language plpgsql stable security definer set search_path = public, app, extensions, pg_temp as $$
+begin
+  if key is null or key !~ '^[A-Za-z0-9_-]{43}$' then return; end if;
+  return query select p.seq, p.kind, p.verified, p.sent_at, p.body from posts p
+    where p.key_hash = encode(digest(key, 'sha256'), 'hex') and p.seq > coalesce(after, 0)
+    order by p.seq limit 100;
+end $$;
+
+create or replace function post_ack(key text, upto bigint) returns void
+language plpgsql security definer set search_path = public, app, extensions, pg_temp as $$
+begin
+  if key is null or key !~ '^[A-Za-z0-9_-]{43}$' then return; end if;
+  update posts p set acked_at = now()
+    where p.key_hash = encode(digest(key, 'sha256'), 'hex') and p.seq <= upto and p.acked_at is null;
+end $$;
+
+revoke all on function clinic_visit_save(json), clinic_visit_delete(uuid), clinic_letter_send(uuid),
+  clinic_letter_withdraw(uuid), post_fetch(text, bigint), post_ack(text, bigint) from public;
+grant execute on function clinic_visit_save(json), clinic_visit_delete(uuid), clinic_letter_send(uuid),
+  clinic_letter_withdraw(uuid) to authenticated;
+grant execute on function post_fetch(text, bigint), post_ack(text, bigint) to anon, authenticated;
 
 revoke all on function clinic_me(), clinic_patient_upsert(json), clinic_patients(text), clinic_patient_get(uuid),
   clinic_link_key(uuid, text, json), clinic_find_by_key(text) from public, anon;
