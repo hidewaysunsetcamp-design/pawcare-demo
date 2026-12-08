@@ -16,7 +16,7 @@ const ASSETS = [
   './js/backup.js',
   './js/avatar.js',
   './js/motion.js',
-  './js/whist.js',
+  './js/whist.js', './js/sharecodec.js',
   /* うちの子の絵：既定のすがただけ先に保存し、ほかのすがたは使ったときに保存する（v1.24） */
   './img/avatars/dog.webp',
   './img/avatars/cat.webp',

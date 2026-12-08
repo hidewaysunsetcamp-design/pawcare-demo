@@ -1676,6 +1676,14 @@ def run_v2(device_name):
         check(f'[{tag}] v2.1 最後から先頭へ回る', st()[0] == 'free:true:0' and vis() == 'plan-free', str(st()))
         check(f'[{tag}] v2.1 準備中・広告・診断しないの案内は残す', page.locator('.plan-family .tag.warn').count() == 1 and 'PRと表示' in page.inner_text('#app') and '診断や治療の指示はしません' in page.inner_text('#app'))
 
+        # v2.3 共有リンクの中身（sharecodec.js）：合鍵 k・研究の同意 rs
+        ok = page.evaluate("async () => { const S = window.PAWCARE_SHARE; const k = 'A'.repeat(43); const s = await S.encode({v:1,c:'2026-12-01T10:00',x:Date.now()+3600e3,p:{n:'ポチ'},k:k}); const r = S.sanitize(await S.decode(s)); return r.k === k && r.p.n === 'ポチ'; }")
+        check(f'[{tag}] v2.3 共有リンクに合鍵が入る', ok)
+        bad = page.evaluate("async () => { const S = window.PAWCARE_SHARE; return ['<img>', 'A'.repeat(44), 123, null].map(k => S.sanitize({p:{n:'x'},k:k}).k); }")
+        check(f'[{tag}] v2.3 形の違う合鍵は捨てる', bad == ['', '', '', ''], str(bad))
+        rs = page.evaluate("() => [true, 'true', 1, undefined].map(v => window.PAWCARE_SHARE.sanitize({p:{n:'x'}, rs:v}).rs)")
+        check(f'[{tag}] v2.3 研究の同意の印は true のときだけ', rs == [True, False, False, False], str(rs))
+
         # 明るい配色が標準
         check(f'[{tag}] v2 明るい配色が標準', page.evaluate("document.documentElement.dataset.theme") == 'light')
         check(f'[{tag}] v2 JavaScriptエラーなし', not errors, '; '.join(errors[:5]))
