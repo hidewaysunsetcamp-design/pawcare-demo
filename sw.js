@@ -1,5 +1,5 @@
 /* PAWCARE Service Worker：オフライン表示用。HTML/JS/CSSはネットワーク優先で常に最新を取得する */
-const CACHE = 'pawcare-v2.2.0';
+const CACHE = 'pawcare-v2.3.0';
 const ASSETS = [
   './',
   './index.html',
@@ -16,7 +16,7 @@ const ASSETS = [
   './js/backup.js',
   './js/avatar.js',
   './js/motion.js',
-  './js/whist.js',
+  './js/whist.js', './js/sharecodec.js', './js/cloud-config.js', './js/postbox.js',
   /* うちの子の絵：既定のすがただけ先に保存し、ほかのすがたは使ったときに保存する（v1.24） */
   './img/avatars/dog.webp',
   './img/avatars/cat.webp',
@@ -50,6 +50,8 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  /* 病院の画面（clinic/）はカルテを扱うので、端末に残さない（いつもネットから読む） */
+  if (new URL(req.url).pathname.indexOf('/clinic/') >= 0) return;
   /* ネットワーク優先：公開中の最新版を表示し、圏外のときだけキャッシュを使う */
   event.respondWith(
     fetch(req)

@@ -9,7 +9,7 @@
   function catIcon(cat) { return I ? I.forCat(cat) : ''; }
   /* 絵文字のかわりに使う単色アイコン（v1.26） */
   function ic(name, cls) { return I ? I.svg(name, cls) : ''; }
-  const APP_VERSION = '2.2.0';
+  const APP_VERSION = '2.3.0';
   const RESEARCH_TERMS_V = 1; // 研究・開発への協力の説明文の版。文を変えたら上げる（同意はやり直し）
   const STORAGE_KEY = 'pawcare.v1';
   const MS_ICONS = ['star', 'groom', 'paw', 'home', 'cake', 'sprout', 'car'];
@@ -170,6 +170,16 @@
     base.milestones = Array.isArray(raw.milestones) ? raw.milestones.filter((m) => m && typeof m.id === 'string' && petIds.has(m.petId) && /^\d{4}-\d{2}-\d{2}$/.test(m.date) && typeof m.title === 'string' && m.title.trim())
       .slice(0, 500).map((m) => ({ id: m.id.slice(0, 40), petId: m.petId, date: m.date, title: m.title.trim().slice(0, 40), icon: MS_ICONS.indexOf(m.icon) >= 0 ? m.icon : 'star' })) : [];
     base.pets.forEach((pp) => { if (pp.homeDate && !/^\d{4}-\d{2}-\d{2}$/.test(pp.homeDate)) delete pp.homeDate; });
+    /* 病院からのお手紙のポスト（v2.3）。合鍵の形が違えば消し、番号は0以上の整数に */
+    base.pets.forEach((pp) => {
+      if (typeof pp.postKey !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(pp.postKey)) delete pp.postKey;
+      pp.postSeq = Number.isInteger(pp.postSeq) && pp.postSeq >= 0 ? pp.postSeq : 0;
+      if (!pp.postKey) pp.postSeq = 0;
+      /* 作り直した古い合鍵（最後に受け取って、病院側で無効にするまで覚えておく） */
+      pp.postOld = Array.isArray(pp.postOld) ? pp.postOld.filter((o) => o && typeof o.key === 'string' && /^[A-Za-z0-9_-]{43}$/.test(o.key))
+        .slice(-5).map((o) => ({ key: o.key, seq: Number.isInteger(o.seq) && o.seq >= 0 ? o.seq : 0 })) : [];
+      if (!pp.postOld.length) delete pp.postOld;
+    });
     base.visits = Array.isArray(raw.visits) ? raw.visits.filter((v) => v && v.id && petIds.has(v.petId) && v.date) : [];
     /* 受診の「その後」（v1.28）。決まった値以外は入れない */
     base.visits.forEach((v) => {
@@ -177,11 +187,26 @@
       if (o && typeof o === 'object' && ['better', 'same', 'worse', 'again', 'skip'].indexOf(o.state) >= 0) {
         v.outcome = { state: o.state, memo: typeof o.memo === 'string' ? o.memo.slice(0, 500) : '', at: typeof o.at === 'string' ? o.at : '' };
       } else delete v.outcome;
+      /* 病院から届いた記録の印（v2.3） */
+      const c = v.clinic;
+      if (c && typeof c === 'object' && typeof c.ref === 'string' && /^[0-9a-f-]{36}$/.test(c.ref)) {
+        const st = (x, n) => (typeof x === 'string' ? x.slice(0, n) : '');
+        v.clinic = { ref: c.ref, verified: c.verified === true, status: ['ok', 'corrected', 'withdrawn'].indexOf(c.status) >= 0 ? c.status : 'ok',
+          history: Array.isArray(c.history) ? c.history.slice(-10).filter((h) => h && typeof h === 'object').map((h) => ({ letter: st(h.letter, 4000), meds: postMeds(h.meds), next_date: /^\d{4}-\d{2}-\d{2}$/.test(h.next_date || '') ? h.next_date : '' })) : [] };
+      } else delete v.clinic;
     });
     base.settings.lastBackupAt = s.lastBackupAt || null;
     return base;
   }
 
+  /* 病院から届いた薬の一覧を、決まった形だけ受け取る（v2.3） */
+  function postMeds(list) {
+    if (!Array.isArray(list)) return [];
+    return list.slice(0, 20).filter((m) => m && typeof m === 'object' && typeof m.name === 'string' && m.name.trim()).map((m) => {
+      const d = parseInt(m.days, 10);
+      return { id: typeof m.id === 'string' ? m.id.slice(0, 40) : uid(), name: m.name.trim().slice(0, 60), how: typeof m.how === 'string' ? m.how.trim().slice(0, 100) : '', days: d >= 1 && d <= 365 ? d : '' };
+    });
+  }
   function loadDb() {
     try {
       const testKey = STORAGE_KEY + '.test';
@@ -1534,11 +1559,17 @@
     let html = '<h1 class="page-title">設定・データ管理</h1><!--SET-INDEX-->';
     html += '<section class="card notice"><h2>' + ic('lock') + ' データの保存について</h2><p>記録はこの端末のブラウザ内（ローカルストレージ）にのみ保存されます。</p><ul>' +
       '<li>他のスマホやパソコンとは<strong>自動で同期されません</strong>。</li>' +
+      (POST && POST.enabled() ? '<li>病院からのお手紙を受け取ることは同期ではありません。届くのは先生が送ったお手紙だけで、あなたの記録が病院に送られることはありません。</li>' : '') +
       '<li>ブラウザの履歴・サイトデータを消去すると記録も消えます。</li>' +
       '<li>iPhoneでは、ホーム画面に追加したアプリとSafariでは保存場所が別になります。</li></ul>' +
       '<p class="muted small">最終バックアップ：' + (db.settings.lastBackupAt ? esc(fmtDateTime(toLocalInput(new Date(db.settings.lastBackupAt)))) : 'まだありません') + '</p>' +
       (storageOk ? '' : '<p class="error-text">現在このブラウザでは保存できない状態です。</p>') + '</section>';
 
+    if (POST && POST.enabled() && activePet()) {
+      const ap = activePet();
+      html += '<section class="card"><h2>' + ic('link') + ' 病院とのつながり</h2><p class="small">' + esc(ap.name) + 'は' + (ap.postKey ? '病院とつながっています。病院でQRコードを読み取ってもらうと、先生からのお手紙が受診の記録に届きます。' : 'まだ病院とつながっていません。共有のQRコードを作るときに「病院とつながる」を選んでください。') + '</p>' +
+        (ap.postKey ? '<button type="button" class="btn ghost block" data-action="postRekey">病院とのつながりを作り直す</button><p class="muted small">QRコードを他の人に見られたときなどに。前のQRコードからはお手紙が届かなくなります。</p>' : '') + '</section>';
+    }
     html += '<section class="card"><h2>' + ic('hospital', 'h-ic') + ' かかりつけの動物病院</h2>' +
       (h.name || h.phone ? '<p><strong>' + esc(h.name || '名称未登録') + '</strong><br>' + esc(h.phone || '電話番号未登録') + '</p>' + (h.note ? '<p class="muted small pre">' + esc(h.note) + '</p>' : '') : '<p class="muted">未登録です。</p>') +
       '<button type="button" class="btn ghost block" data-action="editHospital">' + (h.name || h.phone ? '編集する' : '登録する') + '</button></section>';
@@ -1857,37 +1888,10 @@
    * データはURLの「#」以降に入れるため、ことぽすとやGitHubのサーバーには送信されない
    * ============================================================ */
   const QR_MAX = 1800;
-  function b64urlEncode(bytes) {
-    let bin = '';
-    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  }
-  function b64urlDecode(s) {
-    const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4));
-    const out = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-    return out;
-  }
-  async function encodePayload(obj) {
-    const bytes = new TextEncoder().encode(JSON.stringify(obj));
-    if (window.CompressionStream) {
-      try {
-        const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'));
-        return 'z' + b64urlEncode(new Uint8Array(await new Response(stream).arrayBuffer()));
-      } catch (e) { /* 非圧縮にフォールバック */ }
-    }
-    return 'j' + b64urlEncode(bytes);
-  }
-  async function decodePayload(s) {
-    const kind = s.charAt(0);
-    let bytes = b64urlDecode(s.slice(1));
-    if (kind === 'z') {
-      if (!window.DecompressionStream) throw new Error('unsupported');
-      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-      bytes = new Uint8Array(await new Response(stream).arrayBuffer());
-    } else if (kind !== 'j') throw new Error('format');
-    return JSON.parse(new TextDecoder().decode(bytes));
-  }
+  /* 中身の作成・読み取り・検証は js/sharecodec.js（病院の画面と共通） */
+  const POST = window.PAWCARE_POST || null;
+  const SHC = window.PAWCARE_SHARE;
+  const encodePayload = SHC.encode, decodePayload = SHC.decode, sanitizeShared = SHC.sanitize;
   function qrSvg(text) {
     if (!window.PawQR || text.length > QR_MAX) return '';
     const qr = new window.PawQR.QRCode(-1, window.PawQR.L);
@@ -1917,6 +1921,7 @@
       '<label class="check"><input type="checkbox" name="lifeFood" checked> <span>暮らし（室内・同居動物・最近の変化）と食べているもの</span></label>' +
       '<label class="check"><input type="checkbox" name="prevVisit" checked> <span>前回の受診（30日以内）を含める</span></label>' +
       '<label>リンクの有効期間（目安）<select name="expiry">' + optionsHtml(D.SHARE_EXPIRY, '3') + '</select></label>' +
+      (POST && POST.enabled() ? '<label class="check post-link"><input type="checkbox" name="postLink" checked> <span>病院とつながる（先生からのお手紙が届きます）</span></label>' : '') +
       '<div class="alert warn"><strong>共有する前にご確認ください</strong><ul><li>リンクを知っている人は誰でも内容を見られます。病院以外には送らないでください。</li><li>データはリンクの中に入っていて、ことぽすとのサーバーには保存されません。</li><li>リンク自体に情報が入っているため、LINE・メール等で送るとその送信履歴や相手の端末の閲覧履歴にも情報が残ります。</li><li>有効期限は画面表示の目安です。期限後もリンク内のデータは消えず、技術的には読み取れます。送ったリンクは取り消せません。</li></ul></div>' +
       '<div class="form-actions"><button type="submit" class="btn primary block">リンクとQRコードを作る</button></div></form>');
   }
@@ -1953,6 +1958,12 @@
       p: { n: pet.name, s: pet.species, b: pet.breed, bd: pet.birthday, sx: pet.sex, w: pet.weight, m: cardText },
       memo: memo, q: q, pv: pv, lf: lf, d: days, l: logs
     };
+    /* 病院とつながる（v2.3）：このペットのポストの合鍵を入れる。研究への協力に同意している人だけ印を付ける */
+    if (POST && POST.enabled() && f.get('postLink')) {
+      if (!pet.postKey && !commit(() => { pet.postKey = POST.newKey(); pet.postSeq = 0; })) return;
+      payload.kh = await POST.keyHash(pet.postKey); /* 病院に渡すのはハッシュだけ。合鍵を知るのはこの端末だけ */
+      if (researchAgreed()) payload.rs = true;
+    }
     const data = await encodePayload(payload);
     const url = location.origin + location.pathname + '#/view/' + data;
     const qr = qrSvg(url);
@@ -2035,30 +2046,6 @@
   }
 
   /* リンクの中身は第三者が改ざんできるため、型と値を検証してから使う */
-  function sanitizeShared(raw) {
-    if (!raw || typeof raw !== 'object') return null;
-    const str = (v, max) => (typeof v === 'string' ? v.slice(0, max || 2000) : '');
-    const num = (v) => (/^\d{1,3}(\.\d{1,3})?$/.test(String(v)) ? String(v) : '');
-    const dt = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
-    const p = raw.p && typeof raw.p === 'object' ? raw.p : {};
-    const bd = str(p.bd, 10);
-    const logs = Array.isArray(raw.l) ? raw.l.filter((a) => Array.isArray(a) && dt.test(String(a[0]))).slice(0, 500) : [];
-    return {
-      c: dt.test(String(raw.c)) ? raw.c : '',
-      x: Number.isFinite(raw.x) ? raw.x : 0,
-      p: { n: str(p.n, 60) || '（名前なし）', s: str(p.s, 20), b: str(p.b, 60), bd: /^\d{4}-\d{2}-\d{2}$/.test(bd) ? bd : '', sx: str(p.sx, 20), w: num(p.w), m: str(p.m, 1000) },
-      memo: str(raw.memo, 6000),
-      q: raw.q && typeof raw.q === 'object' ? {
-        sy: Array.isArray(raw.q.sy) ? raw.q.sy.filter((x) => typeof x === 'string').slice(0, 30).map((x) => x.slice(0, 40)) : [],
-        so: str(raw.q.so, 500), on: str(raw.q.on, 40), od: str(raw.q.od, 200), fr: str(raw.q.fr, 40), du: str(raw.q.du, 200),
-        ap: str(raw.q.ap, 40), wa: str(raw.q.wa, 40), en: str(raw.q.en, 60), br: str(raw.q.br, 60)
-      } : null,
-      lf: raw.lf && typeof raw.lf === 'object' ? { l: str(raw.lf.l, 400), f: str(raw.lf.f, 600) } : null,
-      pv: raw.pv && typeof raw.pv === 'object' ? { d: /^\d{4}-\d{2}-\d{2}$/.test(String(raw.pv.d)) ? raw.pv.d : '', h: str(raw.pv.h, 60), r: str(raw.pv.r, 200), s: str(raw.pv.s, 1000), m: Array.isArray(raw.pv.m) ? raw.pv.m.filter((x) => typeof x === 'string').slice(0, 20).map((x) => x.slice(0, 80)) : [] } : null,
-      d: [1, 3, 7, 30].indexOf(+raw.d) >= 0 ? +raw.d : 0,
-      l: logs.map((a) => [String(a[0]), str(a[1], 20), num(a[2]), str(a[3], 200)])
-    };
-  }
   /* 獣医師が一目で分かるよう、日ごとに「嘔吐 2回・ごはん 3回」の形で要約する */
   function dailySummaryHtml(logs) {
     const days = {};
@@ -2677,7 +2664,7 @@
     html += petChips(pet.id, 'selectPet');
     html += '<p class="notice-small">先生から聞いたことを、聞いたとおりに残すメモです。分からないことは病院に確認してください。</p>';
     const list = db.visits.filter((v) => v.petId === pet.id).sort((a, b) => (a.date < b.date ? 1 : -1));
-    html += '<section class="card">' + (list.length ? '<ul class="log-list">' + list.map((v) =>
+    html += '<section class="card">' + (list.length ? '<ul class="log-list">' + list.map((v) => v.clinic ? clinicVisitHtml(v) :
       '<li><button type="button" class="log-item" data-action="editVisit" data-id="' + esc(v.id) + '"><span class="log-main"><span class="log-cat">' + esc(v.date.replace(/-/g, '/')) + ' ' + esc(visitHospitalName(v)) + '</span><span class="log-memo">' + esc(v.reason || '理由未入力') + (v.meds && v.meds.length ? '・処方 ' + v.meds.length + '件' : '') + '</span></span><span class="chev" aria-hidden="true">›</span></button></li>').join('') + '</ul>'
       : '<p class="empty">まだ受診の記録はありません。</p>') + '</section>';
     return html;
@@ -2741,6 +2728,109 @@
     let endAt = '';
     if (m.days) { const e = parseLocal(v.date); e.setDate(e.getDate() + (+m.days) - 1); endAt = toLocalInput(e).slice(0, 10); }
     openReminderForm({ petId: v.petId, type: 'medicine', title: m.name, memo: m.how, repeat: 'daily', dueAt: '', endAt: endAt, hint: '1日に複数回のときは、時刻ごとに作ってください。時刻は先生に言われたとおりに入れてください。' });
+  }
+
+  /* ============================================================
+   * 病院からのお手紙（v2.3・スイッチの裏）
+   * 起動したときと、画面に戻ってきたときにポストを見に行く。受け取るだけで、記録は送らない。
+   * ============================================================ */
+  function applyPost(pet, p) {
+    const b = p.body && typeof p.body === 'object' ? p.body : null;
+    if (!b || typeof b.visit_ref !== 'string' || !/^[0-9a-f-]{36}$/.test(b.visit_ref)) return false;
+    const str = (x, n) => (typeof x === 'string' ? x.trim().slice(0, n) : '');
+    const ex = db.visits.find((v) => v.petId === pet.id && v.clinic && v.clinic.ref === b.visit_ref);
+    if (p.kind === 'withdraw') {
+      if (!ex) return false;
+      ex.clinic.status = 'withdrawn'; ex.updatedAt = new Date().toISOString();
+      return true;
+    }
+    if (p.kind !== 'letter' && p.kind !== 'correction') return false;
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') ? b.date : '';
+    if (!date) return false;
+    const data = { date: date, hospital: 'other', hospitalName: str(b.clinic_name, 60) || '動物病院', reason: str(b.symptom, 200),
+      vetSaid: str(b.letter, 4000), meds: postMeds(b.meds), nextDate: /^\d{4}-\d{2}-\d{2}$/.test(b.next_date || '') ? b.next_date : '', updatedAt: new Date().toISOString() };
+    if (ex) {
+      ex.clinic.history = (ex.clinic.history || []).concat([{ letter: ex.vetSaid || '', meds: ex.meds || [], next_date: ex.nextDate || '' }]).slice(-10);
+      ex.clinic.status = 'corrected';
+      Object.assign(ex, data);
+    } else {
+      db.visits.push(Object.assign({ id: uid(), petId: pet.id, createdAt: new Date().toISOString(), cost: '',
+        clinic: { ref: b.visit_ref, verified: true, status: p.kind === 'correction' ? 'corrected' : 'ok', history: [] } }, data));
+    }
+    return true;
+  }
+  let postChecking = false;
+  async function checkPosts() {
+    if (!POST || !POST.enabled() || postChecking || !storageOk) return;
+    postChecking = true;
+    try {
+      let got = 0;
+      /* 1つの合鍵のポストを見て取り込む。old は作り直した古い合鍵の記録（{key, seq}） */
+      const pull = async (petId, key, after, old) => {
+        const rows = await POST.fetch(key, after);
+        if (rows === null) return false; /* 圏外・失敗 */
+        if (!rows.length) return true;
+        const cur = getPet(petId);
+        if (!cur) return false;
+        if (!old && cur.postKey !== key) return false; /* 見に行っているあいだに作り直された */
+        let n = 0, top = after;
+        const ok = commit(() => {
+          rows.slice().sort((a, b) => a.seq - b.seq).forEach((p) => {
+            if (p.seq <= top) return;
+            top = p.seq;
+            if (p.verified !== true) return; /* 確かめられていない病院からの手紙は受け取らない */
+            if (applyPost(cur, p)) n++;
+          });
+          if (old) { const o = (cur.postOld || []).find((x) => x.key === key); if (o) o.seq = top; }
+          else cur.postSeq = top;
+        });
+        if (!ok) return false;
+        got += n;
+        POST.ack(key, top);
+        return true;
+      };
+      for (const pet of db.pets.filter((x) => x.postKey || (x.postOld && x.postOld.length))) {
+        /* 作り直した古い合鍵：最後にもう一度受け取ってから、病院側で無効にする。できるまで次の機会にやり直す */
+        for (const o of (pet.postOld || []).slice()) {
+          if (!(await pull(pet.id, o.key, o.seq, true))) continue;
+          if (await POST.revoke(o.key)) {
+            const cur = getPet(pet.id);
+            if (cur) commit(() => { cur.postOld = (cur.postOld || []).filter((x) => x.key !== o.key); if (!cur.postOld.length) delete cur.postOld; });
+          }
+        }
+        if (pet.postKey) await pull(pet.id, pet.postKey, pet.postSeq || 0, false);
+      }
+      if (got) { rerender(); toast('病院からお手紙が届きました（受診の記録）'); }
+    } finally { postChecking = false; }
+  }
+  function rekeyPost() {
+    const pet = activePet();
+    if (!pet || !POST) return;
+    if (!confirm(pet.name + 'と病院とのつながりを作り直しますか？\n前のQRコードからは、もうお手紙が届かなくなります。次の受診で新しいQRコードを見せてください。')) return;
+    if (commit(() => {
+      if (pet.postKey) pet.postOld = (pet.postOld || []).concat([{ key: pet.postKey, seq: pet.postSeq || 0 }]).slice(-5);
+      pet.postKey = POST.newKey(); pet.postSeq = 0;
+    })) {
+      rerender(); toast('作り直しました。次の受診で新しいQRコードを見せてください');
+      checkPosts();
+    }
+  }
+  function clinicVisitHtml(v) {
+    const c = v.clinic;
+    const st = c.status === 'withdrawn' ? '<p class="alert warn small">病院がこのお手紙を取り消しました（取り消されました）。内容は病院に確認してください。</p>'
+      : c.status === 'corrected' ? '<p class="alert small clinic-fixed">病院がこのお手紙を直しました（訂正されました）。</p>' : '';
+    const prev = c.history && c.history.length ? c.history[c.history.length - 1] : null;
+    const medNames = prev ? prev.meds.map((m) => m.name) : [];
+    const fixRem = c.status === 'corrected' && db.reminders.some((r) => r.petId === v.petId && r.type === 'medicine' && (medNames.indexOf(r.title) >= 0 || (v.meds || []).some((m) => m.name === r.title)));
+    const medsHtml = (v.meds || []).length ? '<ul class="clinic-meds">' + v.meds.map((m, i) => '<li><span>' + esc(m.name) + (m.how ? '　' + esc(m.how) : '') + (m.days ? '　' + esc(m.days) + '日分' : '') + '</span>' +
+      (c.status !== 'withdrawn' ? '<button type="button" class="btn ghost small" data-action="medReminderFromVisit" data-visit="' + esc(v.id) + '" data-idx="' + i + '">予定に入れる</button>' : '') + '</li>').join('') + '</ul>' : '';
+    const hist = c.history && c.history.length ? '<details class="clinic-history"><summary>前の内容を見る</summary>' + c.history.slice().reverse().map((h) =>
+      '<div class="clinic-old"><p class="pre">' + esc(h.letter || '') + '</p>' + (h.meds.length ? '<p class="small">お薬：' + esc(h.meds.map((m) => m.name + (m.how ? ' ' + m.how : '') + (m.days ? ' ' + m.days + '日分' : '')).join('、')) + '</p>' : '') +
+      (h.next_date ? '<p class="small">次の来院：' + esc(h.next_date.replace(/-/g, '/')) + '</p>' : '') + '</div>').join('') + '</details>' : '';
+    return '<li class="clinic-visit' + (c.status === 'withdrawn' ? ' withdrawn' : '') + '"><button type="button" class="log-item" data-action="editVisit" data-id="' + esc(v.id) + '"><span class="log-main"><span class="log-cat"><span class="from-clinic">' + ic('hospital') + ' 病院から</span> ' + esc(v.date.replace(/-/g, '/')) + ' ' + esc(visitHospitalName(v)) + '</span><span class="log-memo">' + esc(v.reason || '') + '</span></span><span class="chev" aria-hidden="true">›</span></button>' +
+      '<div class="clinic-letter">' + st + (v.vetSaid ? '<p class="pre">' + esc(v.vetSaid) + '</p>' : '') + medsHtml +
+      (v.nextDate ? '<p class="small">次の来院：' + esc(v.nextDate.replace(/-/g, '/')) + '</p>' : '') +
+      (fixRem ? '<p class="alert small">お薬の内容が変わりました。服薬の予定も直しますか？ <button type="button" class="btn ghost small" data-nav="reminders">予定を見る</button></p>' : '') + hist + '</div></li>';
   }
 
   /* ============================================================
@@ -3841,6 +3931,8 @@
     editVisit: (el) => { const v = db.visits.find((x) => x.id === el.dataset.id); if (v) openSheet('受診の記録', visitFormHtml(v)); },
     deleteVisit: (el) => { if (!confirm('この受診の記録を削除しますか？')) return; if (commit(() => { db.visits = db.visits.filter((v) => v.id !== el.dataset.id); })) { closeSheet(); rerender(); } },
     medReminder: (el) => medReminderFromVisit(el.dataset.visit, +el.dataset.idx),
+    medReminderFromVisit: (el) => medReminderFromVisit(el.dataset.visit, +el.dataset.idx),
+    postRekey: () => rekeyPost(),
     nextVisitReminder: (el) => { const v = db.visits.find((x) => x.id === el.dataset.id); if (v && v.nextDate) openReminderForm({ petId: v.petId, type: 'checkup', title: '次回の受診', dueAt: v.nextDate + 'T09:00', repeat: 'none', memo: v.reason ? '前回：' + v.reason : '', hint: '時刻は病院の予約に合わせて変更してください。' }); },
     handoff: () => openHandoff(),
     copyHandoff: () => { const t = $sheetBody.querySelector('.handoff-text'); if (t) copyText(t.textContent); },
@@ -4226,6 +4318,9 @@
    * ============================================================ */
   loadDb();
   render();
+  /* 病院からのお手紙（v2.3）：起動時と、画面に戻ってきたときに見に行く */
+  checkPosts();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkPosts(); });
 
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     window.addEventListener('load', () => {

@@ -1676,9 +1676,172 @@ def run_v2(device_name):
         check(f'[{tag}] v2.1 最後から先頭へ回る', st()[0] == 'free:true:0' and vis() == 'plan-free', str(st()))
         check(f'[{tag}] v2.1 準備中・広告・診断しないの案内は残す', page.locator('.plan-family .tag.warn').count() == 1 and 'PRと表示' in page.inner_text('#app') and '診断や治療の指示はしません' in page.inner_text('#app'))
 
+        # v2.3 共有リンクの中身（sharecodec.js）：合鍵 k・研究の同意 rs
+        ok = page.evaluate("async () => { const S = window.PAWCARE_SHARE; const kh = 'a1'.repeat(32); const s = await S.encode({v:1,c:'2026-12-01T10:00',x:Date.now()+3600e3,p:{n:'ポチ'},kh:kh}); const r = S.sanitize(await S.decode(s)); return r.kh === kh && r.p.n === 'ポチ' && !('k' in r); }")
+        check(f'[{tag}] v2.3 共有リンクに合鍵のハッシュが入る（合鍵そのものは入らない）', ok)
+        bad = page.evaluate("async () => { const S = window.PAWCARE_SHARE; return ['<img>', 'a'.repeat(63), 'A'.repeat(64), 123, null].map(kh => S.sanitize({p:{n:'x'},kh:kh}).kh); }")
+        check(f'[{tag}] v2.3 形の違うハッシュは捨てる', bad == ['', '', '', '', ''], str(bad))
+        rs = page.evaluate("() => [true, 'true', 1, undefined].map(v => window.PAWCARE_SHARE.sanitize({p:{n:'x'}, rs:v}).rs)")
+        check(f'[{tag}] v2.3 研究の同意の印は true のときだけ', rs == [True, False, False, False], str(rs))
+
         # 明るい配色が標準
         check(f'[{tag}] v2 明るい配色が標準', page.evaluate("document.documentElement.dataset.theme") == 'light')
         check(f'[{tag}] v2 JavaScriptエラーなし', not errors, '; '.join(errors[:5]))
+        ctx.close()
+        browser.close()
+
+
+def run_post(device_name):
+    """病院からのお手紙（v2.3・スイッチの裏）。Supabase は page.route で作った返事に置きかえる"""
+    import json as _json
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'), args=['--no-sandbox'])
+        dev = dict(p.devices[device_name]); dev.pop('default_browser_type', None)
+        tag = device_name.split()[0]
+
+        # スイッチが切れているとき
+        ctx = browser.new_context(**dev, locale='ja-JP', timezone_id='Asia/Tokyo', service_workers='block')
+        page = ctx.new_page(); errors = []; attach_errors(page, errors, 'post-off')
+        calls = []
+        page.add_init_script("window.PAWCARE_CLOUD = {url:'https://test.supabase.co', anonKey:'anon', clinicLink:false};")
+        page.route('**/rest/v1/rpc/**', lambda r: (calls.append(r.request.url), r.fulfill(status=200, content_type='application/json', body='[]')))
+        page.goto(URL + '#/demo'); wait_rendered(page)
+        page.evaluate('location.hash = "#/pets"'); wait_rendered(page)
+        page.click('[data-action=openShare] >> nth=0'); page.wait_for_selector('#sheet:not([hidden]) form[data-form=share]')
+        check(f'[{tag}] post スイッチが切れていれば「病院とつながる」は出ない', page.locator('#sheet input[name=postLink]').count() == 0)
+        page.wait_for_timeout(300)
+        check(f'[{tag}] post スイッチが切れていればポストを見に行かない', not calls, str(calls))
+        check(f'[{tag}] post （切）JavaScriptエラーなし', not errors, '; '.join(errors[:5]))
+        ctx.close()
+
+        # スイッチが入っているとき
+        ctx = browser.new_context(**dev, locale='ja-JP', timezone_id='Asia/Tokyo', service_workers='block')
+        page = ctx.new_page(); errors = []; attach_errors(page, errors, 'post')
+        state = {'rows': [], 'fail': False, 'fetch': [], 'ack': [], 'revoke': [], 'key': None, 'revoke_fail': False}
+        def handle(route):
+            req = route.request
+            if req.url.endswith('/post_fetch'):
+                state['fetch'].append(_json.loads(req.post_data or '{}'))
+                if state['fail']:
+                    return route.fulfill(status=500, content_type='application/json', body='{"message":"boom"}')
+                q = _json.loads(req.post_data or '{}')
+                after = int(q.get('after') or 0)
+                rows = [r for r in state['rows'] if r['seq'] > after] if q.get('key') == state['key'] else []
+                return route.fulfill(status=200, content_type='application/json', body=_json.dumps(rows))
+            if req.url.endswith('/post_revoke'):
+                if state['revoke_fail']:
+                    return route.fulfill(status=500, body='')
+                state['revoke'].append(_json.loads(req.post_data or '{}'))
+                return route.fulfill(status=204, body='')
+            if req.url.endswith('/post_ack'):
+                state['ack'].append(_json.loads(req.post_data or '{}'))
+                return route.fulfill(status=204, body='')
+            return route.fulfill(status=404, body='')
+        page.add_init_script("window.PAWCARE_CLOUD = {url:'https://test.supabase.co', anonKey:'anon', clinicLink:true};")
+        page.route('**/rest/v1/rpc/**', handle)
+        page.goto(URL + '#/demo'); wait_rendered(page)
+        page.evaluate('location.hash = "#/pets"'); wait_rendered(page)
+        page.click('[data-action=openShare] >> nth=0'); page.wait_for_selector('#sheet:not([hidden]) form[data-form=share]')
+        cb = page.locator('#sheet input[name=postLink]')
+        check(f'[{tag}] post 共有のシートに「病院とつながる」', cb.count() == 1 and '病院とつながる' in page.inner_text('#sheet'))
+        check(f'[{tag}] post 最初からチェックが入っている', cb.count() == 1 and cb.is_checked())
+        page.click('text=リンクとQRコードを作る'); page.wait_for_selector('#sheet input.share-url')
+        url = page.input_value('#sheet input.share-url')
+        dec = page.evaluate("async (u) => window.PAWCARE_SHARE.sanitize(await window.PAWCARE_SHARE.decode(u.split('#/view/')[1]))", url)
+        pet = get_db(page)['pets'][0]
+        key = pet.get('postKey') or ''
+        kh = page.evaluate("async (k) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(k)))).map(b => b.toString(16).padStart(2, '0')).join('')", key) if key else ''
+        check(f'[{tag}] post リンクに合鍵のハッシュが入る', bool(key) and dec.get('kh') == kh, str(dec.get('kh')))
+        check(f'[{tag}] post リンクに合鍵そのものは入らない', bool(key) and key not in page.evaluate("async (u) => JSON.stringify(await window.PAWCARE_SHARE.decode(u.split('#/view/')[1]))", url))
+        state['key'] = key
+        page.keyboard.press('Escape')
+        page.click('[data-action=openShare] >> nth=0'); page.wait_for_selector('#sheet:not([hidden]) form[data-form=share]')
+        page.uncheck('#sheet input[name=postLink]')
+        page.click('text=リンクとQRコードを作る'); page.wait_for_selector('#sheet input.share-url')
+        url2 = page.input_value('#sheet input.share-url')
+        dec2 = page.evaluate("async (u) => window.PAWCARE_SHARE.sanitize(await window.PAWCARE_SHARE.decode(u.split('#/view/')[1]))", url2)
+        check(f'[{tag}] post チェックを外すと合鍵は入らない', not dec2.get('kh'))
+        page.keyboard.press('Escape')
+
+        ref = '11111111-2222-3333-4444-555555555555'
+        base = {'visit_ref': ref, 'version': 1, 'clinic_name': '外平動物病院', 'date': '2026-12-05', 'symptom': '下痢',
+                'letter': '<b>2日分</b>のお薬を出しました', 'meds': [{'name': '整腸剤', 'how': '朝晩', 'days': 2}],
+                'next_date': '2026-12-20', 'next_label': '再診'}
+        state['rows'] = [{'seq': 1, 'kind': 'letter', 'verified': True, 'sent_at': '2026-12-05T10:00:00Z', 'body': base}]
+        n0 = len(get_db(page)['visits'])
+        page.reload(); wait_rendered(page); page.wait_for_timeout(600)
+        d = get_db(page)
+        check(f'[{tag}] post お手紙が受診の記録に入る', len(d['visits']) == n0 + 1, f'{n0} -> {len(d["visits"])}')
+        check(f'[{tag}] post ポストを合鍵で見に行く', any(f.get('key') == key for f in state['fetch']))
+        check(f'[{tag}] post 受け取ったら ack（upto=seq）', any(a.get('upto') == 1 and a.get('key') == key for a in state['ack']), str(state['ack']))
+        page.evaluate('location.hash = "#/visits"'); wait_rendered(page)
+        txt = page.inner_text('#app')
+        check(f'[{tag}] post 「病院から」の印と病院名', '病院から' in txt and '外平動物病院' in txt)
+        check(f'[{tag}] post 手紙の <b> は文字のまま', page.locator('#app b').count() == 0 and '<b>2日分</b>' in txt)
+        page.click('#app [data-action=medReminderFromVisit] >> nth=0'); page.wait_for_selector('#sheet:not([hidden]) form[data-form=reminder]')
+        check(f'[{tag}] post 「入れる」で服薬の予定のシート（件名が整腸剤）', page.input_value('#sheet [name=title]') == '整腸剤')
+        page.fill('#sheet [name=dueAt]', '2026-12-05T08:00')
+        page.click('#sheet button[type=submit]'); page.wait_for_timeout(300)
+        check(f'[{tag}] post 服薬の予定を作れた', any(r.get('title') == '整腸剤' for r in get_db(page)['reminders']))
+        page.keyboard.press('Escape')
+
+        # 訂正
+        b2 = dict(base); b2['version'] = 2; b2['meds'] = [{'name': '整腸剤', 'how': '朝晩', 'days': 3}]; b2['letter'] = '3日分に直しました'
+        state['rows'].append({'seq': 2, 'kind': 'correction', 'verified': True, 'sent_at': '2026-12-05T11:00:00Z', 'body': b2})
+        page.evaluate('location.hash = "#/visits"'); page.reload(); wait_rendered(page); page.wait_for_timeout(600)
+        page.evaluate('location.hash = "#/visits"'); wait_rendered(page)
+        txt = page.inner_text('#app')
+        check(f'[{tag}] post 訂正されました', '訂正されました' in txt)
+        check(f'[{tag}] post 記録は増えない（同じ来院）', len(get_db(page)['visits']) == n0 + 1)
+        check(f'[{tag}] post 前の内容（2日分）が見られる', '2日分' in page.evaluate("() => [...document.querySelectorAll('#app .clinic-history')].map(e => e.textContent).join(' ')"))
+        check(f'[{tag}] post 予定も直しますか', '予定も直しますか' in txt)
+
+        # 取り消し
+        state['rows'].append({'seq': 3, 'kind': 'withdraw', 'verified': True, 'sent_at': '2026-12-05T12:00:00Z', 'body': {'visit_ref': ref, 'clinic_name': '外平動物病院'}})
+        # 未確認の病院からの手紙は取り込まない
+        b4 = dict(base); b4['visit_ref'] = '99999999-2222-3333-4444-555555555555'
+        state['rows'].append({'seq': 4, 'kind': 'letter', 'verified': False, 'sent_at': '2026-12-05T12:00:00Z', 'body': b4})
+        page.reload(); wait_rendered(page); page.wait_for_timeout(600)
+        page.evaluate('location.hash = "#/visits"'); wait_rendered(page)
+        txt = page.inner_text('#app')
+        check(f'[{tag}] post 取り消されました（記録は残る）', '取り消されました' in txt and len(get_db(page)['visits']) == n0 + 1)
+        check(f'[{tag}] post 未確認の病院の手紙は取り込まない', len(get_db(page)['visits']) == n0 + 1)
+        check(f'[{tag}] post 取り込んだ最後の番号を覚える', get_db(page)['pets'][0].get('postSeq') == 4)
+
+        # 失敗しても画面は変わらない
+        state['fail'] = True
+        before = page.inner_text('#app')
+        page.reload(); wait_rendered(page); page.wait_for_timeout(600)
+        page.evaluate('location.hash = "#/visits"'); wait_rendered(page)
+        check(f'[{tag}] post ポストが 500 でも画面はそのまま', page.inner_text('#app') == before)
+        state['fail'] = False
+        ctx.set_offline(True)
+        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); page.wait_for_timeout(600)
+        ctx.set_offline(False)
+        check(f'[{tag}] post 圏外でも画面はそのまま', page.inner_text('#app') == before)
+
+        # 設定：作り直し・同期の案内
+        page.evaluate('location.hash = "#/settings"'); wait_rendered(page)
+        st = page.inner_text('#app')
+        check(f'[{tag}] post 同期されない旨は残る', '自動で同期されません' in st)
+        check(f'[{tag}] post お手紙は同期ではない旨', '病院からのお手紙を受け取ることは同期ではありません' in st)
+        # 作り直す前に、古い合鍵にまだ読んでいない手紙がある。病院側の無効化は一度失敗する（圏外のつもり）
+        b6 = dict(base); b6['visit_ref'] = '66666666-2222-3333-4444-555555555555'; b6['letter'] = '作り直す直前の手紙'
+        state['rows'].append({'seq': 6, 'kind': 'letter', 'verified': True, 'sent_at': '2026-12-06T10:00:00Z', 'body': b6})
+        state['revoke_fail'] = True
+        nv = len(get_db(page)['visits'])
+        page.click('[data-action=postRekey]'); page.wait_for_timeout(600)
+        p2 = get_db(page)['pets'][0]
+        check(f'[{tag}] post 作り直すと合鍵が変わり番号は0', p2.get('postKey') and p2.get('postKey') != key and p2.get('postSeq') == 0)
+        check(f'[{tag}] post 作り直す前に古い合鍵の手紙を受け取る', len(get_db(page)['visits']) == nv + 1)
+        check(f'[{tag}] post 無効化に失敗したら、やり直す分として覚える', any(o.get('key') == key for o in (p2.get('postOld') or [])))
+        state['revoke_fail'] = False
+        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); page.wait_for_timeout(600)
+        check(f'[{tag}] post つながったら古い合鍵を病院側でも無効にする', any(r.get('key') == key for r in state['revoke']), str(state['revoke']))
+        check(f'[{tag}] post 無効にできたら覚えた分は消す', not (get_db(page)['pets'][0].get('postOld') or []))
+        # 500 のときのブラウザ自身の「読み込めませんでした」はJSのエラーではないので除く
+        js_err = [e for e in errors if 'Failed to load resource' not in e and 'ERR_INTERNET_DISCONNECTED' not in e]
+        check(f'[{tag}] post JavaScriptエラーなし', not js_err, '; '.join(js_err[:5]))
         ctx.close()
         browser.close()
 
@@ -1690,6 +1853,8 @@ for d in ['iPhone 13', 'Pixel 7']:
         run_v11(d)
     if ONLY in ('', 'v2'):
         run_v2(d)
+    if ONLY in ('', 'post'):
+        run_post(d)
 
 fails = [r for r in results if not r[1]]
 print(f'\n合計 {len(results)} 件 / 成功 {len(results) - len(fails)} / 失敗 {len(fails)}')

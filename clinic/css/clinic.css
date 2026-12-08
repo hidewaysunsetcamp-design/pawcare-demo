@@ -1,0 +1,116 @@
+/* ことぽすと for 病院：飼い主のアプリ v2（css/style.css・css/v2.css）と同じ色・角丸・文字。
+ * 受付や診察室の iPad・パソコンで使うので、文字は大きめ・押す場所は広め。 */
+:root {
+  --brand: #1F5C46; --brand-dark: #173F30; --brand-soft: #E3EDE6;
+  --coral: #FF7A59; --coral-dark: #E85D3D; --coral-soft: #FFE9E2;
+  --bg: #FAF6EF; --card: #FFFFFF; --surface2: #F1E9DA; --text: #2B2B28; --ink2: #4A4740; --muted: #6E6A5E; --line: #E4DCCB;
+  --danger: #B3371F; --danger-soft: #F7E3DE; --sky: #5B9BD5; --sky-soft: #E4F0FA; --sun-soft: #FEF3C7;
+  --radius: 20px; --shadow: 0 6px 18px rgba(31, 92, 70, .10);
+  --font: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "M PLUS Rounded 1c", "Hiragino Sans", "Noto Sans JP", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 17px; line-height: 1.6; }
+button, input, select, textarea { font: inherit; color: inherit; }
+.ic, .ico svg { width: 1em; height: 1em; vertical-align: -.15em; }
+[hidden] { display: none !important; }
+
+.c-header { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
+  background: color-mix(in srgb, var(--bg) 90%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+.c-brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 900; color: var(--brand); }
+.c-brand small { font-weight: 700; color: var(--muted); }
+.logo-mark { width: 30px; height: 30px; border-radius: 10px; background: var(--brand); display: inline-grid; place-items: center; color: #fff; }
+.logo-mark svg { width: 18px; height: 18px; }
+.c-clinic { font-weight: 700; color: var(--ink2); }
+.c-nav { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.c-main { max-width: 1080px; margin: 0 auto; padding: 18px max(16px, env(safe-area-inset-left)) 80px; outline: none; }
+
+h1 { font-size: 1.4rem; margin: 6px 0 14px; }
+h2 { font-size: 1.1rem; margin: 0 0 10px; }
+.card { background: var(--card); border-radius: var(--radius); box-shadow: 0 1px 0 var(--line), var(--shadow); padding: 18px; margin: 0 0 16px; }
+.muted { color: var(--muted); }
+.small { font-size: .88rem; }
+.pre { white-space: pre-wrap; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.spacer { flex: 1; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 0 18px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); font-weight: 700; cursor: pointer; text-decoration: none; }
+.btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+.btn.send { background: var(--coral); border-color: var(--coral); color: #fff; }
+.btn.danger { color: var(--danger); border-color: var(--danger-soft); }
+.btn.small { min-height: 38px; padding: 0 12px; font-size: .9rem; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.btn:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; }
+
+label { display: block; margin: 0 0 12px; font-weight: 700; font-size: .95rem; }
+label > input, label > textarea, label > select { display: block; width: 100%; margin-top: 4px; font-weight: 400; }
+input, textarea, select { min-height: 46px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+textarea { min-height: 96px; resize: vertical; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 14px; }
+.form-error { color: var(--danger); font-weight: 700; }
+
+.alert { border-radius: 14px; padding: 12px 14px; margin: 0 0 12px; }
+.alert.warn { background: #FFF3DF; border: 1px solid #F0D199; color: #5a4300; }
+.alert.info { background: var(--sky-soft); border: 1px solid #BFD6F0; color: #1d3f66; }
+.alert.ok { background: var(--brand-soft); color: var(--brand-dark); }
+
+.signin { max-width: 420px; margin: 8vh auto 0; }
+.wait { max-width: 520px; margin: 10vh auto 0; text-align: center; }
+
+.tag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 10px; border-radius: 999px; font-size: .8rem; font-weight: 700; background: var(--surface2); color: var(--ink2); }
+.tag.linked { background: var(--brand-soft); color: var(--brand-dark); }
+.tag.sent { background: var(--coral-soft); color: #8a2e17; }
+
+.c-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--text); color: #fff; padding: 10px 18px; border-radius: 14px; z-index: 20; max-width: 90vw; }
+.loading { color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* ───── 一覧 ───── */
+.search label { margin: 0; }
+.p-head, .p-row { display: grid; grid-template-columns: 1.3fr 1.3fr 1fr 1.2fr; gap: 12px; align-items: center; padding: 10px 6px; }
+.p-head { font-size: .8rem; color: var(--muted); font-weight: 700; border-bottom: 1px solid var(--line); }
+.p-row { color: inherit; text-decoration: none; border-bottom: 1px solid var(--line); border-radius: 10px; }
+.p-row:hover, .p-row:focus-visible { background: var(--brand-soft); }
+@media (max-width: 720px) { .p-head { display: none; } .p-row { grid-template-columns: 1fr 1fr; } }
+
+/* ───── 受付 ───── */
+.scan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.cam { aspect-ratio: 4 / 3; background: #1d2420; border-radius: 16px; overflow: hidden; margin-bottom: 12px; }
+.cam video { width: 100%; height: 100%; object-fit: cover; }
+
+/* ───── 患者さん・診察 ───── */
+.pt-head h1 { margin: 0; }
+.imported h3, .visit-card h3 { font-size: 1rem; margin: 10px 0 4px; }
+.imported .logs { padding-left: 1.1em; margin: 4px 0; }
+.visit-card h3 { margin: 0; }
+.note-inner, .note-letter { border-radius: 12px; padding: 8px 12px; margin: 8px 0; }
+.note-inner { background: var(--surface2); }
+.note-letter { background: var(--coral-soft); }
+.note-inner .label, .note-letter .label { font-size: .78rem; font-weight: 700; color: var(--muted); }
+.note-inner p, .note-letter p { margin: 2px 0 0; }
+.meds { margin: 6px 0; padding-left: 1.2em; }
+.actions { margin-top: 8px; }
+.why { margin: 6px 0 0; }
+.send-confirm { margin-top: 10px; }
+.versions { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 8px; }
+.versions h4 { margin: 0 0 6px; }
+.ver { background: var(--surface2); border-radius: 12px; padding: 6px 10px; margin: 6px 0; }
+.lbl-inner textarea { background: #F7F3EA; }
+.lbl-letter textarea { background: #FFF8F5; border-color: #F6C9B9; }
+.med-rows { display: grid; gap: 8px; margin-bottom: 8px; }
+.med-row { display: grid; grid-template-columns: 1.4fr 1.6fr 90px; gap: 8px; }
+@media (max-width: 600px) { .med-row { grid-template-columns: 1fr 1fr; } }
+
+/* ───── 取り込み ───── */
+.csv-preview { overflow-x: auto; margin: 10px 0; }
+.csv-preview table { border-collapse: collapse; font-size: .88rem; }
+.csv-preview th, .csv-preview td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; white-space: nowrap; }
+.csv-preview th { background: var(--surface2); }
+
+/* ───── 印刷：カルテとして紙に残す ───── */
+@media print {
+  html, body { background: #fff; font-size: 11pt; }
+  .c-header, .c-nav, .c-toast, .btn, .actions, .why, .slot, .row > a.btn { display: none !important; }
+  .c-main { max-width: none; padding: 0; }
+  .card { box-shadow: none; border: 1px solid #ccc; break-inside: avoid; }
+  .note-inner, .note-letter { border: 1px solid #ddd; }
+}
