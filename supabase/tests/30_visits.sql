@@ -126,3 +126,20 @@ do $$ declare ok bool := false; begin
 end $$;
 reset role;
 do $$ begin assert exists (select 1 from audit_log where action = 'view_versions'), 'audit view_versions'; end $$;
+
+-- 飼い主が合鍵を作り直したとき：古い合鍵を無効にすると、病院の側でもつながりが外れ、送れなくなる
+set role anon;
+do $$ begin perform post_revoke(current_setting('test.key2')); perform post_revoke('<script>'); end $$;
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
+do $$
+declare g json; ok bool := false; vid uuid;
+begin
+  g := clinic_patient_get(current_setting('test.pid')::uuid);
+  assert (g->'patient'->>'linked_at') is null, '作り直したらつながりが外れる';
+  vid := (clinic_visit_save(json_build_object('patient_id', current_setting('test.pid'), 'date', '2026-12-08', 'symptom', '再診'))->>'visit_id')::uuid;
+  begin perform clinic_letter_send(vid); exception when others then ok := sqlerrm = 'not linked'; end;
+  assert ok, 'つながりが外れたら送れない';
+end $$;
+reset role;

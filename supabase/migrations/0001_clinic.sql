@@ -465,6 +465,20 @@ begin
     where p.key_hash = encode(digest(key, 'sha256'), 'hex') and p.seq <= upto and p.acked_at is null;
 end $$;
 
+-- 飼い主が合鍵を作り直したとき、古い合鍵でのつながりを外す（合鍵を知っている人だけができる）
+create or replace function post_revoke(key text) returns void
+language plpgsql security definer set search_path = public, app, extensions, pg_temp as $$
+declare h text;
+begin
+  if key is null or key !~ '^[A-Za-z0-9_-]{43}$' then return; end if;
+  h := encode(digest(key, 'sha256'), 'hex');
+  insert into audit_log (clinic_id, user_id, action, target)
+    select clinic_id, null, 'owner_revoke', id::text from patients where post_key_hash = h;
+  update patients set post_key_hash = null, linked_at = null where post_key_hash = h;
+end $$;
+revoke all on function post_revoke(text) from public;
+grant execute on function post_revoke(text) to anon, authenticated;
+
 revoke all on function clinic_visit_save(json), clinic_visit_delete(uuid), clinic_letter_send(uuid),
   clinic_letter_withdraw(uuid), post_fetch(text, bigint), post_ack(text, bigint) from public;
 grant execute on function clinic_visit_save(json), clinic_visit_delete(uuid), clinic_letter_send(uuid),

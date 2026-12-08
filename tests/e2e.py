@@ -1717,7 +1717,7 @@ def run_post(device_name):
         # スイッチが入っているとき
         ctx = browser.new_context(**dev, locale='ja-JP', timezone_id='Asia/Tokyo', service_workers='block')
         page = ctx.new_page(); errors = []; attach_errors(page, errors, 'post')
-        state = {'rows': [], 'fail': False, 'fetch': [], 'ack': []}
+        state = {'rows': [], 'fail': False, 'fetch': [], 'ack': [], 'revoke': []}
         def handle(route):
             req = route.request
             if req.url.endswith('/post_fetch'):
@@ -1726,6 +1726,9 @@ def run_post(device_name):
                     return route.fulfill(status=500, content_type='application/json', body='{"message":"boom"}')
                 after = int(_json.loads(req.post_data or '{}').get('after') or 0)
                 return route.fulfill(status=200, content_type='application/json', body=_json.dumps([r for r in state['rows'] if r['seq'] > after]))
+            if req.url.endswith('/post_revoke'):
+                state['revoke'].append(_json.loads(req.post_data or '{}'))
+                return route.fulfill(status=204, body='')
             if req.url.endswith('/post_ack'):
                 state['ack'].append(_json.loads(req.post_data or '{}'))
                 return route.fulfill(status=204, body='')
@@ -1818,6 +1821,8 @@ def run_post(device_name):
         page.click('[data-action=postRekey]'); page.wait_for_timeout(300)
         p2 = get_db(page)['pets'][0]
         check(f'[{tag}] post 作り直すと合鍵が変わり番号は0', p2.get('postKey') and p2.get('postKey') != key and p2.get('postSeq') == 0)
+        page.wait_for_timeout(300)
+        check(f'[{tag}] post 作り直すと古い合鍵を病院側でも無効にする', any(r.get('key') == key for r in state['revoke']), str(state['revoke']))
         # 500 のときのブラウザ自身の「読み込めませんでした」はJSのエラーではないので除く
         js_err = [e for e in errors if 'Failed to load resource' not in e and 'ERR_INTERNET_DISCONNECTED' not in e]
         check(f'[{tag}] post JavaScriptエラーなし', not js_err, '; '.join(js_err[:5]))
