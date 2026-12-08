@@ -12,7 +12,7 @@ RUN=""
 if [ "$(id -u)" = "0" ]; then chown postgres "$TMP"; RUN="runuser -u postgres --"; fi
 cleanup() { $RUN "$BIN/pg_ctl" -D "$TMP/data" -m immediate stop >/dev/null 2>&1 || true; rm -rf "$TMP"; }
 trap cleanup EXIT
-$RUN "$BIN/initdb" -D "$TMP/data" -U postgres -A trust >/dev/null
+$RUN "$BIN/initdb" -D "$TMP/data" -U postgres -A trust -E UTF8 --no-locale >/dev/null
 $RUN "$BIN/pg_ctl" -D "$TMP/data" -o "-p 54329 -k $TMP -c listen_addresses=''" -l "$TMP/log" -w start >/dev/null
 export PGOPTIONS="-c client_min_messages=warning"
 PSQL=(psql -h "$TMP" -p 54329 -U postgres -d postgres -v ON_ERROR_STOP=1 -q -X)
