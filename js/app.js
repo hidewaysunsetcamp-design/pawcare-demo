@@ -2788,7 +2788,11 @@
     const pet = activePet();
     if (!pet || !POST) return;
     if (!confirm(pet.name + 'と病院とのつながりを作り直しますか？\n前のQRコードからは、もうお手紙が届かなくなります。次の受診で新しいQRコードを見せてください。')) return;
-    if (commit(() => { pet.postKey = POST.newKey(); pet.postSeq = 0; })) { rerender(); toast('作り直しました。次の受診で新しいQRコードを見せてください'); }
+    const oldKey = pet.postKey;
+    if (commit(() => { pet.postKey = POST.newKey(); pet.postSeq = 0; })) {
+      if (oldKey) POST.revoke(oldKey);
+      rerender(); toast('作り直しました。次の受診で新しいQRコードを見せてください');
+    }
   }
   function clinicVisitHtml(v) {
     const c = v.clinic;

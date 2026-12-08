@@ -42,5 +42,10 @@
     if (!enabled() || !KEY_RE.test(key || '') || !(upto > 0)) return;
     await rpc('post_ack', { key: key, upto: Math.floor(upto) });
   }
-  window.PAWCARE_POST = { enabled: enabled, newKey: newKey, fetch: fetchPosts, ack: ack, KEY_RE: KEY_RE };
+  /* 合鍵を作り直したとき、古い合鍵でのつながりを病院の側でも外す（届かなくても、新しい合鍵には古い手紙は届かない） */
+  async function revoke(key) {
+    if (!enabled() || !KEY_RE.test(key || '')) return;
+    await rpc('post_revoke', { key: key });
+  }
+  window.PAWCARE_POST = { enabled: enabled, newKey: newKey, fetch: fetchPosts, ack: ack, revoke: revoke, KEY_RE: KEY_RE };
 })();
