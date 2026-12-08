@@ -421,6 +421,31 @@ end $$;
 revoke all on function clinic_visit_versions(uuid) from public, anon;
 grant execute on function clinic_visit_versions(uuid) to authenticated;
 
+-- エクセル（CSV）からの取り込み。1回1000行まで。1行でもおかしければ1行も入れない
+create or replace function clinic_import(rows json) returns int
+language plpgsql security definer set search_path = public, app, extensions, pg_temp as $$
+declare c uuid := app.require_clinic(); r json; pid uuid; n int := 0; vid uuid;
+begin
+  if json_typeof(rows) <> 'array' then raise exception 'bad rows'; end if;
+  if json_array_length(rows) > 1000 then raise exception 'too many rows'; end if;
+  for r in select * from json_array_elements(rows) loop
+    pid := clinic_patient_upsert(json_build_object(
+      'owner', json_build_object('name', r->>'owner_name', 'phone', r->>'owner_phone'),
+      'pet', json_build_object('name', r->>'pet_name', 'species', r->>'species', 'birthday', r->>'birthday')));
+    if app.clean(r->>'note', 4000) is not null then
+      insert into visits (clinic_id, patient_id) values (c, pid) returning id into vid;
+      insert into visit_versions (visit_id, version, data, edited_by)
+      values (vid, 1, jsonb_build_object('date', current_date::text, 'symptom', '取り込み', 'clinic_note', left(r->>'note', 4000),
+              'letter', '', 'meds', '[]'::jsonb, 'next_date', null, 'next_label', ''), auth.uid());
+    end if;
+    n := n + 1;
+  end loop;
+  perform app.audit(c, 'import', n::text);
+  return n;
+end $$;
+revoke all on function clinic_import(json) from public, anon;
+grant execute on function clinic_import(json) to authenticated;
+
 -- ───────── 飼い主のポスト（匿名。合鍵を知っている人だけが読める） ─────────
 create or replace function post_fetch(key text, after bigint default 0)
 returns table(seq bigint, kind text, verified bool, sent_at timestamptz, body jsonb)

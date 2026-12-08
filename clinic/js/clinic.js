@@ -36,6 +36,11 @@
     if (/days out of range/.test(m)) return 'お薬の日数は1〜365日で入れてください。';
     if (/name required/.test(m)) return '名前を入れてください。';
     if (/date required/.test(m)) return '日付を入れてください。';
+    if (/too many rows/.test(m)) return '一度に取り込めるのは1000行までです。ファイルを分けてください。';
+    if (/forbidden/.test(m)) return 'この操作は院長だけができます。';
+    if (/bad email/.test(m)) return 'メールアドレスの形を確かめてください。';
+    if (/weak password/.test(m)) return 'パスワードは8文字以上にしてください。';
+    if (/invalid input syntax for type date|date\/time/i.test(m)) return '日付の形がおかしい行があります（例：2020-04-01）。';
     return 'うまくいきませんでした。もう一度お試しください。';
   }
   function isOffline(e) { return /offline|fetch|network|load failed|timeout|abort/i.test(String(e && e.message || e || '')); }
@@ -79,6 +84,8 @@
     document.getElementById('clinicName').textContent = me.clinic_name || '';
     $nav.innerHTML = '<a class="btn small" href="#/patients">' + ic('pets') + ' 患者さん</a>' +
       '<a class="btn small" href="#/scan">' + ic('camera') + ' QRで受付</a>' +
+      '<a class="btn small" href="#/import">エクセルから取り込む</a>' +
+      (me.role === 'director' ? '<a class="btn small" href="#/staff">スタッフを招待</a>' : '') +
       '<button type="button" class="btn small" data-action="signOut">ログアウト</button>';
     if (!location.hash || location.hash === '#/') location.hash = '#/patients';
     else route();
@@ -88,6 +95,25 @@
     me = null;
     history.replaceState(null, '', location.pathname);
     renderSignIn();
+  }
+
+  /* 招待・パスワードの再設定のメールから来たとき */
+  function renderSetPassword() {
+    setView('set-password');
+    $header.hidden = true;
+    history.replaceState(null, '', location.pathname);
+    $app.innerHTML = '<section class="card signin"><h1>パスワードを決める</h1><p>ことぽすと for 病院へようこそ。ログインに使うパスワードを決めてください。</p>' +
+      '<form data-form="password" novalidate><label>パスワード（8文字以上）<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>' +
+      '<label>もう一度<input name="password2" type="password" autocomplete="new-password" minlength="8" required></label>' +
+      '<p class="form-error" hidden></p><button type="submit" class="btn primary" style="width:100%">決める</button></form></section>';
+  }
+  async function savePassword(form) {
+    const f = new FormData(form), err = form.querySelector('.form-error');
+    const a = String(f.get('password') || ''), b = String(f.get('password2') || '');
+    if (a.length < 8) { err.textContent = 'パスワードは8文字以上にしてください。'; err.hidden = false; return; }
+    if (a !== b) { err.textContent = '2つのパスワードが違います。'; err.hidden = false; return; }
+    try { await API.setPassword(a); toast('パスワードを決めました'); location.hash = '#/patients'; await afterSignIn(); }
+    catch (e) { err.textContent = errText(e); err.hidden = false; }
   }
 
   /* ───── 画面の切りかえ ───── */
@@ -409,6 +435,110 @@
     catch (e) { toast(errText(e)); }
   }
 
+
+  /* ───── エクセル（CSV）から取り込む ───── */
+  const IMPORT_FIELDS = [['owner_name', '飼い主さんのお名前', true, /飼い主|氏名|名前|owner/i], ['owner_phone', '電話番号', false, /電話|tel|phone/i],
+    ['pet_name', 'ペットの名前', true, /ペット|動物|患者|pet/i], ['species', '種類', false, /種類|種|species/i], ['birthday', '生年月日', false, /生年月日|誕生|birth/i], ['note', 'メモ（病院だけ）', false, /メモ|備考|note/i]];
+  const SPECIES_WORDS = [[/犬|いぬ|イヌ|dog/i, 'dog'], [/猫|ねこ|ネコ|cat/i, 'cat'], [/うさぎ|ウサギ|兎|rabbit/i, 'rabbit'], [/ハムスター|hamster/i, 'hamster'], [/鳥|インコ|文鳥|bird/i, 'bird'], [/爬虫|トカゲ|ヘビ|カメ|reptile/i, 'reptile'], [/魚|fish/i, 'fish'], [/リス|squirrel/i, 'squirrel']];
+  let csvState = null; /* {buf, enc, rows} */
+  /* CSV を読む：ダブルクォートの中のカンマ・改行・"" に対応 */
+  function parseCsv(text) {
+    const rows = []; let row = [], cur = '', q = false;
+    text = text.replace(/^﻿/, '');
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (q) {
+        if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; }
+        else cur += ch;
+      } else if (ch === '"') q = true;
+      else if (ch === ',') { row.push(cur); cur = ''; }
+      else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cur); cur = ''; if (row.some((x) => x.trim())) rows.push(row); row = []; }
+      else cur += ch;
+    }
+    row.push(cur); if (row.some((x) => x.trim())) rows.push(row);
+    return rows;
+  }
+  function decodeCsv(buf, enc) {
+    try { return new TextDecoder(enc, { fatal: enc === 'utf-8' }).decode(buf); } catch (e) { return null; }
+  }
+  addRoute(/^\/import$/, async () => {
+    setView('import');
+    csvState = null;
+    $app.innerHTML = '<h1>エクセルから取り込む</h1><section class="card"><form data-form="import" novalidate>' +
+      '<p>エクセルの患者さんの一覧を「CSV」で保存して選んでください（ファイル → 名前を付けて保存 → CSV）。1回1000行まで。</p>' +
+      '<label>CSVのファイル<input type="file" name="file" accept=".csv,text/csv"></label><div class="csv-step"></div></form></section>';
+  });
+  function renderCsvStep() {
+    const box = $app.querySelector('.csv-step'); if (!box || !csvState) return;
+    const rows = csvState.rows, head = rows[0] || [], body = rows.slice(1);
+    const opts = (sel) => '<option value="">使わない</option>' + head.map((h, i) => '<option value="' + i + '"' + (String(sel) === String(i) ? ' selected' : '') + '>' + esc(h || ('列' + (i + 1))) + '</option>').join('');
+    const guess = {};
+    IMPORT_FIELDS.forEach((f) => { const i = head.findIndex((h) => f[3].test(h)); guess[f[0]] = i >= 0 ? i : ''; });
+    if (guess.owner_name === guess.pet_name) guess.pet_name = '';
+    box.innerHTML = '<div class="row"><label>文字コード<select name="enc"><option value="utf-8"' + (csvState.enc === 'utf-8' ? ' selected' : '') + '>UTF-8</option><option value="shift_jis"' + (csvState.enc === 'shift_jis' ? ' selected' : '') + '>Shift_JIS（古いエクセル）</option></select></label>' +
+      '<p class="muted small">下の見本の文字が化けていたら、文字コードを切りかえてください。</p></div>' +
+      '<div class="csv-preview"><table><thead><tr>' + head.map((h) => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' +
+      body.slice(0, 5).map((r) => '<tr>' + head.map((_, i) => '<td>' + esc(r[i] || '') + '</td>').join('') + '</tr>').join('') + '</tbody></table>' +
+      '<p class="muted small">全部で ' + esc(body.length) + ' 行（1行目は見出しとして使いません）</p></div>' +
+      '<h3>どの列を使うか</h3><div class="grid2">' + IMPORT_FIELDS.map((f) => '<label>' + esc(f[1]) + (f[2] ? '（必須）' : '') + '<select name="map_' + f[0] + '">' + opts(guess[f[0]]) + '</select></label>').join('') + '</div>' +
+      '<p class="form-error" hidden></p><button type="button" class="btn primary" data-action="runImport">取り込む</button>';
+  }
+  async function loadCsvFile(input) {
+    const file = input.files && input.files[0]; if (!file) return;
+    if (file.size > 5 * 1024 * 1024) return toast('ファイルが大きすぎます（5MBまで）');
+    const buf = await file.arrayBuffer();
+    let enc = 'utf-8', text = decodeCsv(buf, 'utf-8');
+    if (text == null) { enc = 'shift_jis'; text = decodeCsv(buf, 'shift_jis') || ''; }
+    csvState = { buf: buf, enc: enc, rows: parseCsv(text) };
+    renderCsvStep();
+  }
+  function changeCsvEnc(sel) {
+    if (!csvState) return;
+    csvState.enc = sel.value;
+    csvState.rows = parseCsv(decodeCsv(csvState.buf, sel.value) || '');
+    renderCsvStep();
+  }
+  async function runImport(el) {
+    const form = el.closest('form'), err = form.querySelector('.form-error');
+    const f = new FormData(form), col = (k) => f.get('map_' + k);
+    if (col('owner_name') === '' || col('pet_name') === '') { err.textContent = '飼い主さんのお名前とペットの名前の列を選んでください。'; err.hidden = false; return; }
+    const body = csvState.rows.slice(1);
+    if (body.length > 1000) { err.textContent = errText(new Error('too many rows')); err.hidden = false; return; }
+    const val = (r, k) => (col(k) === '' || col(k) == null ? '' : String(r[+col(k)] || '').trim());
+    const rows = []; const bad = [];
+    body.forEach((r, i) => {
+      const o = { owner_name: val(r, 'owner_name').slice(0, 60), owner_phone: val(r, 'owner_phone').slice(0, 20), pet_name: val(r, 'pet_name').slice(0, 40) };
+      if (!o.owner_name || !o.pet_name) { bad.push(i + 2); return; }
+      const sp = val(r, 'species'); const hit = SPECIES_WORDS.find((w) => w[0].test(sp));
+      if (sp) o.species = hit ? hit[1] : 'other';
+      const bd = val(r, 'birthday').replace(/\//g, '-').replace(/^(\d{4})-(\d{1,2})-(\d{1,2})$/, (a, y, m, d) => y + '-' + m.padStart(2, '0') + '-' + d.padStart(2, '0'));
+      if (/^\d{4}-\d{2}-\d{2}$/.test(bd)) o.birthday = bd;
+      const note = val(r, 'note'); if (note) o.note = note.slice(0, 4000);
+      rows.push(o);
+    });
+    if (bad.length) { err.textContent = '名前が空の行があります（' + bad.slice(0, 10).join('、') + '行目）。エクセルで直すか、その行を消してください。'; err.hidden = false; return; }
+    el.disabled = true;
+    try { const n = await API.importRows(rows); toast(n + '頭を登録しました'); location.hash = '#/patients'; }
+    catch (e) { err.textContent = errText(e); err.hidden = false; el.disabled = false; }
+  }
+
+  /* ───── スタッフを招待（院長だけ） ───── */
+  addRoute(/^\/staff$/, async () => {
+    setView('staff');
+    if (!me || me.role !== 'director') { $app.innerHTML = '<p class="alert warn">' + esc(errText(new Error('forbidden'))) + '</p>'; return; }
+    $app.innerHTML = '<h1>スタッフを招待</h1><section class="card"><form data-form="invite" novalidate>' +
+      '<p>招待のメールが届きます。メールのリンクからパスワードを決めると使えるようになります。</p>' +
+      '<label>スタッフのメールアドレス<input name="email" type="email" autocomplete="off" required></label>' +
+      '<p class="form-error" hidden></p><button type="submit" class="btn primary">招待を送る</button></form>' +
+      '<p class="muted small">スタッフは、患者さんの記録を見る・書く・お手紙を送ることができます。スタッフを招待できるのは院長だけです。</p></section>';
+  });
+  async function sendInvite(form) {
+    const err = form.querySelector('.form-error');
+    const email = String(new FormData(form).get('email') || '').trim();
+    try { await API.inviteStaff(email); toast(email + ' に招待を送りました'); form.reset(); err.hidden = true; }
+    catch (e) { err.textContent = errText(e); err.hidden = false; }
+  }
+
   /* ───── 操作 ───── */
   const actions = {
     signOut: () => doSignOut(),
@@ -422,6 +552,7 @@
     showVersions: (el) => showVersions(el),
     deleteVisit: (el) => deleteVisit(el),
     print: () => window.print(),
+    runImport: (el) => runImport(el),
     addMed: (el) => { const form = el.closest('form'); const box = form.querySelector('.med-rows'); const n = box.querySelectorAll('.med-row').length; if (n >= 20) return; box.insertAdjacentHTML('beforeend', medRowHtml({}, n)); },
     copyMeds: (el) => {
       const form = el.closest('form');
@@ -443,6 +574,9 @@
     search: (form) => doSearch(String(new FormData(form).get('q') || '')),
     patient: savePatient,
     visit: saveVisit,
+    password: savePassword,
+    invite: sendInvite,
+    import: () => {},
     paste: (form) => readLink(String(new FormData(form).get('link') || ''), form.querySelector('.form-error'))
   };
   document.addEventListener('submit', (e) => {
@@ -450,6 +584,10 @@
     if (!form || !forms[form.dataset.form]) return;
     e.preventDefault();
     forms[form.dataset.form](form, e);
+  });
+  document.addEventListener('change', (e) => {
+    if (e.target.matches('form[data-form=import] input[type=file]')) loadCsvFile(e.target);
+    else if (e.target.matches('form[data-form=import] select[name=enc]')) changeCsvEnc(e.target);
   });
   document.addEventListener('input', (e) => {
     const form = e.target.closest('form[data-form]');
@@ -466,9 +604,11 @@
       try { await loadScript('js/vendor/supabase.js'); API = window.PAWCARE_CLINIC_API_MAKE(cfg); }
       catch (e) { return renderWait(); }
     }
+    const invited = /type=(invite|recovery)/.test(location.hash);
     let s = null;
     try { s = await API.session(); } catch (e) { s = null; }
     if (!s) return renderSignIn();
+    if (invited) return renderSetPassword();
     try { await afterSignIn(); } catch (e) { renderSignIn(errText(e)); }
   }
   window.__KP_CLINIC__ = { esc: esc };

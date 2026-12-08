@@ -28,7 +28,16 @@
       visitDelete: (id) => rpc('clinic_visit_delete', { visit_id: id }),
       letterSend: (id) => rpc('clinic_letter_send', { visit_id: id }),
       letterWithdraw: (id) => rpc('clinic_letter_withdraw', { visit_id: id }),
-      importRows: (rows) => rpc('clinic_import', { rows: rows })
+      importRows: (rows) => rpc('clinic_import', { rows: rows }),
+      async inviteStaff(email) {
+        const r = await sb.functions.invoke('invite-staff', { body: { email: email, role: 'staff' } });
+        if (r.error) throw new Error(r.error.context && r.error.context.status === 403 ? 'forbidden' : (r.error.message || 'error'));
+        return r.data;
+      },
+      async setPassword(pw) {
+        const r = await sb.auth.updateUser({ password: pw });
+        if (r.error) throw new Error(/weak|short|least/i.test(r.error.message || '') ? 'weak password' : (r.error.message || 'error'));
+      }
     };
   }
   window.PAWCARE_CLINIC_API_MAKE = make;

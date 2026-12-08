@@ -4,12 +4,15 @@
  * window.__fakeNet = false にすると、すべての呼び出しが Error('offline') になる。 */
 (function () {
   'use strict';
+  if (!/^https?:$/.test(location.protocol)) return; /* about:blank などでは何もしない */
   /* 開き直しても残るよう、タブの sessionStorage に置く */
   const S = window.__fake = JSON.parse(sessionStorage.getItem('fake.S') || 'null') || {
     users: [
       { email: 'dr@sotohira.test', password: 'pass1234', clinic: 'A', role: 'director' },
-      { email: 'b@other.test', password: 'pass1234', clinic: 'B', role: 'director' }
+      { email: 'b@other.test', password: 'pass1234', clinic: 'B', role: 'director' },
+      { email: 'staff@sotohira.test', password: 'pass1234', clinic: 'A', role: 'staff' }
     ],
+    invites: [], passwordSet: [],
     clinics: { A: { id: 'A', name: '外平動物病院', verified: true }, B: { id: 'B', name: 'B動物病院', verified: false } },
     owners: [], patients: [], visits: [], versions: [], posts: [], audit: [], seq: 0
   };
@@ -183,16 +186,30 @@
     },
     async importRows(rows) {
       await gate();
-      const c = clinic(); let added = 0, skipped = 0;
-      for (const r of rows || []) {
-        const ph = digits(r.phone);
-        const o0 = ph && S.owners.find((x) => x.clinic === c && x.phone === ph);
-        if (o0 && S.patients.some((x) => x.owner_id === o0.id && x.name === r.pet_name && !x.deleted_at)) { skipped++; continue; }
-        await api.patientUpsert({ owner: { name: r.owner_name, phone: r.phone }, pet: { name: r.pet_name, species: r.species || null } });
-        added++;
+      clinic();
+      if (!Array.isArray(rows)) throw new Error('bad rows');
+      if (rows.length > 1000) throw new Error('too many rows');
+      if (rows.some((r) => !String(r.owner_name || '').trim() || !String(r.pet_name || '').trim())) throw new Error('pet name required');
+      for (const r of rows) {
+        const pid = await api.patientUpsert({ owner: { name: r.owner_name, phone: r.owner_phone }, pet: { name: r.pet_name, species: r.species || null, birthday: r.birthday || null } });
+        if (String(r.note || '').trim()) await api.visitSave({ patient_id: pid, date: new Date().toISOString().slice(0, 10), symptom: '取り込み', clinic_note: r.note, letter: '', meds: [] });
       }
-      audit('import', String(added));
-      return { added: added, skipped: skipped };
+      audit('import', String(rows.length));
+      return rows.length;
+    },
+    async inviteStaff(email) {
+      await gate();
+      clinic();
+      if (me.role !== 'director') throw new Error('forbidden');
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email || '')) throw new Error('bad email');
+      S.invites.push({ clinic: me.clinic, email: email, role: 'staff' });
+      return { ok: true };
+    },
+    async setPassword(pw) {
+      await gate();
+      if (!me) throw new Error('not signed in');
+      if (String(pw || '').length < 8) throw new Error('weak password');
+      S.passwordSet.push(me.email);
     }
   };
   Object.keys(api).forEach((k) => {

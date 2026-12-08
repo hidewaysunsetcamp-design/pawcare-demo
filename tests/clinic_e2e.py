@@ -69,6 +69,8 @@ def run(label, ctx_args):
         bad = EMOJI_RE.findall(body)
         check(f'[{tag}] 絵文字がない', not bad, ''.join(sorted(set(bad))))
         run_task7(page, tag, errors)
+        run_task8(page, tag, errors)
+        run_staff(page, tag)
         page.click('[data-action=signOut]')
         page.wait_for_selector('form[data-form=signin]')
         check(f'[{tag}] ログアウトでログインの画面に戻る', page.locator('form[data-form=signin]').count() == 1)
@@ -236,6 +238,55 @@ def run_task7(page, tag, errors):
     page.wait_for_function('() => document.body.dataset.view === "patient"')
     check(f'[{tag}] 保存できたら書きかけは消す', page.evaluate("localStorage.getItem('kotopost.clinic.draft')") is None)
     go(page, '#/patients', 'patients')
+
+
+def run_task8(page, tag, errors):
+    # CSV の取り込み（飼い主,電話,ペット,種類）
+    csv = '飼い主,電話,ペット,種類\n木村,090-7777-8888,チョコ,犬\n木村,09077778888,"ココア,2号",猫\n"<img src=x onerror=""window.__xss2=1"">",,ルル,うさぎ\n'
+    go(page, '#/import', 'import')
+    page.set_input_files('form[data-form=import] input[type=file]', files=[{'name': 'kanja.csv', 'mimeType': 'text/csv', 'buffer': csv.encode('utf-8')}])
+    page.wait_for_selector('.csv-preview table')
+    check(f'[{tag}] CSV の <img> は文字のまま', page.locator('.csv-preview img').count() == 0 and '<img' in page.inner_text('.csv-preview') and page.evaluate('window.__xss2') is None)
+    check(f'[{tag}] ダブルクォートの中のカンマを読める', 'ココア,2号' in page.inner_text('.csv-preview'))
+    check(f'[{tag}] 列の対応を自動で選ぶ', page.input_value('select[name=map_owner_name]') == '0' and page.input_value('select[name=map_pet_name]') == '2' and page.input_value('select[name=map_owner_phone]') == '1')
+    page.select_option('select[name=map_species]', '3')
+    n0 = fake(page, 'window.__fake.patients.length')
+    page.click('[data-action=runImport]')
+    page.wait_for_function('() => document.body.dataset.view === "patients" && !document.querySelector("#app .loading")')
+    check(f'[{tag}] 取り込むと一覧に増える', fake(page, 'window.__fake.patients.length') == n0 + 3 and page.locator('.p-row:has-text("チョコ")').count() == 1)
+    check(f'[{tag}] 種類は「犬」→dog', fake(page, 'window.__fake.patients.find(p => p.name === "チョコ").species') == 'dog')
+
+    # 院長には「スタッフを招待」
+    check(f'[{tag}] 院長には「スタッフを招待」', page.locator('.c-nav [href="#/staff"]').count() == 1)
+    go(page, '#/staff', 'staff')
+    page.fill('form[data-form=invite] [name=email]', 'new@sotohira.test')
+    page.click('form[data-form=invite] button[type=submit]')
+    page.wait_for_function('() => window.__fake.invites.length === 1')
+    check(f'[{tag}] 招待を送れる', fake(page, 'window.__fake.invites[0].email') == 'new@sotohira.test')
+
+    # 印刷：ナビは隠れ、患者名と来院の記録が見える
+    pid = fake(page, 'window.__fake.patients.find(p => p.name === "モカ").id')
+    go(page, f'#/patient/{pid}', 'patient')
+    page.emulate_media(media='print')
+    check(f'[{tag}] 印刷ではナビが隠れる', not page.locator('.c-header').is_visible() and not page.locator('[data-action=editVisit] >> nth=0').is_visible())
+    check(f'[{tag}] 印刷で患者名と来院の記録が見える', page.locator('.pt-head h1').is_visible() and page.locator('.visit-card >> nth=0').is_visible())
+    page.emulate_media(media='screen')
+    go(page, '#/patients', 'patients')
+
+
+def run_staff(page, tag):
+    """スタッフには招待が出ない／招待のリンクから来たらパスワードを決める"""
+    page.click('[data-action=signOut]'); page.wait_for_selector('form[data-form=signin]')
+    sign_in(page, email='staff@sotohira.test')
+    page.wait_for_function('() => document.body.dataset.view === "patients"')
+    check(f'[{tag}] スタッフには「スタッフを招待」が出ない', page.locator('.c-nav [href="#/staff"]').count() == 0)
+    page.goto('about:blank'); page.goto(BASE + '#access_token=x&type=invite')
+    page.wait_for_function('() => document.body.dataset.view === "set-password"')
+    page.fill('form[data-form=password] [name=password]', 'newpass99')
+    page.fill('form[data-form=password] [name=password2]', 'newpass99')
+    page.click('form[data-form=password] button[type=submit]')
+    page.wait_for_function('() => document.body.dataset.view === "patients"')
+    check(f'[{tag}] 招待から来たらパスワードを決めて使い始める', fake(page, 'window.__fake.passwordSet.length') == 1)
 
 
 for label, args in [('iPad', 'iPad (gen 7)'), ('PC', {'viewport': {'width': 1280, 'height': 800}})]:

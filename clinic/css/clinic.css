@@ -99,3 +99,18 @@ textarea { min-height: 96px; resize: vertical; }
 .med-rows { display: grid; gap: 8px; margin-bottom: 8px; }
 .med-row { display: grid; grid-template-columns: 1.4fr 1.6fr 90px; gap: 8px; }
 @media (max-width: 600px) { .med-row { grid-template-columns: 1fr 1fr; } }
+
+/* ───── 取り込み ───── */
+.csv-preview { overflow-x: auto; margin: 10px 0; }
+.csv-preview table { border-collapse: collapse; font-size: .88rem; }
+.csv-preview th, .csv-preview td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; white-space: nowrap; }
+.csv-preview th { background: var(--surface2); }
+
+/* ───── 印刷：カルテとして紙に残す ───── */
+@media print {
+  html, body { background: #fff; font-size: 11pt; }
+  .c-header, .c-nav, .c-toast, .btn, .actions, .why, .slot, .row > a.btn { display: none !important; }
+  .c-main { max-width: none; padding: 0; }
+  .card { box-shadow: none; border: 1px solid #ccc; break-inside: avoid; }
+  .note-inner, .note-letter { border: 1px solid #ddd; }
+}
