@@ -13,6 +13,9 @@ python3 tests/html_check.py index.html || fail=1
 for f in index.html css/style.css js/data.js js/app.js; do
   size=$(wc -c < "$f"); [ "$size" -gt 1000 ] || { echo "NG: $f が小さすぎます(${size}B)"; fail=1; }
 done
+# 病院の画面の試験（python3 -m http.server 8765 が動いているとき）
+if curl -s -o /dev/null http://localhost:8765/clinic/; then python3 tests/clinic_e2e.py > /tmp/kp-clinic-e2e.log 2>&1 && tail -1 /tmp/kp-clinic-e2e.log || { tail -20 /tmp/kp-clinic-e2e.log; echo "NG: 病院の画面の試験が不合格"; fail=1; }
+else echo "SKIP: 8765番のサーバーが動いていないため、病院の画面の試験は飛ばしました"; fi
 # 病院側のデータベースの試験（Postgres がなければ SKIP）
 bash supabase/tests/run.sh || { echo "NG: 病院側DBの試験が不合格"; fail=1; }
 [ $fail -eq 0 ] && echo "OK: 静的チェックはすべて合格" || exit 1
