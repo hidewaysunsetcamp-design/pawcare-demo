@@ -118,9 +118,10 @@ def run_task7(page, tag, errors):
 
     # QRで受付（リンクを貼り付け）
     key = 'Q' * 42 + 'w'
+    kh = page.evaluate("async (k) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(k)))).map(b => b.toString(16).padStart(2, '0')).join('')", key)
     xss = '<img src=x onerror="window.__xss=1">'
     link = share_link(page, {'v': 1, 'c': '2026-12-08T09:00', 'x': 9999999999999, 'p': {'n': 'モカ', 's': 'cat', 'b': '雑種'},
-                             'memo': '昨日から食欲がない' + xss, 'l': [['2026-12-07T20:00', 'vomit', '', '2回' + xss]], 'k': key})
+                             'memo': '昨日から食欲がない' + xss, 'l': [['2026-12-07T20:00', 'vomit', '', '2回' + xss]], 'kh': kh})
     go(page, '#/scan', 'scan')
     check(f'[{tag}] 受付にカメラの場所', page.locator('#app video').count() == 1)
     check(f'[{tag}] 受付に「リンクを貼り付け」', 'リンクを貼り付け' in page.inner_text('#app'))
@@ -135,12 +136,20 @@ def run_task7(page, tag, errors):
     imp = page.inner_text('#app .imported') if page.locator('#app .imported').count() else ''
     check(f'[{tag}] 飼い主さんからの記録（問診メモ・直近の記録）', '昨日から食欲がない' in imp and '2回' in imp, imp[:200])
     check(f'[{tag}] リンクの中の <img> は実行されない', page.evaluate('window.__xss') is None and page.locator('#app .imported img').count() == 0)
-    check(f'[{tag}] 合鍵そのものはサーバーに送らない', key not in fake(page, 'JSON.stringify(window.__fake)'))
+    check(f'[{tag}] 合鍵のハッシュでつながる', fake(page, f'window.__fake.patients.find(p => p.name === "モカ").post_key_hash') == kh)
     n_before = fake(page, 'window.__fake.patients.length')
     go(page, '#/scan', 'scan')
     page.fill('form[data-form=paste] [name=link]', link); page.click('form[data-form=paste] button[type=submit]')
     page.wait_for_function('() => document.body.dataset.view === "patient" && !document.querySelector("#app .loading")')
     check(f'[{tag}] 同じリンクはその子の画面へ（新しく登録しない）', page.evaluate('location.hash.split("/")[2]') == pid and fake(page, 'window.__fake.patients.length') == n_before)
+    # 読み取ったあと「やめる」→ 別の新しい患者さんのフォームに前の子が残らない（レビュー5）
+    go(page, '#/scan', 'scan')
+    page.fill('form[data-form=paste] [name=link]', share_link(page, {'v': 1, 'c': '2026-12-08T09:00', 'x': 9999999999999, 'p': {'n': 'ルナ', 's': 'cat'}, 'kh': 'b' * 64}))
+    page.click('form[data-form=paste] button[type=submit]')
+    page.wait_for_function('() => document.body.dataset.view === "patient-form"')
+    page.click('text=やめる'); page.wait_for_function('() => document.body.dataset.view === "patients"')
+    go(page, '#/new-patient', 'patient-form')
+    check(f'[{tag}] 読み取りを「やめる」と次のフォームに残らない', page.input_value('[name=pet_name]') == '' and 'QRコードから読み取りました' not in page.inner_text('#app'))
     link2 = share_link(page, {'v': 1, 'c': '2026-12-08T09:00', 'x': 9999999999999, 'p': {'n': 'ラテ', 's': 'dog'}, 'memo': 'せきが出る'})
     go(page, '#/scan', 'scan')
     page.fill('form[data-form=paste] [name=link]', link2); page.click('form[data-form=paste] button[type=submit]')
@@ -191,6 +200,13 @@ def run_task7(page, tag, errors):
     page.click('.send-confirm [data-action=confirmSend]')
     page.wait_for_function('() => window.__fake && window.__fake.posts.length === 2')
     check(f'[{tag}] 2件目は correction', fake(page, 'window.__fake.posts[1].kind') == 'correction')
+    page.wait_for_function('() => document.body.dataset.view === "patient" && !document.querySelector("#app .loading")')
+    # 送ったあとにつながりが切れた（飼い主が合鍵を作り直した）→ 取り消しは電話で（レビュー4）
+    page.evaluate(f'() => {{ const p = window.__fake.patients.find(x => x.id === "{pid}"); window.__saved = p.post_key_hash; p.post_key_hash = null; p.linked_at = null; }}')
+    go(page, '#/patients', 'patients'); go(page, f'#/patient/{pid}', 'patient')
+    check(f'[{tag}] つながりが切れたら、取り消しは電話で知らせるよう案内', page.locator('[data-action=withdrawLetter]').count() == 0 and 'お電話' in page.inner_text('.visit-card >> nth=0'))
+    page.evaluate(f'() => {{ const p = window.__fake.patients.find(x => x.id === "{pid}"); p.post_key_hash = window.__saved; p.linked_at = new Date().toISOString(); }}')
+    go(page, '#/patients', 'patients'); go(page, f'#/patient/{pid}', 'patient')
     page.wait_for_function('() => document.body.dataset.view === "patient" && !document.querySelector("#app .loading") && !!document.querySelector("[data-action=withdrawLetter]")')
     page.click('.visit-card >> nth=0 >> [data-action=withdrawLetter]')
     page.wait_for_function('() => window.__fake.posts.length === 3')

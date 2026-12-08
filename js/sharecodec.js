@@ -57,7 +57,8 @@
       pv: raw.pv && typeof raw.pv === 'object' ? { d: /^\d{4}-\d{2}-\d{2}$/.test(String(raw.pv.d)) ? raw.pv.d : '', h: str(raw.pv.h, 60), r: str(raw.pv.r, 200), s: str(raw.pv.s, 1000), m: Array.isArray(raw.pv.m) ? raw.pv.m.filter((x) => typeof x === 'string').slice(0, 20).map((x) => x.slice(0, 80)) : [] } : null,
       d: [1, 3, 7, 30].indexOf(+raw.d) >= 0 ? +raw.d : 0,
       l: logs.map((a) => [String(a[0]), str(a[1], 20), num(a[2]), str(a[3], 200)]),
-      k: typeof raw.k === 'string' && KEY_RE.test(raw.k) ? raw.k : '',
+      /* 病院とつながるための「合鍵のハッシュ」（v2.3）。合鍵そのものはリンクに入れない */
+      kh: typeof raw.kh === 'string' && /^[0-9a-f]{64}$/.test(raw.kh) ? raw.kh : '',
       rs: raw.rs === true
     };
   }

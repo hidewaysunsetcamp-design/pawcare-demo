@@ -175,6 +175,10 @@
       if (typeof pp.postKey !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(pp.postKey)) delete pp.postKey;
       pp.postSeq = Number.isInteger(pp.postSeq) && pp.postSeq >= 0 ? pp.postSeq : 0;
       if (!pp.postKey) pp.postSeq = 0;
+      /* 作り直した古い合鍵（最後に受け取って、病院側で無効にするまで覚えておく） */
+      pp.postOld = Array.isArray(pp.postOld) ? pp.postOld.filter((o) => o && typeof o.key === 'string' && /^[A-Za-z0-9_-]{43}$/.test(o.key))
+        .slice(-5).map((o) => ({ key: o.key, seq: Number.isInteger(o.seq) && o.seq >= 0 ? o.seq : 0 })) : [];
+      if (!pp.postOld.length) delete pp.postOld;
     });
     base.visits = Array.isArray(raw.visits) ? raw.visits.filter((v) => v && v.id && petIds.has(v.petId) && v.date) : [];
     /* 受診の「その後」（v1.28）。決まった値以外は入れない */
@@ -1957,7 +1961,7 @@
     /* 病院とつながる（v2.3）：このペットのポストの合鍵を入れる。研究への協力に同意している人だけ印を付ける */
     if (POST && POST.enabled() && f.get('postLink')) {
       if (!pet.postKey && !commit(() => { pet.postKey = POST.newKey(); pet.postSeq = 0; })) return;
-      payload.k = pet.postKey;
+      payload.kh = await POST.keyHash(pet.postKey); /* 病院に渡すのはハッシュだけ。合鍵を知るのはこの端末だけ */
       if (researchAgreed()) payload.rs = true;
     }
     const data = await encodePayload(payload);
@@ -2761,13 +2765,15 @@
     postChecking = true;
     try {
       let got = 0;
-      for (const pet of db.pets.filter((x) => x.postKey)) {
-        const key = pet.postKey;
-        const rows = await POST.fetch(key, pet.postSeq || 0);
-        if (!rows.length) continue;
-        const cur = getPet(pet.id);
-        if (!cur || cur.postKey !== key) continue; /* 見に行っているあいだに作り直された */
-        let n = 0, top = cur.postSeq || 0;
+      /* 1つの合鍵のポストを見て取り込む。old は作り直した古い合鍵の記録（{key, seq}） */
+      const pull = async (petId, key, after, old) => {
+        const rows = await POST.fetch(key, after);
+        if (rows === null) return false; /* 圏外・失敗 */
+        if (!rows.length) return true;
+        const cur = getPet(petId);
+        if (!cur) return false;
+        if (!old && cur.postKey !== key) return false; /* 見に行っているあいだに作り直された */
+        let n = 0, top = after;
         const ok = commit(() => {
           rows.slice().sort((a, b) => a.seq - b.seq).forEach((p) => {
             if (p.seq <= top) return;
@@ -2775,11 +2781,24 @@
             if (p.verified !== true) return; /* 確かめられていない病院からの手紙は受け取らない */
             if (applyPost(cur, p)) n++;
           });
-          cur.postSeq = top;
+          if (old) { const o = (cur.postOld || []).find((x) => x.key === key); if (o) o.seq = top; }
+          else cur.postSeq = top;
         });
-        if (!ok) continue;
+        if (!ok) return false;
         got += n;
         POST.ack(key, top);
+        return true;
+      };
+      for (const pet of db.pets.filter((x) => x.postKey || (x.postOld && x.postOld.length))) {
+        /* 作り直した古い合鍵：最後にもう一度受け取ってから、病院側で無効にする。できるまで次の機会にやり直す */
+        for (const o of (pet.postOld || []).slice()) {
+          if (!(await pull(pet.id, o.key, o.seq, true))) continue;
+          if (await POST.revoke(o.key)) {
+            const cur = getPet(pet.id);
+            if (cur) commit(() => { cur.postOld = (cur.postOld || []).filter((x) => x.key !== o.key); if (!cur.postOld.length) delete cur.postOld; });
+          }
+        }
+        if (pet.postKey) await pull(pet.id, pet.postKey, pet.postSeq || 0, false);
       }
       if (got) { rerender(); toast('病院からお手紙が届きました（受診の記録）'); }
     } finally { postChecking = false; }
@@ -2788,10 +2807,12 @@
     const pet = activePet();
     if (!pet || !POST) return;
     if (!confirm(pet.name + 'と病院とのつながりを作り直しますか？\n前のQRコードからは、もうお手紙が届かなくなります。次の受診で新しいQRコードを見せてください。')) return;
-    const oldKey = pet.postKey;
-    if (commit(() => { pet.postKey = POST.newKey(); pet.postSeq = 0; })) {
-      if (oldKey) POST.revoke(oldKey);
+    if (commit(() => {
+      if (pet.postKey) pet.postOld = (pet.postOld || []).concat([{ key: pet.postKey, seq: pet.postSeq || 0 }]).slice(-5);
+      pet.postKey = POST.newKey(); pet.postSeq = 0;
+    })) {
       rerender(); toast('作り直しました。次の受診で新しいQRコードを見せてください');
+      checkPosts();
     }
   }
   function clinicVisitHtml(v) {

@@ -176,7 +176,12 @@ begin
     select owner_id into oid from patients where id = pid and clinic_id = c and deleted_at is null;
     if not found then raise exception 'patient not found'; end if;
     if oid is not null then
-      update owners set name = oname, phone = ophone, email = oemail where id = oid;
+      -- 電話が同じ病院の別の飼い主と同じなら、その飼い主のペットとしてまとめる（一意の決まりで落とさない）
+      if ophone is not null and exists (select 1 from owners where clinic_id = c and phone = ophone and id <> oid and deleted_at is null) then
+        select id into oid from owners where clinic_id = c and phone = ophone and id <> oid and deleted_at is null;
+      else
+        update owners set name = oname, phone = ophone, email = oemail where id = oid;
+      end if;
     end if;
   end if;
   if oid is null and ophone is not null then
@@ -394,9 +399,8 @@ begin
     raise exception 'not sent';
   end if;
   select post_key_hash into kh from patients where id = pid;
-  if kh is null then  -- つながりが外れていたら、最後に送った合鍵あてに出す
-    select p.key_hash into kh from posts p where p.visit_id = clinic_letter_withdraw.visit_id order by seq desc limit 1;
-  end if;
+  -- つながりが外れていたら（飼い主が合鍵を作り直した等）届かないので送らない。病院の画面で電話を案内する
+  if kh is null then raise exception 'not linked'; end if;
   insert into posts (key_hash, clinic_id, visit_id, kind, body, verified)
   values (kh, c, clinic_letter_withdraw.visit_id, 'withdraw',
           jsonb_build_object('visit_ref', clinic_letter_withdraw.visit_id, 'clinic_name', k.name), k.verified)

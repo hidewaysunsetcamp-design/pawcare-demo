@@ -1677,10 +1677,10 @@ def run_v2(device_name):
         check(f'[{tag}] v2.1 準備中・広告・診断しないの案内は残す', page.locator('.plan-family .tag.warn').count() == 1 and 'PRと表示' in page.inner_text('#app') and '診断や治療の指示はしません' in page.inner_text('#app'))
 
         # v2.3 共有リンクの中身（sharecodec.js）：合鍵 k・研究の同意 rs
-        ok = page.evaluate("async () => { const S = window.PAWCARE_SHARE; const k = 'A'.repeat(43); const s = await S.encode({v:1,c:'2026-12-01T10:00',x:Date.now()+3600e3,p:{n:'ポチ'},k:k}); const r = S.sanitize(await S.decode(s)); return r.k === k && r.p.n === 'ポチ'; }")
-        check(f'[{tag}] v2.3 共有リンクに合鍵が入る', ok)
-        bad = page.evaluate("async () => { const S = window.PAWCARE_SHARE; return ['<img>', 'A'.repeat(44), 123, null].map(k => S.sanitize({p:{n:'x'},k:k}).k); }")
-        check(f'[{tag}] v2.3 形の違う合鍵は捨てる', bad == ['', '', '', ''], str(bad))
+        ok = page.evaluate("async () => { const S = window.PAWCARE_SHARE; const kh = 'a1'.repeat(32); const s = await S.encode({v:1,c:'2026-12-01T10:00',x:Date.now()+3600e3,p:{n:'ポチ'},kh:kh}); const r = S.sanitize(await S.decode(s)); return r.kh === kh && r.p.n === 'ポチ' && !('k' in r); }")
+        check(f'[{tag}] v2.3 共有リンクに合鍵のハッシュが入る（合鍵そのものは入らない）', ok)
+        bad = page.evaluate("async () => { const S = window.PAWCARE_SHARE; return ['<img>', 'a'.repeat(63), 'A'.repeat(64), 123, null].map(kh => S.sanitize({p:{n:'x'},kh:kh}).kh); }")
+        check(f'[{tag}] v2.3 形の違うハッシュは捨てる', bad == ['', '', '', '', ''], str(bad))
         rs = page.evaluate("() => [true, 'true', 1, undefined].map(v => window.PAWCARE_SHARE.sanitize({p:{n:'x'}, rs:v}).rs)")
         check(f'[{tag}] v2.3 研究の同意の印は true のときだけ', rs == [True, False, False, False], str(rs))
 
@@ -1717,16 +1717,20 @@ def run_post(device_name):
         # スイッチが入っているとき
         ctx = browser.new_context(**dev, locale='ja-JP', timezone_id='Asia/Tokyo', service_workers='block')
         page = ctx.new_page(); errors = []; attach_errors(page, errors, 'post')
-        state = {'rows': [], 'fail': False, 'fetch': [], 'ack': [], 'revoke': []}
+        state = {'rows': [], 'fail': False, 'fetch': [], 'ack': [], 'revoke': [], 'key': None, 'revoke_fail': False}
         def handle(route):
             req = route.request
             if req.url.endswith('/post_fetch'):
                 state['fetch'].append(_json.loads(req.post_data or '{}'))
                 if state['fail']:
                     return route.fulfill(status=500, content_type='application/json', body='{"message":"boom"}')
-                after = int(_json.loads(req.post_data or '{}').get('after') or 0)
-                return route.fulfill(status=200, content_type='application/json', body=_json.dumps([r for r in state['rows'] if r['seq'] > after]))
+                q = _json.loads(req.post_data or '{}')
+                after = int(q.get('after') or 0)
+                rows = [r for r in state['rows'] if r['seq'] > after] if q.get('key') == state['key'] else []
+                return route.fulfill(status=200, content_type='application/json', body=_json.dumps(rows))
             if req.url.endswith('/post_revoke'):
+                if state['revoke_fail']:
+                    return route.fulfill(status=500, body='')
                 state['revoke'].append(_json.loads(req.post_data or '{}'))
                 return route.fulfill(status=204, body='')
             if req.url.endswith('/post_ack'):
@@ -1745,15 +1749,18 @@ def run_post(device_name):
         url = page.input_value('#sheet input.share-url')
         dec = page.evaluate("async (u) => window.PAWCARE_SHARE.sanitize(await window.PAWCARE_SHARE.decode(u.split('#/view/')[1]))", url)
         pet = get_db(page)['pets'][0]
-        check(f'[{tag}] post リンクに合鍵が入り、ペットの合鍵と同じ', bool(dec.get('k')) and dec.get('k') == pet.get('postKey'), str(dec.get('k')))
         key = pet.get('postKey') or ''
+        kh = page.evaluate("async (k) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(k)))).map(b => b.toString(16).padStart(2, '0')).join('')", key) if key else ''
+        check(f'[{tag}] post リンクに合鍵のハッシュが入る', bool(key) and dec.get('kh') == kh, str(dec.get('kh')))
+        check(f'[{tag}] post リンクに合鍵そのものは入らない', bool(key) and key not in page.evaluate("async (u) => JSON.stringify(await window.PAWCARE_SHARE.decode(u.split('#/view/')[1]))", url))
+        state['key'] = key
         page.keyboard.press('Escape')
         page.click('[data-action=openShare] >> nth=0'); page.wait_for_selector('#sheet:not([hidden]) form[data-form=share]')
         page.uncheck('#sheet input[name=postLink]')
         page.click('text=リンクとQRコードを作る'); page.wait_for_selector('#sheet input.share-url')
         url2 = page.input_value('#sheet input.share-url')
         dec2 = page.evaluate("async (u) => window.PAWCARE_SHARE.sanitize(await window.PAWCARE_SHARE.decode(u.split('#/view/')[1]))", url2)
-        check(f'[{tag}] post チェックを外すと合鍵は入らない', not dec2.get('k'))
+        check(f'[{tag}] post チェックを外すと合鍵は入らない', not dec2.get('kh'))
         page.keyboard.press('Escape')
 
         ref = '11111111-2222-3333-4444-555555555555'
@@ -1818,11 +1825,20 @@ def run_post(device_name):
         st = page.inner_text('#app')
         check(f'[{tag}] post 同期されない旨は残る', '自動で同期されません' in st)
         check(f'[{tag}] post お手紙は同期ではない旨', '病院からのお手紙を受け取ることは同期ではありません' in st)
-        page.click('[data-action=postRekey]'); page.wait_for_timeout(300)
+        # 作り直す前に、古い合鍵にまだ読んでいない手紙がある。病院側の無効化は一度失敗する（圏外のつもり）
+        b6 = dict(base); b6['visit_ref'] = '66666666-2222-3333-4444-555555555555'; b6['letter'] = '作り直す直前の手紙'
+        state['rows'].append({'seq': 6, 'kind': 'letter', 'verified': True, 'sent_at': '2026-12-06T10:00:00Z', 'body': b6})
+        state['revoke_fail'] = True
+        nv = len(get_db(page)['visits'])
+        page.click('[data-action=postRekey]'); page.wait_for_timeout(600)
         p2 = get_db(page)['pets'][0]
         check(f'[{tag}] post 作り直すと合鍵が変わり番号は0', p2.get('postKey') and p2.get('postKey') != key and p2.get('postSeq') == 0)
-        page.wait_for_timeout(300)
-        check(f'[{tag}] post 作り直すと古い合鍵を病院側でも無効にする', any(r.get('key') == key for r in state['revoke']), str(state['revoke']))
+        check(f'[{tag}] post 作り直す前に古い合鍵の手紙を受け取る', len(get_db(page)['visits']) == nv + 1)
+        check(f'[{tag}] post 無効化に失敗したら、やり直す分として覚える', any(o.get('key') == key for o in (p2.get('postOld') or [])))
+        state['revoke_fail'] = False
+        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); page.wait_for_timeout(600)
+        check(f'[{tag}] post つながったら古い合鍵を病院側でも無効にする', any(r.get('key') == key for r in state['revoke']), str(state['revoke']))
+        check(f'[{tag}] post 無効にできたら覚えた分は消す', not (get_db(page)['pets'][0].get('postOld') or []))
         # 500 のときのブラウザ自身の「読み込めませんでした」はJSのエラーではないので除く
         js_err = [e for e in errors if 'Failed to load resource' not in e and 'ERR_INTERNET_DISCONNECTED' not in e]
         check(f'[{tag}] post JavaScriptエラーなし', not js_err, '; '.join(js_err[:5]))

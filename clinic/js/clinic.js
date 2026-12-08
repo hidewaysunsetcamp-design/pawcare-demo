@@ -92,7 +92,7 @@
   }
   async function doSignOut() {
     try { await API.signOut(); } catch (e) { /* 圏外でも画面はログインに戻す */ }
-    me = null;
+    me = null; pendingScan = null; current = null;
     history.replaceState(null, '', location.pathname);
     renderSignIn();
   }
@@ -118,15 +118,20 @@
 
   /* ───── 画面の切りかえ ───── */
   const routes = [];
+  /* 読み込みの途中で別の画面に移ったら、遅れて届いた結果で画面を上書きしない */
+  let routeGen = 0;
+  class Stale extends Error {}
+  function fresh(gen) { if (gen !== routeGen) throw new Stale(); }
   function addRoute(re, fn) { routes.push([re, fn]); }
   async function route() {
     if (!me) return;
     const h = location.hash.replace(/^#/, '') || '/patients';
+    const gen = ++routeGen;
     for (const r of routes) {
       const m = h.match(r[0]);
       if (m) {
-        try { await r[1].apply(null, m.slice(1)); }
-        catch (e) { $app.innerHTML = '<section class="card"><p class="alert warn">' + esc(errText(e)) + '</p><button type="button" class="btn" data-action="reload">もう一度読み込む</button></section>'; }
+        try { await r[1].apply(null, m.slice(1).concat([gen])); }
+        catch (e) { if (e instanceof Stale || gen !== routeGen) return; $app.innerHTML = '<section class="card"><p class="alert warn">' + esc(errText(e)) + '</p><button type="button" class="btn" data-action="reload">もう一度読み込む</button></section>'; }
         $app.focus({ preventScroll: true });
         return;
       }
@@ -157,12 +162,13 @@
       '<span class="p-last">' + (r.last_visit ? esc(ymd(r.last_visit)) + '<br><small>' + esc(r.last_symptom || '') + '</small>' : '<small class="muted">まだありません</small>') + '</span>' +
       '<span class="p-meds"><small>' + esc(r.last_meds || '') + '</small></span></a>').join('');
   }
-  addRoute(/^\/patients$/, async () => {
+  addRoute(/^\/patients$/, async (gen) => {
     setView('patients');
     $app.innerHTML = '<div class="row"><h1>患者さん</h1><span class="spacer"></span><a class="btn primary" href="#/new-patient">＋ 新しい患者さん</a><a class="btn" href="#/scan">' + ic('camera') + ' QRで受付</a></div>' +
       '<form data-form="search" class="card search" role="search"><label>さがす（飼い主さん・ペットの名前・電話）<input name="q" type="search" autocomplete="off" placeholder="例：やまだ、ポチ、1111"></label></form>' +
       '<section class="card patients"><p class="loading">読み込み中…</p></section>';
     const rows = await API.patients('');
+    fresh(gen);
     $app.querySelector('.patients').innerHTML = rows.length ? rowsHtml(rows) : '<p class="muted">まだ患者さんが登録されていません。「QRで受付」か「新しい患者さん」から登録できます。</p>';
   });
   async function doSearch(q) {
@@ -193,9 +199,10 @@
     const sc = pendingScan;
     $app.innerHTML = patientFormHtml(sc ? { pet_name: sc.data.p.n, species: SPECIES.some((x) => x[0] === sc.data.p.s) ? sc.data.p.s : 'other', breed: sc.data.p.b, birthday: sc.data.p.bd } : { species: 'dog' }, !!sc);
   });
-  addRoute(/^\/edit-patient\/([\w-]+)$/, async (pid) => {
+  addRoute(/^\/edit-patient\/([\w-]+)$/, async (pid, gen) => {
     loading('patient-form');
     const g = await API.patientGet(pid);
+    fresh(gen);
     pendingScan = null;
     $app.innerHTML = patientFormHtml({ patient_id: pid, owner_name: g.owner && g.owner.name, owner_phone: g.owner && g.owner.phone, pet_name: g.patient.name, species: g.patient.species, breed: g.patient.breed, birthday: g.patient.birthday });
   });
@@ -262,8 +269,8 @@
     let data = null;
     try { data = window.PAWCARE_SHARE.sanitize(await window.PAWCARE_SHARE.decode(String(text).slice(i + 7).trim())); } catch (e) { data = null; }
     if (!data) return say('リンクを読み取れませんでした。飼い主さんにもう一度作ってもらってください。');
-    const summary = Object.assign({}, data); delete summary.k;
-    const hash = data.k ? await sha256hex(data.k) : ''; /* 合鍵そのものはサーバーに送らない */
+    const summary = Object.assign({}, data); delete summary.kh;
+    const hash = data.kh || ''; /* リンクにあるのは合鍵のハッシュだけ（合鍵そのものは飼い主の端末の外に出ない） */
     try {
       if (hash) {
         const pid = await API.findByKey(hash);
@@ -312,13 +319,15 @@
       (v.versions > 1 ? '<button type="button" class="btn small" data-action="showVersions" data-id="' + esc(v.visit_id) + '">直した履歴（' + esc(v.versions) + '）</button>' : '') +
       '<span class="spacer"></span>' +
       (st.sent ? '' : '<button type="button" class="btn send small" data-action="sendLetter" data-id="' + esc(v.visit_id) + '"' + (st.can ? '' : ' disabled') + '>' + esc(st.label || '飼い主に送る') + '</button>') +
-      (sentEver && verified ? '<button type="button" class="btn danger small" data-action="withdrawLetter" data-id="' + esc(v.visit_id) + '">取り消しを送る</button>' : '') +
+      (sentEver && verified && linked ? '<button type="button" class="btn danger small" data-action="withdrawLetter" data-id="' + esc(v.visit_id) + '">取り消しを送る</button>' : '') +
       '</div>' + (st.why ? '<p class="muted small why">' + esc(st.why) + '</p>' : '') +
+      (sentEver && !linked ? '<p class="alert warn small">飼い主さんとのつながりが切れているため、取り消しや訂正はアプリに届きません。必要なときは飼い主さんにお電話でお知らせください。</p>' : '') +
       '<div class="slot"></div></article>';
   }
-  addRoute(/^\/patient\/([\w-]+)$/, async (pid) => {
+  addRoute(/^\/patient\/([\w-]+)$/, async (pid, gen) => {
     loading('patient');
     const [g, m] = await Promise.all([API.patientGet(pid), API.me()]);
+    fresh(gen);
     me = m;
     current = { pid: pid, data: g };
     const pt = g.patient, o = g.owner || {}, linked = !!pt.linked_at;
@@ -350,7 +359,7 @@
   async function withdrawLetter(el) {
     if (!confirm('このお手紙の取り消しを、飼い主さんのアプリに送りますか？\n飼い主さんのアプリには「取り消されました」と出ます。')) return;
     try { await API.letterWithdraw(el.dataset.id); toast('取り消しを送りました'); route(); }
-    catch (e) { toast(errText(e)); }
+    catch (e) { toast(/not linked/.test(String(e && e.message)) ? 'つながりが切れているため送れません。飼い主さんにお電話でお知らせください。' : errText(e)); }
   }
   async function showVersions(el) {
     const slot = el.closest('.visit-card').querySelector('.slot');
@@ -383,9 +392,10 @@
     });
     return { visit_id: g('visit_id') || undefined, patient_id: g('patient_id'), date: g('date'), symptom: g('symptom'), clinic_note: g('clinic_note'), letter: g('letter'), meds: meds, next_date: g('next_date') || null, next_label: g('next_label') };
   }
-  addRoute(/^\/visit\/([\w-]+)\/(new|[\w-]+)$/, async (pid, vid) => {
+  addRoute(/^\/visit\/([\w-]+)\/(new|[\w-]+)$/, async (pid, vid, gen) => {
     loading('visit');
     const g = await API.patientGet(pid);
+    fresh(gen);
     current = { pid: pid, data: g };
     const v = vid === 'new' ? null : g.visits.find((x) => x.visit_id === vid);
     if (vid !== 'new' && !v) throw new Error('visit not found');
@@ -595,7 +605,12 @@
     if (form.dataset.form === 'search') { clearTimeout(searchTimer); searchTimer = setTimeout(() => doSearch(String(e.target.value || '')), 250); }
     if (form.dataset.form === 'visit') saveDraft(form);
   });
-  window.addEventListener('hashchange', () => { stopCamera(); route(); });
+  window.addEventListener('hashchange', () => {
+    stopCamera();
+    /* QRで読み取った子は、その登録フォームでだけ使う（やめたあと別の子に付かないように） */
+    if (location.hash !== '#/new-patient') pendingScan = null;
+    route();
+  });
 
   /* ───── 起動 ───── */
   async function boot() {

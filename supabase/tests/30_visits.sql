@@ -143,3 +143,27 @@ begin
   assert ok, 'つながりが外れたら送れない';
 end $$;
 reset role;
+
+-- 修正（レビュー4）：つながりが外れていたら取り消しも送れない（届かないのに「送った」にしない）
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
+do $$
+declare pid uuid; vid uuid; ok bool := false; k text := repeat('W', 43);
+begin
+  pid := clinic_patient_upsert('{"owner":{"name":"中村","phone":"080-9999-0000"},"pet":{"name":"ソラ"}}');
+  perform clinic_link_key(pid, encode(extensions.digest(k, 'sha256'), 'hex'), '{}');
+  vid := (clinic_visit_save(json_build_object('patient_id', pid, 'date', '2026-12-08', 'letter', 'テスト'))->>'visit_id')::uuid;
+  perform clinic_letter_send(vid);
+  perform set_config('test.k3', k, false);
+  perform set_config('test.vid3', vid::text, false);
+end $$;
+reset role;
+set role anon;
+do $$ begin perform post_revoke(current_setting('test.k3')); end $$;
+reset role;
+set role authenticated;
+do $$ declare ok bool := false; begin
+  begin perform clinic_letter_withdraw(current_setting('test.vid3')::uuid); exception when others then ok := sqlerrm = 'not linked'; end;
+  assert ok, 'つながりが外れたら取り消しは not linked';
+end $$;
+reset role;

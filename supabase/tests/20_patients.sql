@@ -31,6 +31,13 @@ begin
   perform clinic_patient_upsert(json_build_object('patient_id', p2, 'owner', json_build_object('name','山田花子','phone','090-1111-2222'), 'pet', json_build_object('name','タマ','species','cat'), 'imported', json_build_object('memo','食欲がない')));
   assert clinic_patient_get(p2)->'patient'->'imported'->>'memo' = '食欲がない', 'imported を保存';
   assert (clinic_patient_get(p2)->'patient'->>'linked_at') is null, '合鍵なしではつながらない';
+  -- 修正（レビュー6）：電話のなかった2匹目に、家族の電話を足す → 同じ飼い主にまとめる（一意の決まりで落ちない）
+  declare p3 uuid; c int; begin
+    p3 := clinic_patient_upsert('{"owner":{"name":"山田花子"},"pet":{"name":"クロ","species":"cat"}}');
+    perform clinic_patient_upsert(json_build_object('patient_id', p3, 'owner', json_build_object('name','山田花子','phone','090-1111-2222'), 'pet', json_build_object('name','クロ')));
+    select owner_pet_count into c from clinic_patients('クロ'); assert c = 3, '家族の電話でまとまる: ' || c;
+    select owner_pet_count into c from clinic_patients('ポチ丸'); assert c = 3, 'ポチ丸の飼い主も3頭';
+  end;
   -- 名前が空
   begin perform clinic_patient_upsert('{"owner":{"name":"x"},"pet":{"name":"  "}}'); assert false, '空の名前は通らない';
   exception when others then if sqlerrm like '空の名前%' then raise; end if; end;
@@ -80,7 +87,7 @@ begin
   assert (select post_key_hash from patients where id = current_setting('test.p1')::uuid) is null, '前のペットの合鍵は外れる';
   assert (select owner_research_consent_at from patients where id = current_setting('test.p1')::uuid) is not null, 'rs=true で同意を記録';
   assert (select owner_research_consent_at from patients where id = current_setting('test.p2')::uuid) is null, 'rs なしは null';
-  select count(*) into n from owners; assert n = 1, '飼い主は1行: ' || n;
+  select count(*) into n from owners where deleted_at is null and exists (select 1 from patients p where p.owner_id = owners.id); assert n = 1, '飼い主は1人: ' || n;
   assert exists (select 1 from audit_log where action = 'view'), 'audit view';
   assert exists (select 1 from audit_log where action = 'list'), 'audit list';
   assert exists (select 1 from audit_log where action = 'link'), 'audit link';

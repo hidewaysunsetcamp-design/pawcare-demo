@@ -26,7 +26,7 @@
         signal: ctl ? ctl.signal : undefined,
         cache: 'no-store'
       });
-      if (!res.ok) return null;
+      if (!res.ok) return null; /* 失敗は null（「手紙がない」と区別する） */
       if (res.status === 204) return true;
       return await res.json();
     } catch (e) {
@@ -36,7 +36,8 @@
   async function fetchPosts(key, after) {
     if (!enabled() || !KEY_RE.test(key || '')) return [];
     const r = await rpc('post_fetch', { key: key, after: Math.max(0, Math.floor(+after || 0)) });
-    return Array.isArray(r) ? r.filter((x) => x && typeof x === 'object' && Number.isInteger(x.seq) && x.seq > 0) : [];
+    if (!Array.isArray(r)) return null; /* 圏外・失敗 */
+    return r.filter((x) => x && typeof x === 'object' && Number.isInteger(x.seq) && x.seq > 0);
   }
   async function ack(key, upto) {
     if (!enabled() || !KEY_RE.test(key || '') || !(upto > 0)) return;
@@ -44,8 +45,13 @@
   }
   /* 合鍵を作り直したとき、古い合鍵でのつながりを病院の側でも外す（届かなくても、新しい合鍵には古い手紙は届かない） */
   async function revoke(key) {
-    if (!enabled() || !KEY_RE.test(key || '')) return;
-    await rpc('post_revoke', { key: key });
+    if (!enabled() || !KEY_RE.test(key || '')) return false;
+    return (await rpc('post_revoke', { key: key })) !== null; /* できたら true */
   }
-  window.PAWCARE_POST = { enabled: enabled, newKey: newKey, fetch: fetchPosts, ack: ack, revoke: revoke, KEY_RE: KEY_RE };
+  /* 合鍵のハッシュ（共有リンクに入れるのはこちら。合鍵そのものは端末から出さない） */
+  async function keyHash(key) {
+    const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
+    return Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, '0')).join('');
+  }
+  window.PAWCARE_POST = { enabled: enabled, newKey: newKey, fetch: fetchPosts, ack: ack, revoke: revoke, keyHash: keyHash, KEY_RE: KEY_RE };
 })();

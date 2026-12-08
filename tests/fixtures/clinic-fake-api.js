@@ -104,7 +104,11 @@
       const ph = digits((p.owner || {}).phone);
       let pt = p.patient_id ? myPatient(p.patient_id) : null;
       let o = pt ? S.owners.find((x) => x.id === pt.owner_id) : null;
-      if (o) Object.assign(o, { name: oname, phone: ph, email: (p.owner || {}).email || null });
+      if (o) {
+        const other = ph && S.owners.find((x) => x.clinic === c && x.phone === ph && x.id !== o.id);
+        if (other) o = other; /* 本物と同じ：同じ電話の飼い主にまとめる（電話は一意） */
+        else Object.assign(o, { name: oname, phone: ph, email: (p.owner || {}).email || null });
+      }
       if (!o && ph) o = S.owners.find((x) => x.clinic === c && x.phone === ph);
       if (!o) { o = { id: uuid(), clinic: c, name: oname, phone: ph, email: (p.owner || {}).email || null }; S.owners.push(o); }
       const pet = p.pet || {};
@@ -180,7 +184,8 @@
       const sent = S.posts.filter((x) => x.visit_id === id && x.kind !== 'withdraw');
       if (!sent.length) throw new Error('not sent');
       const p = S.patients.find((x) => x.id === vi.patient_id);
-      const row = { seq: ++S.seq, key_hash: p.post_key_hash || sent[sent.length - 1].key_hash, clinic: k.id, visit_id: id, kind: 'withdraw', body: { visit_ref: id, clinic_name: k.name }, verified: k.verified, sent_at: new Date().toISOString() };
+      if (!p.post_key_hash) throw new Error('not linked');
+      const row = { seq: ++S.seq, key_hash: p.post_key_hash, clinic: k.id, visit_id: id, kind: 'withdraw', body: { visit_ref: id, clinic_name: k.name }, verified: k.verified, sent_at: new Date().toISOString() };
       S.posts.push(row); audit('withdraw', id);
       return { seq: row.seq, kind: 'withdraw' };
     },
