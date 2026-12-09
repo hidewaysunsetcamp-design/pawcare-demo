@@ -323,7 +323,7 @@ def run(device_name):
         check(f'[{tag}] プラン：ファミリーは準備中のまま', '準備中' in page.inner_text('.plan-family'))
         page.click('[data-action=acBuy][data-period=month]'); page.wait_for_timeout(300)
         buy = page.inner_text('#sheet')
-        for word in ['480円（税込）', '自動で決済', 'すぐに使えます', 'いつでも解約', '日割りの返金はありません']:
+        for word in ['600円（税込）', '自動で決済', 'すぐに使えます', 'いつでも解約', '日割りの返金はありません']:
             check(f'[{tag}] 最終確認に「{word}」がある（特商法）', word in buy, buy[:120])
         check(f'[{tag}] 最終確認：カード番号は受け取らないと書いてある', 'カード番号を受け取りません' in buy)
         page.click('#sheet button:has-text("やめる")'); page.wait_for_selector('#sheet', state='hidden')
@@ -477,7 +477,7 @@ def run(device_name):
         # v1.20 紹介ページ・フッター・規約
         page.evaluate('location.hash="#/about"'); wait_rendered(page)
         ab = page.inner_text('#app')
-        check(f'[{tag}] 紹介ページに見出し・料金・無料の約束', 'ちゃんと届ける' in ab and '¥480' in ab and '緊急時の機能はずっと無料' in ab)
+        check(f'[{tag}] 紹介ページに見出し・料金・無料の約束', 'ちゃんと届ける' in ab and '¥600' in ab and '緊急時の機能はずっと無料' in ab)
         check(f'[{tag}] 紹介ページの有料プランは「準備中」のまま', ab.count('有料プランは準備中です') >= 2, ab.count('有料プランは準備中です'))
         check(f'[{tag}] 紹介ページで診断をしないと明示', '診断や治療の判断は、必ず動物病院' in page.locator('#app').text_content())
         page.evaluate('location.hash="#/legal"'); wait_rendered(page)
@@ -904,7 +904,7 @@ def run(device_name):
         page.keyboard.press('Escape')
         page.evaluate('location.hash = "#/plans"'); page.wait_for_timeout(150)
         pt = page.inner_text('#app')
-        check(f'[{tag}] プラン画面（無料・プロ480円・ファミリー780円・診断しない）', all(x in pt for x in ['無料', '月480円', '月780円', '家族4人', '診断や治療の指示はしません']))
+        check(f'[{tag}] プラン画面（無料・プロ600円・ファミリー980円・診断しない）', all(x in pt for x in ['無料', '月600円', '月980円', '家族4人', '診断や治療の指示はしません']))
         page.evaluate('location.hash = "#/nutrition"'); page.wait_for_timeout(150)
         check(f'[{tag}] ごはんチェックにプロへの案内', page.locator('#app .upsell[data-nav=plans]').count() == 1)
         check(f'[{tag}] 広告が未設定ならどこにも出ない', page.locator('.ad-card').count() == 0)

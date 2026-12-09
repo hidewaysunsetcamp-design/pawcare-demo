@@ -9,7 +9,7 @@
   function catIcon(cat) { return I ? I.forCat(cat) : ''; }
   /* 絵文字のかわりに使う単色アイコン（v1.26） */
   function ic(name, cls) { return I ? I.svg(name, cls) : ''; }
-  const APP_VERSION = '2.3.0';
+  const APP_VERSION = '2.4.0';
   const RESEARCH_TERMS_V = 1; // 研究・開発への協力の説明文の版。文を変えたら上げる（同意はやり直し）
   const STORAGE_KEY = 'pawcare.v1';
   const MS_ICONS = ['star', 'groom', 'paw', 'home', 'cake', 'sprout', 'car'];
@@ -1599,7 +1599,7 @@
       '<label class="btn ghost block file-btn">バックアップ・健康手帳ファイルを読み込む<input type="file" accept="application/json,.json" data-action-change="importJson"></label>' +
       '<button type="button" class="btn ghost block" data-action="exportAllCsv"' + (db.logs.length ? '' : ' disabled') + '>すべての記録をCSVで書き出す</button></div></section>';
 
-    html += '<section class="card"><h2>' + ic('star', 'h-ic') + ' プラン</h2><p class="small">いまのプラン：<strong>無料</strong></p><p class="muted small">プロ（月480円）・ファミリー（月780円）は準備中です。</p><button type="button" class="btn ghost block" data-nav="plans">プランを見る</button></section>';
+    html += '<section class="card"><h2>' + ic('star', 'h-ic') + ' プラン</h2><p class="small">いまのプラン：<strong>無料</strong></p><p class="muted small">プロ（月600円）・ファミリー（月980円）は準備中です。</p><button type="button" class="btn ghost block" data-nav="plans">プランを見る</button></section>';
     html += '<section class="card"><h2>' + ic('note', 'h-ic') + ' 外部に送られるデータ</h2><p class="muted small">ふだんの記録は、この端末の中だけに残ります。次の操作をしたときだけ、外部に情報が渡ります。</p><ul class="small">' +
       '<li><strong>AIにたのむ</strong>：たのんだときだけ、うちの子のプロフィールと最近60日の記録の抜粋が、ことぽすとのサーバーを通ってAIの会社（Anthropic）に送られます。ことぽすとのサーバーは保存しません。使わなければ送られません。</li>' +
       '<li><strong>クラウドバックアップ</strong>：記録を<strong>端末で暗号にしてから</strong>預けます。合言葉は端末の中だけにあるため、ことぽすとは中身を読めません。</li>' +
@@ -3301,21 +3301,21 @@
   }
 
   /* ============================================================
-   * 料金プラン（ADR-012）。課金はクラウド化のあと。今は案内と準備中の表示だけ
+   * 料金プラン（ADR-012・料金は ADR-044）。課金はクラウド化のあと。今は案内と準備中の表示だけ
    * ============================================================ */
   /* 定期購入の最終確認（特定商取引法 第12条の6）で必ず出す内容 */
   const PLAN_PRICE = {
-    pro: { month: { yen: 480, label: '月480円（税込）', cycle: '1か月ごと' }, year: { yen: 4800, label: '年4,800円（税込）', cycle: '1年ごと' } },
-    family: { month: { yen: 780, label: '月780円（税込）', cycle: '1か月ごと' }, year: { yen: 7800, label: '年7,800円（税込）', cycle: '1年ごと' } }
+    pro: { month: { yen: 600, label: '月600円（税込）', cycle: '1か月ごと' }, year: { yen: 6000, label: '年6,000円（税込）', cycle: '1年ごと' } },
+    family: { month: { yen: 980, label: '月980円（税込）', cycle: '1か月ごと' }, year: { yen: 9800, label: '年9,800円（税込）', cycle: '1年ごと' } }
   };
   const PLANS = [
     { id: 'free', name: '無料', price: '0円', note: '命に関わる機能と、記録のバックアップは、ずっと無料です',
       items: ['毎日の記録・ワンタップ記録', '緊急時の案内・電話の読み上げメモ', '病院に渡すQRの要点', 'もしもカード・問診メモ',
         'クラウドバックアップ（端末で暗号にしてから預ける）', 'AIにたのむ（お試し・月5回）', 'ごはんチェック（計算）', '健康手帳（直近3か月）'] },
-    { id: 'pro', name: 'プロ', price: '月480円（税込）／年4,800円（税込）', note: 'AIが、記録と「先生への伝え方」を毎日手伝います',
+    { id: 'pro', name: 'プロ', price: '月600円（税込）／年6,000円（税込）', note: 'AIが、記録と「先生への伝え方」を毎日手伝います',
       items: ['無料プランのすべて', 'AIにたのむ（月300回）', '話して記録・記録から探す・病院メモを作る・聞くことリスト',
         'フードの成分の読み取りと量のめやす', '飲み合わせメモ（先生と薬局に見せる一覧）', '健康手帳のフル版・PDFの書き出し', 'ペットの登録数は無制限', '広告なし'] },
-    { id: 'family', name: 'ファミリー', price: '月780円（税込）／年7,800円（税込）', note: '家族4人で、同じ子を一緒に見守る',
+    { id: 'family', name: 'ファミリー', price: '月980円（税込）／年9,800円（税込）', note: '家族4人で、同じ子を一緒に見守る',
       items: ['プロのすべて', '家族4人で共有（自動で同期）', '服薬の担当を決める・家族へのお知らせ'] }
   ];
   /* プランごとの申し込みボタン。売るのは今のところプロだけ（ファミリーは同期の設計が先） */
