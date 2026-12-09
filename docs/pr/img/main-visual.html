@@ -1,0 +1,37 @@
+<!DOCTYPE html><html lang="ja"><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;width:1200px;height:800px;overflow:hidden;font-family:"Zen Maru Gothic",sans-serif;color:#173F30;background:#E3EDE6;position:relative}
+.sun{position:absolute;right:-120px;top:-160px;width:760px;height:760px;border-radius:50%;background:#f3f7f1}
+.copy{position:absolute;left:72px;top:92px;width:600px}
+.tag{display:inline-block;background:#1F5C46;color:#fff;font-weight:700;font-size:24px;padding:8px 22px;border-radius:99px}
+h1{font-size:76px;line-height:1.18;margin:28px 0 22px;font-weight:900;letter-spacing:-.01em}
+h1 em{font-style:normal;color:#1F5C46}
+p{font-size:28px;line-height:1.6;margin:0;font-weight:700;color:#2b4d3f}
+.logo{position:absolute;left:72px;bottom:64px;display:flex;align-items:center;gap:18px;font-size:44px;font-weight:900;color:#1F5C46}
+.logo i{width:64px;height:64px;border-radius:18px;background:#1F5C46;display:grid;place-items:center}
+.logo small{font-size:22px;font-weight:700;color:#3E7D63}
+.phone{position:absolute;left:720px;top:120px;width:300px;height:560px;border-radius:46px;background:#173F30;padding:18px;box-shadow:0 30px 0 -10px rgba(23,63,48,.15)}
+.scr{width:100%;height:100%;border-radius:32px;background:#fff;padding:34px 26px;text-align:center}
+.scr b{display:block;font-size:24px;margin-bottom:6px}.scr span{font-size:17px;color:#3E7D63;font-weight:700}
+#qr{margin:22px auto 18px;width:210px;height:210px}
+.pill{background:#E3EDE6;border-radius:14px;padding:12px 10px;font-size:16px;white-space:nowrap;font-weight:700;margin-top:10px;text-align:left}
+.pill:before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:#FF7A59;margin-right:8px}
+.a{position:absolute;mix-blend-mode:multiply}
+.dog{left:930px;top:440px;width:290px}.cat{left:545px;top:520px;width:190px}
+.bird{left:1010px;top:100px;width:160px}
+.letter{position:absolute;left:640px;top:200px;width:96px;height:66px;background:#FF7A59;border-radius:8px;transform:rotate(-10deg)}
+.letter:after{content:"";position:absolute;left:6px;right:6px;top:6px;height:34px;border:4px solid #fff;border-top:0;border-left-color:transparent;border-right-color:transparent;clip-path:polygon(0 0,100% 0,50% 100%)}
+</style>
+<div class="sun"></div>
+<div class="copy"><span class="tag">ペットの記録アプリ ことぽすと</span>
+<h1>うちの子の<br><em>“いつも”</em>を、<br>先生へ。</h1>
+<p>毎日の記録はワンタップ。<br>病院では、QRを見せるだけ。</p></div>
+<div class="logo"><i><svg width="40" height="40" viewBox="0 0 40 40"><g fill="#fff"><ellipse cx="11" cy="12" rx="4" ry="5"/><ellipse cx="20" cy="8" rx="4" ry="5"/><ellipse cx="29" cy="12" rx="4" ry="5"/><path d="M8 28c0-7 6-12 12-12s12 5 12 12c0 4-4 6-12 6S8 32 8 28z"/></g></svg></i>ことぽすと<small>kotopost.jp</small></div>
+<div class="phone"><div class="scr"><b>受診用サマリー</b><span>受付でこの画面を見せる</span><div id="qr"></div>
+<div class="pill">食欲：2日前から少なめ</div><div class="pill">お薬：朝・夜 飲めた</div></div></div>
+
+<img class="a cat" src="../../../img/avatars/cat.webp"><img class="a dog" src="../../../img/avatars/dog.webp"><img class="a bird" src="../../../img/avatars/bird.webp">
+<script src="../../../js/vendor/qrcode.js"></script>
+<script>const q=new PawQR.QRCode(-1,PawQR.L);q.addData('https://kotopost.jp/');q.make();const n=q.getModuleCount(),s=210/n;let h='<svg viewBox="0 0 '+n+' '+n+'" width="210" height="210" shape-rendering="crispEdges">';for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))h+='<rect x="'+c+'" y="'+r+'" width="1" height="1" fill="#173F30"/>';document.getElementById('qr').innerHTML=h+'</svg>';</script>
+</html>
