@@ -1312,3 +1312,6 @@ img[src^="blob:"] { filter: none !important; mix-blend-mode: normal !important; 
 .photo-viewer .btn { background: #fff; color: #3D3436; min-width: 140px; }
 .av-photo-row { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
 .av-photo { width: 84px; height: 84px; border-radius: 50%; object-fit: cover; flex: none; }
+/* ホームで動くアバターを写真にしたとき（v2.5）：丸く切り抜き、白いふちをつける。動き（呼吸・ジャンプ）はそのまま */
+.av.av-photo .av-body > img { position: absolute; left: 6%; top: 10%; width: 88%; height: 88%; object-fit: cover; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 6px 16px rgba(0, 0, 0, .15); box-sizing: border-box; }
+.av.av-photo .av-body { filter: none; }
