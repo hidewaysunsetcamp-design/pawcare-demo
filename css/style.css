@@ -1315,3 +1315,20 @@ img[src^="blob:"] { filter: none !important; mix-blend-mode: normal !important; 
 /* ホームで動くアバターを写真にしたとき（v2.5）：丸く切り抜き、白いふちをつける。動き（呼吸・ジャンプ）はそのまま */
 .av.av-photo .av-body > img { position: absolute; left: 6%; top: 10%; width: 88%; height: 88%; object-fit: cover; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 6px 16px rgba(0, 0, 0, .15); box-sizing: border-box; }
 .av.av-photo .av-body { filter: none; }
+
+/* 探検ミッション（v2.6・ADR-048） */
+.tour-tile .gb-track { margin: 6px 0 8px; }
+.tour-tile p { margin: 0 0 8px; font-size: .92rem; line-height: 1.5; }
+.tt-actions, .tb-actions { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.tour-bar { margin: 0 0 14px; padding: 12px 14px; border-radius: 14px; background: var(--card, #fff); border: 2px dashed #e8a33d; }
+.tour-bar p { margin: 0 0 8px; line-height: 1.5; }
+.tour-bar .tb-step { font-size: .85rem; display: flex; align-items: center; gap: 6px; }
+.tour-bar .tb-step .ico, .tour-bar .tb-step svg { width: 18px; height: 18px; }
+.tour-list { list-style: none; padding: 0; margin: 0 0 14px; display: grid; gap: 8px; }
+.tour-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--card, #fff); border: 1px solid var(--line); }
+.tour-item .ti-ic { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--bg2, #f2f2f2); }
+.tour-item .ti-ic svg { width: 20px; height: 20px; }
+.tour-item.done .ti-ic { background: #e8a33d; color: #fff; }
+.tour-item .ti-txt { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.tour-item .ti-txt small { color: var(--muted, #777); line-height: 1.4; }
+.tour-item .btn { flex: none; }
