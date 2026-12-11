@@ -101,7 +101,7 @@
   var BY_CAT = {
     food: 'food', water: 'water', walk: 'walk', stool: 'stool', urine: 'urine',
     vomit: 'vomit', regurgitate: 'regurgitate', med: 'med', medicine: 'med',
-    weight: 'weight', mood: 'mood', temp: 'temp', groom: 'groom', shed: 'shed',
+    weight: 'weight', bodytemp: 'temp', mood: 'mood', temp: 'temp', groom: 'groom', shed: 'shed',
     tank: 'tank', ingest: 'ingest', memo: 'note', note: 'note', other: 'note'
   };
 

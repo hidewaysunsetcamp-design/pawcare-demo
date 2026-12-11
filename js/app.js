@@ -28,7 +28,7 @@
   function catIcon(cat) { return I ? I.forCat(cat) : ''; }
   /* 絵文字のかわりに使う単色アイコン（v1.26） */
   function ic(name, cls) { return I ? I.svg(name, cls) : ''; }
-  const APP_VERSION = '2.6.0';
+  const APP_VERSION = '2.7.0';
   const RESEARCH_TERMS_V = 1; // 研究・開発への協力の説明文の版。文を変えたら上げる（同意はやり直し）
   const STORAGE_KEY = 'pawcare.v1';
   const MS_ICONS = ['star', 'groom', 'paw', 'home', 'cake', 'sprout', 'car'];
@@ -89,6 +89,12 @@
     return y + '歳' + (m ? m + 'か月' : '');
   }
   function speciesOf(id) { return D.SPECIES.find((s) => s.id === id) || D.SPECIES[D.SPECIES.length - 1]; }
+  /* 数値の記録の単位（体重 kg・体温 ℃）。高い・低いの判定はしない */
+  function valueText(cat, v, tight) {
+    if (!v) return '';
+    const u = cat === 'weight' ? 'kg' : cat === 'bodytemp' ? '℃' : '';
+    return v + (u ? (tight || cat === 'bodytemp' ? '' : ' ') + u : '');
+  }
   function categoryOf(id) { return D.CATEGORIES.find((c) => c.id === id) || D.CATEGORIES[D.CATEGORIES.length - 1]; }
   function sexLabel(id) { const s = D.SEXES.find((x) => x.id === id); return s ? s.label : ''; }
   function optionsHtml(list, selected, placeholder) {
@@ -361,7 +367,7 @@
     const c = categoryOf(l.category);
     const pet = getPet(l.petId);
     let detail = '';
-    if (l.category === 'weight' && l.value) detail += '<span class="log-value">' + esc(l.value) + ' kg</span>';
+    if ((l.category === 'weight' || l.category === 'bodytemp') && l.value) detail += '<span class="log-value">' + esc(l.value) + (l.category === 'weight' ? ' kg' : ' ℃') + '</span>';
     if (l.ingest && ingestSummary(l)) detail += '<span class="log-memo">' + esc(ingestSummary(l)) + '</span>';
     if (l.memo) detail += '<span class="log-memo">' + esc(l.memo) + '</span>';
     if (l.photos && l.photos.length) detail += '<span class="log-photos" aria-label="写真' + l.photos.length + '枚">' + l.photos.map((id) => '<img data-photo="' + esc(id) + '" alt="">').join('') + '</span>';
@@ -714,7 +720,7 @@
     if (!today.length) return h + '<p class="empty">今日の記録はまだありません。</p></section>';
     h += '<ol class="tl">' + today.slice(0, 8).map((l, i) => {
       const c = categoryOf(l.category);
-      const detail = [l.value, l.memo].filter(Boolean).join('・');
+      const detail = [valueText(l.category, l.value), l.memo].filter(Boolean).join('・');
       return '<li><button type="button" class="tl-item log-item' + (i === 0 ? ' tl-new' : '') + '" data-action="editLog" data-id="' + esc(l.id) + '">' +
         '<span class="tl-dot" style="--c:' + (i === 0 ? 'var(--coral)' : c.color) + '" aria-hidden="true"></span>' +
         '<span class="tl-time">' + esc(l.datetime.slice(11, 16)) + '</span>' +
@@ -959,7 +965,8 @@
     });
     html += '</div></fieldset>';
     html += '<label>日時<input type="datetime-local" name="datetime" required value="' + esc(log.datetime) + '"></label>';
-    html += '<label class="weight-field"' + (log.category === 'weight' ? '' : ' hidden') + '>体重（kg）<input type="number" name="value" inputmode="decimal" step="0.001" min="0" max="200" value="' + esc(log.value || '') + '"></label>';
+    html += '<label class="weight-field"' + (log.category === 'weight' ? '' : ' hidden') + '>体重（kg）<input type="number" name="value" inputmode="decimal" step="0.001" min="0" max="200" value="' + esc(log.category === 'weight' ? (log.value || '') : '') + '"></label>';
+    html += '<label class="bodytemp-field"' + (log.category === 'bodytemp' ? '' : ' hidden') + '>体温（℃）<input type="number" name="temp" inputmode="decimal" step="0.1" min="30" max="45" placeholder="例：38.5" value="' + esc(log.category === 'bodytemp' ? (log.value || '') : '') + '"></label>';
     html += '<label>メモ<textarea name="memo" rows="3" maxlength="1000" placeholder="例：半分残した／黄色い液体を少量">' + esc(log.memo || '') + '</textarea></label>';
     html += '<div class="photo-field">' + photoFieldInner(log.photos || []) + '</div>';
     html += '<p class="form-error" hidden></p>';
@@ -1065,6 +1072,11 @@
       if (!(w > 0 && w < 200)) return showFormError(err, '体重を数値（kg）で入力してください。');
       data.value = String(Math.round(w * 1000) / 1000);
     }
+    if (data.category === 'bodytemp') {
+      const t = parseFloat(f.get('temp'));
+      if (!(t >= 30 && t <= 45)) return showFormError(err, '体温を30.0〜45.0の数値（℃）で入力してください。');
+      data.value = (Math.round(t * 10) / 10).toFixed(1);
+    }
     const ok = commit(() => {
       if (id) {
         const l = db.logs.find((x) => x.id === id);
@@ -1100,10 +1112,10 @@
     return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   }
   function exportCsv(logs) {
-    const rows = [['日時', 'ペット', 'カテゴリ', '体重(kg)', 'メモ']];
+    const rows = [['日時', 'ペット', 'カテゴリ', '数値', '単位', 'メモ']];
     logsSorted(logs).reverse().forEach((l) => {
       const p = getPet(l.petId);
-      rows.push([fmtDateTime(l.datetime), p ? p.name : '', categoryOf(l.category).label, l.value || '', l.memo || '']);
+      rows.push([fmtDateTime(l.datetime), p ? p.name : '', categoryOf(l.category).label, l.value || '', l.value ? (l.category === 'weight' ? 'kg' : l.category === 'bodytemp' ? '℃' : '') : '', l.memo || '']);
     });
     const csv = '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
     download('pawcare-records-' + todayStr() + '.csv', csv, 'text/csv;charset=utf-8');
@@ -1516,7 +1528,7 @@
       L.push('■ 直近24時間の記録');
       if (!logs.length) L.push('（記録なし）');
       logs.forEach((l) => {
-        L.push(fmtShort(l.datetime) + ' ' + categoryOf(l.category).label + (l.value ? ' ' + l.value + 'kg' : '') + (l.memo ? '：' + l.memo.replace(/\n/g, ' ') : ''));
+        L.push(fmtShort(l.datetime) + ' ' + categoryOf(l.category).label + (l.value ? ' ' + valueText(l.category, l.value, true) : '') + (l.memo ? '：' + l.memo.replace(/\n/g, ' ') : ''));
       });
     }
     return L.join('\n');
@@ -2178,16 +2190,17 @@
     logs.forEach((l) => {
       const d = l.datetime.slice(0, 10);
       const day = days[d] || (days[d] = {});
-      const e = day[l.category] || (day[l.category] = { n: 0, w: '' });
+      const e = day[l.category] || (day[l.category] = { n: 0, w: '', t: [] });
       e.n += 1;
       if (l.value) e.w = l.value;
+      if (l.category === 'bodytemp' && l.value) e.t.push(String(l.datetime).slice(11, 16) + ' ' + l.value + '℃');
     });
-    const order = ['ingest', 'vomit', 'regurgitate', 'stool', 'urine', 'food', 'water', 'medicine', 'weight', 'walk', 'other'];
+    const order = ['ingest', 'vomit', 'regurgitate', 'stool', 'urine', 'food', 'water', 'medicine', 'bodytemp', 'weight', 'walk', 'other'];
     return '<ul class="day-summary">' + Object.keys(days).sort().reverse().map((d) => {
       const parts = order.filter((c) => days[d][c]).map((c) => {
         const e = days[d][c];
         const cat = categoryOf(c);
-        return '<span class="ds-item' + (['ingest', 'vomit'].indexOf(c) >= 0 ? ' ds-alert' : '') + '">' + catIcon(c) + ' ' + esc(cat.label) + ' ' + (c === 'weight' && e.w ? esc(e.w) + 'kg' : e.n + '回') + '</span>';
+        return '<span class="ds-item' + (['ingest', 'vomit'].indexOf(c) >= 0 ? ' ds-alert' : '') + '">' + catIcon(c) + ' ' + esc(cat.label) + ' ' + (c === 'weight' && e.w ? esc(e.w) + 'kg' : c === 'bodytemp' && e.t.length ? esc(e.t.slice(0, 4).join('・')) : e.n + '回') + '</span>';
       });
       return '<li><strong>' + esc(fmtDateHeading(d)) + '</strong><div>' + parts.join('') + '</div></li>';
     }).join('') + '</ul>';
@@ -2200,7 +2213,7 @@
     let html = '<table class="shared-table"><thead><tr><th>日時</th><th>内容</th><th>メモ</th></tr></thead><tbody>';
     logsSorted(logs).forEach((l) => {
       const c = categoryOf(l.category);
-      html += '<tr><td>' + esc(fmtShort(l.datetime)) + '</td><td>' + catIcon(c.id) + ' ' + esc(c.label) + (l.value ? ' ' + esc(l.value) + 'kg' : '') + '</td><td>' + esc(l.memo) + '</td></tr>';
+      html += '<tr><td>' + esc(fmtShort(l.datetime)) + '</td><td>' + catIcon(c.id) + ' ' + esc(c.label) + (l.value ? ' ' + esc(valueText(c.id, l.value, true)) : '') + '</td><td>' + esc(l.memo) + '</td></tr>';
     });
     return html + '</tbody></table>';
   }
@@ -3231,6 +3244,10 @@
     html += '<section class="card"><h2>体重の推移</h2>' + (ws.length >= 2 ? weightChartSvg(ws) : '<p class="empty">体重の記録が2回以上になるとグラフを表示します。</p>') +
       (ws.length ? '<table class="shared-table"><thead><tr><th>日付</th><th>体重</th></tr></thead><tbody>' + ws.slice().reverse().slice(0, 24).map((p) => '<tr><td>' + esc(fmtShort(p.d).split(' ')[0]) + (p.d.slice(0, 4) !== String(new Date().getFullYear()) ? '（' + p.d.slice(0, 4) + '）' : '') + '</td><td>' + esc(String(p.w)) + ' kg</td></tr>').join('') + '</tbody></table>' : '') + '</section>';
 
+    /* 体温（T02）：日時と数値を並べるだけ。高い・低いの判定や色分けはしない */
+    const temps = logsSorted(db.logs.filter((l) => l.petId === pet.id && l.category === 'bodytemp' && l.value && inRange(l.datetime)));
+    if (temps.length) html += '<section class="card"><h2>体温の記録</h2><table class="shared-table"><thead><tr><th>日時</th><th>体温</th><th>メモ</th></tr></thead><tbody>' +
+      temps.slice(0, 30).map((l) => '<tr><td>' + esc(fmtShort(l.datetime)) + '</td><td>' + esc(l.value) + '℃</td><td>' + esc(l.memo || '') + '</td></tr>').join('') + '</tbody></table></section>';
     const visits = db.visits.filter((v) => v.petId === pet.id && inRange(v.date)).sort((a, b) => (a.date < b.date ? 1 : -1));
     html += '<section class="card"><div class="row-between"><h2>受診の記録</h2><button type="button" class="btn ghost small no-print" data-action="newVisit">＋ 追加</button></div>' + (visits.length ? '<table class="shared-table"><thead><tr><th>日付</th><th>病院・理由</th><th>先生に言われたこと・処方</th></tr></thead><tbody>' +
       visits.map((v) => '<tr><td>' + esc(v.date.replace(/-/g, '/')) + '</td><td>' + esc(visitHospitalName(v)) + (v.reason ? '<br>' + esc(v.reason) : '') + '</td><td>' + esc(v.vetSaid || '') + ((v.meds || []).length ? '<br><small>処方：' + esc(v.meds.map((m) => m.name + (m.days ? ' ' + m.days + '日分' : '')).join('、')) + '</small>' : '') + '</td></tr>').join('') + '</tbody></table>' : '<p class="empty">受診の記録はまだありません。</p>') + '</section>';
@@ -3678,7 +3695,7 @@
     let out = '【最近の記録（新しい順）】\n', n = 0;
     for (const l of list) {
       const c = categoryOf(l.category);
-      const line = l.datetime.slice(5, 16).replace('T', ' ') + ' ' + c.label + (l.value ? ' ' + l.value : '') + (l.memo ? ' ' + l.memo : '') + '\n';
+      const line = l.datetime.slice(5, 16).replace('T', ' ') + ' ' + c.label + (l.value ? ' ' + valueText(l.category, l.value, true) : '') + (l.memo ? ' ' + l.memo : '') + '\n';
       if (n + line.length > 8000) break;
       out += line; n += line.length;
     }
@@ -4496,6 +4513,7 @@
     }
     if (el.name === 'category' && el.form && el.form.dataset.form === 'log') {
       el.form.querySelector('.weight-field').hidden = el.value !== 'weight';
+      const bt = el.form.querySelector('.bodytemp-field'); if (bt) bt.hidden = el.value !== 'bodytemp';
       return;
     }
     if (el.dataset.actionChange === 'toggleSound') { actions.toggleSound(); return; }

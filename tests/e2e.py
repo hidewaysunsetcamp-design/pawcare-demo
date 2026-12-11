@@ -770,7 +770,7 @@ def run(device_name):
         page.wait_for_selector('form[data-form=reminder]')
         endv = page.input_value('form[data-form=reminder] input[name=endAt]')
         import datetime as _dt
-        exp_end = (_dt.date.today() + _dt.timedelta(days=4)).isoformat()
+        exp_end = (_dt.date.fromisoformat(page_now(page)[:10]) + _dt.timedelta(days=4)).isoformat()  # アプリと同じ日本時間の今日
         check(f'[{tag}] #4 処方から服薬予定（終わりの日＝受診日＋日数−1、時刻は空欄）', endv == exp_end and page.input_value('form[data-form=reminder] input[name=dueAt]') == '' and page.input_value('form[data-form=reminder] select[name=type]') == 'medicine', endv)
         page.fill('form[data-form=reminder] input[name=dueAt]', _dt.date.today().isoformat() + 'T08:00')
         page.click('form[data-form=reminder] button[type=submit]')
@@ -2013,6 +2013,57 @@ def run_tour(device_name):
         ctx.close(); browser.close()
 
 
+def run_temp(device_name):
+    """体温の記録（T02・v2.7）。数値と日時を並べるだけで、高い・低いの判定や色分けはしない"""
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'), args=['--no-sandbox'])
+        dev = dict(p.devices[device_name]); dev.pop('default_browser_type', None)
+        tag = device_name.split()[0]
+        ctx = browser.new_context(**dev, locale='ja-JP', timezone_id='Asia/Tokyo', service_workers='block', accept_downloads=True)
+        page = ctx.new_page(); errors = []; attach_errors(page, errors, 'temp')
+        page.goto(URL + '#/demo'); wait_rendered(page)
+        page.evaluate('location.hash = "#/logs"'); page.wait_for_function("document.body.dataset.view === 'logs'")
+        page.evaluate("() => document.querySelector('[data-action=newLog]').click()")
+        page.wait_for_selector('#sheet:not([hidden]) form[data-form=log]')
+        check(f'[{tag}] temp 記録の種類に「体温」がある', page.locator('#sheet input[name=category][value=bodytemp]').count() == 1)
+        page.click('#sheet label.cat-opt:has(input[value=bodytemp])')
+        check(f'[{tag}] temp 体温を選ぶと℃の入力欄が出る（体重の欄は隠れる）', page.locator('#sheet .bodytemp-field').is_visible() and not page.locator('#sheet .weight-field').is_visible())
+        page.fill('#sheet input[name=temp]', '50')
+        page.click('#sheet form[data-form=log] button[type=submit]')
+        page.wait_for_timeout(300)
+        check(f'[{tag}] temp 範囲外（30.0〜45.0℃の外）は保存しない', page.locator('#sheet .form-error').is_visible() and not any(l['category'] == 'bodytemp' for l in get_db(page)['logs']))
+        page.fill('#sheet input[name=temp]', '38.62')
+        page.fill('#sheet textarea[name=memo]', '朝はかった')
+        page.click('#sheet form[data-form=log] button[type=submit]')
+        page.wait_for_selector('#sheet', state='hidden')
+        ls = [l for l in get_db(page)['logs'] if l['category'] == 'bodytemp']
+        check(f'[{tag}] temp 小数1けたで保存する', len(ls) == 1 and ls[0]['value'] == '38.6', str(ls))
+        txt = page.inner_text('#app')
+        check(f'[{tag}] temp 記録の画面に「38.6 ℃」と出る', '38.6 ℃' in txt)
+        check(f'[{tag}] temp 高い・低いの判定をしない', not any(w in txt for w in ['発熱', '高熱', '平熱', '体温が高', '体温が低']))
+        page.evaluate('location.hash = "#/book"'); page.wait_for_function("document.body.dataset.view === 'book'")
+        bk = page.inner_text('#app')
+        check(f'[{tag}] temp 健康手帳に体温の記録が出る', '体温の記録' in bk and '38.6' in bk)
+        page.evaluate('location.hash = "#/logs"'); page.wait_for_function("document.body.dataset.view === 'logs'")
+        with page.expect_download() as dl:
+            page.click('text=表示中の記録をCSVで書き出す')
+        csv = open(dl.value.path(), encoding='utf-8-sig').read()
+        check(f'[{tag}] temp CSVに体温と単位が出る', '体温,38.6,℃' in csv, csv[:120])
+        # 病院に渡す要点（共有リンク）
+        base = URL.split('#')[0]
+        now = page_now(page)
+        obj = {'v': 1, 'c': now, 'x': 9999999999999, 'p': {'n': 'テスト', 's': 'dog'}, 'memo': '', 'd': 7,
+               'l': [[now, 'bodytemp', '38.6', ''], [now, 'bodytemp', '<img src=x onerror=alert(1)>', '']]}
+        vctx, vp = open_viewer(browser, dev, base + '#/view/' + j_payload(obj), errors, 'viewer-temp')
+        vt = vp.inner_text('#app')
+        check(f'[{tag}] temp 病院に渡す要点に体温が出る', '体温' in vt and '38.6℃' in vt, vt[:200])
+        check(f'[{tag}] temp 共有リンクの体温に文字を入れても画面に出ない', vp.locator('#app img[src="x"]').count() == 0 and 'onerror' not in vt)
+        vctx.close()
+        js_err = [e for e in errors if 'Failed to load resource' not in e]
+        check(f'[{tag}] temp JavaScriptエラーなし', not js_err, '; '.join(js_err[:5]))
+        ctx.close(); browser.close()
+
+
 ONLY = os.environ.get('E2E_ONLY', '')  # 例：E2E_ONLY=v2 で v2 のテストだけ
 for d in ['iPhone 13', 'Pixel 7']:
     if ONLY in ('', 'v1'):
@@ -2026,6 +2077,8 @@ for d in ['iPhone 13', 'Pixel 7']:
         run_photo(d)
     if ONLY in ('', 'tour'):
         run_tour(d)
+    if ONLY in ('', 'temp'):
+        run_temp(d)
 
 fails = [r for r in results if not r[1]]
 print(f'\n合計 {len(results)} 件 / 成功 {len(results) - len(fails)} / 失敗 {len(fails)}')
