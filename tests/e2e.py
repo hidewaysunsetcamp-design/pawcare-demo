@@ -262,7 +262,8 @@ def run(device_name):
           const dt = old.getFullYear() + '-' + pad(old.getMonth()+1) + '-' + pad(old.getDate()) + 'T09:00';
           d.logs.push({ id: 'oldlog', petId: d.settings.activePetId, category: 'food', datetime: dt, memo: 'むかしの記録', value: '', createdAt: new Date().toISOString() });
           localStorage.setItem('pawcare.v1', JSON.stringify(d)); }""")
-        page.goto(URL + '#/book'); page.reload(); wait_rendered(page)
+        # 先に読み込み直す（画面を移ると、アプリが手元のデータで保存し直すため）
+        page.reload(); wait_rendered(page); page.goto(URL + '#/book'); wait_rendered(page)
         bk = page.inner_text('#app')
         check(f'[{tag}] 無料の手帳は3か月ぶん＋前があることを知らせる', 'これより前の記録が' in bk and '消えていません' in bk)
         check(f'[{tag}] 隠すだけにしない（記録の画面への道を出す）', page.locator('.book-more [data-nav=logs]').count() == 1)
@@ -1941,6 +1942,69 @@ def run_photo(device_name):
         ctx.close(); browser.close()
 
 
+def run_tour(device_name):
+    """探検ミッション（v2.6）：全部の画面を一度ずつ見て回る導線。見るだけでクリア、ほかの機能は止めない"""
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'), args=['--no-sandbox'])
+        dev = dict(p.devices[device_name]); dev.pop('default_browser_type', None)
+        tag = device_name.split()[0]
+        ctx = browser.new_context(**dev, locale='ja-JP', timezone_id='Asia/Tokyo', service_workers='block')
+        page = ctx.new_page(); errors = []; attach_errors(page, errors, 'tour')
+        page.goto(URL + '#/demo'); wait_rendered(page)
+        page.wait_for_function("document.body.dataset.view === 'home'")
+        tile = page.locator('.tour-tile')
+        check(f'[{tag}] tour ホームに探検ミッションが出る', tile.count() == 1)
+        check(f'[{tag}] tour はじめは 0 / 12', '0 / 12' in tile.inner_text(), tile.inner_text() if tile.count() else '')
+        page.click('.tour-tile [data-action=tourGo]')
+        page.wait_for_function("document.body.dataset.view === 'logs'")
+        bar = page.locator('.tour-bar')
+        check(f'[{tag}] tour ミッションから来た画面に「こんな時に」の説明が出る', bar.count() == 1 and 'こんな時に' in bar.inner_text())
+        check(f'[{tag}] tour 見ただけで1つクリア（1 / 12）', '1 / 12' in bar.inner_text(), bar.inner_text() if bar.count() else '')
+        d = get_db(page)
+        check(f'[{tag}] tour 見た画面を覚える', isinstance(d['settings'].get('tour', {}).get('seen', {}).get('logs'), (int, float)))
+        page.click('.tour-bar [data-action=tourGo]')
+        page.wait_for_function("document.body.dataset.view === 'weight'")
+        check(f'[{tag}] tour 「次へ」で次の画面へ進める', page.locator('.tour-bar').count() == 1)
+        # ふだんの移動では説明を出さない（じゃまにしない）が、見たことは数える
+        page.evaluate('location.hash = "#/guide"'); page.wait_for_function("document.body.dataset.view === 'guide'")
+        check(f'[{tag}] tour ふだんの移動では説明を出さない', page.locator('.tour-bar').count() == 0)
+        check(f'[{tag}] tour ふだんの移動でも見たことは数える', 'guide' in get_db(page)['settings']['tour']['seen'])
+        # 緊急時の画面では、説明は一番下。お祝いの動きは出さない
+        page.evaluate('location.hash = "#/tour"'); page.wait_for_function("document.body.dataset.view === 'tour'")
+        check(f'[{tag}] tour 一覧に12のミッションがある', page.locator('.tour-item').count() == 12, str(page.locator('.tour-item').count()))
+        check(f'[{tag}] tour 一覧で見た所に印がつく', page.locator('.tour-item.done').count() == 3, str(page.locator('.tour-item.done').count()))
+        # 残りを見て回り、最後のひとつ（緊急時）をミッションから開く
+        for v in ['nutrition', 'reminders', 'interview', 'visits', 'book', 'card', 'avatar', 'settings']:
+            page.evaluate(f'location.hash = "#/{v}"'); page.wait_for_function(f"document.body.dataset.view === '{v}'")
+        page.evaluate('location.hash = "#/tour"'); page.wait_for_function("document.body.dataset.view === 'tour'")
+        page.click('.tour-item [data-action=tourGo][data-to=emergency]')
+        page.wait_for_function("document.body.dataset.view === 'emergency'")
+        check(f'[{tag}] tour 緊急時の画面では説明を一番下に置く', page.evaluate("() => { const a = document.getElementById('app'); const b = a.querySelector('.tour-bar'); return !!b && a.lastElementChild === b; }"))
+        page.wait_for_timeout(800)
+        check(f'[{tag}] tour 緊急時の画面でクリアしても、お祝い・紙吹雪・勲章のお知らせを出さない', page.evaluate("() => !document.querySelector('.confetti, #celebrate') && (document.getElementById('toast').hidden || !/勲章/.test(document.getElementById('toast').textContent))"))
+        page.evaluate('location.hash = "#/home"'); page.wait_for_function("document.body.dataset.view === 'home'")
+        page.wait_for_timeout(500)
+        check(f'[{tag}] tour 全部見るとクリアになる', 'クリア' in page.locator('.tour-tile').inner_text())
+        page.evaluate('location.hash = "#/game"'); page.wait_for_function("document.body.dataset.view === 'game'")
+        check(f'[{tag}] tour クリアで勲章「ことぽすと博士」', page.locator('.medal.got >> text=ことぽすと博士').count() == 1)
+        # ホームに出さないようにできる・設定から戻せる
+        page.evaluate('location.hash = "#/home"'); page.wait_for_function("document.body.dataset.view === 'home'")
+        page.click('.tour-tile [data-action=tourHide]')
+        check(f'[{tag}] tour ホームから消せる', page.locator('.tour-tile').count() == 0)
+        page.evaluate('location.hash = "#/settings"'); page.wait_for_function("document.body.dataset.view === 'settings'")
+        page.click('[data-action=tourShow]')
+        page.evaluate('location.hash = "#/home"'); page.wait_for_function("document.body.dataset.view === 'home'")
+        check(f'[{tag}] tour 設定からもう一度出せる', page.locator('.tour-tile').count() == 1)
+        # 保存データの値も確かめてから使う
+        page.evaluate("""() => { const k = 'pawcare.v1'; const d = JSON.parse(localStorage.getItem(k)); d.settings.tour = { seen: { logs: 'x', evil: 5, weight: 123 }, hide: 'yes' }; localStorage.setItem(k, JSON.stringify(d)); }""")
+        page.reload(); wait_rendered(page)
+        t = page.evaluate('JSON.parse(JSON.stringify(window.__PAWCARE__.getDb().settings.tour))')
+        check(f'[{tag}] tour おかしな値は捨てる', set(t['seen'].keys()) <= {'weight', 'home'} and t['seen'].get('weight') == 123 and t['hide'] is False, str(t))
+        js_err = [e for e in errors if 'Failed to load resource' not in e]
+        check(f'[{tag}] tour JavaScriptエラーなし', not js_err, '; '.join(js_err[:5]))
+        ctx.close(); browser.close()
+
+
 ONLY = os.environ.get('E2E_ONLY', '')  # 例：E2E_ONLY=v2 で v2 のテストだけ
 for d in ['iPhone 13', 'Pixel 7']:
     if ONLY in ('', 'v1'):
@@ -1952,6 +2016,8 @@ for d in ['iPhone 13', 'Pixel 7']:
         run_post(d)
     if ONLY in ('', 'photo'):
         run_photo(d)
+    if ONLY in ('', 'tour'):
+        run_tour(d)
 
 fails = [r for r in results if not r[1]]
 print(f'\n合計 {len(results)} 件 / 成功 {len(results) - len(fails)} / 失敗 {len(fails)}')

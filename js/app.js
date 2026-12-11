@@ -8,10 +8,27 @@
   const I = window.PAWCARE_ICONS;
   const PH = window.PAWCARE_PHOTOS;
   let pendingPhotos = []; /* 開いている入力欄で選んだ、まだ保存していない写真 */
+  /* 探検ミッション（ADR-048）：全部の画面を一度ずつ見て回る順番と「こんな時に使える」の説明。
+     見るだけでクリア。ほかの機能を止めたり、先に進むのを強いたりはしない */
+  const TOUR = [
+    { v: 'logs', icon: 'logs', name: '記録の一覧', when: '毎日のごはん・トイレ・散歩を、あとから見返したいとき' },
+    { v: 'weight', icon: 'weight', name: '体重', when: '太った？やせた？を、グラフで確かめたいとき' },
+    { v: 'nutrition', icon: 'bowl', name: 'ごはん', when: 'ごはんの量や中身が合っているか、気になるとき' },
+    { v: 'reminders', icon: 'clock', name: '予定', when: '薬・ワクチン・健診の日を忘れたくないとき' },
+    { v: 'interview', icon: 'stetho', name: '問診メモ', when: 'いつもと様子が違うとき。病院で伝えることを順番にまとめられます' },
+    { v: 'visits', icon: 'hospital', name: '受診の記録', when: '病院で言われたこと・もらった薬を残しておくとき' },
+    { v: 'book', icon: 'book', name: '健康手帳', when: 'これまでの記録を、まとめて先生に見せたいとき（QR・印刷・PDF）' },
+    { v: 'card', icon: 'card', name: 'もしもカード', when: '迷子・災害・ペットを預けるときに、持病や薬をすぐ見せたいとき' },
+    { v: 'emergency', icon: 'emergency', name: '緊急時', when: '夜中や休日に具合が悪くなったとき。いざという時に迷わないよう、場所だけ知っておきましょう' },
+    { v: 'guide', icon: 'guide', name: '飼い方のめやす', when: '温度・湿度・ごはんのめやすを知りたいとき' },
+    { v: 'avatar', icon: 'palette', name: 'きせかえ', when: 'うちの子の写真や、すがたを変えたいとき' },
+    { v: 'settings', icon: 'settings', name: '設定・バックアップ', when: '機種変更の前に、記録をバックアップしておくとき（他の端末とは自動で同期されません）' }
+  ];
+  let tourArrive = null; /* ミッションから開いた画面（その画面にだけ説明を出す） */
   function catIcon(cat) { return I ? I.forCat(cat) : ''; }
   /* 絵文字のかわりに使う単色アイコン（v1.26） */
   function ic(name, cls) { return I ? I.svg(name, cls) : ''; }
-  const APP_VERSION = '2.5.1';
+  const APP_VERSION = '2.6.0';
   const RESEARCH_TERMS_V = 1; // 研究・開発への協力の説明文の版。文を変えたら上げる（同意はやり直し）
   const STORAGE_KEY = 'pawcare.v1';
   const MS_ICONS = ['star', 'groom', 'paw', 'home', 'cake', 'sprout', 'car'];
@@ -98,7 +115,7 @@
       visits: [],
       care: [],
       milestones: [],
-      settings: { activePetId: null, hospital: { name: '', phone: '', note: '' }, night: { name: '', phone: '', note: '' }, owner: { name: '', phone: '' }, backupContact: { name: '', relation: '', phone: '' }, lastBackupAt: null, theme: 'light', themeV: 2, account: { email: '', session: '', ent: null, at: 0 }, aiConsent: { agreed: false, at: null }, cloudBackup: { at: 0, bytes: 0 } }
+      settings: { activePetId: null, hospital: { name: '', phone: '', note: '' }, night: { name: '', phone: '', note: '' }, owner: { name: '', phone: '' }, backupContact: { name: '', relation: '', phone: '' }, lastBackupAt: null, theme: 'light', themeV: 2, account: { email: '', session: '', ent: null, at: 0 }, aiConsent: { agreed: false, at: null }, cloudBackup: { at: 0, bytes: 0 }, tour: { seen: {}, hide: false } }
     };
   }
   let db = emptyDb();
@@ -171,6 +188,10 @@
       } };
     }
     base.settings.owner = Object.assign(base.settings.owner, s.owner || {});
+    const tr = (s.tour && typeof s.tour === 'object') ? s.tour : {};
+    const trSeen = (tr.seen && typeof tr.seen === 'object') ? tr.seen : {};
+    base.settings.tour = { seen: {}, hide: tr.hide === true };
+    TOUR.forEach((t) => { const x = trSeen[t.v]; if (typeof x === 'number' && isFinite(x) && x > 0) base.settings.tour.seen[t.v] = x; });
     base.settings.backupContact = Object.assign(base.settings.backupContact, s.backupContact || {});
     if (raw.game && Array.isArray(raw.game.medals)) base.game = { medals: raw.game.medals.filter((x) => typeof x === 'string').slice(0, 50), lv: Math.max(1, +raw.game.lv || 1) };
     base.care = Array.isArray(raw.care) ? raw.care.filter((c) => c && c.id && petIds.has(c.petId) && c.date) : [];
@@ -378,7 +399,7 @@
   /* ============================================================
    * ルーティング
    * ============================================================ */
-  const VIEWS = ['home', 'logs', 'interview', 'pets', 'emergency', 'settings', 'reminders', 'nutrition', 'card', 'visits', 'book', 'game', 'plans', 'guide', 'avatar', 'about', 'legal', 'account', 'ai', 'weight'];
+  const VIEWS = ['home', 'logs', 'interview', 'pets', 'emergency', 'settings', 'reminders', 'nutrition', 'card', 'visits', 'book', 'game', 'plans', 'guide', 'avatar', 'about', 'legal', 'account', 'ai', 'weight', 'tour'];
   let currentView = 'home';
   let lastView = '';
   let lastNonEmView = '';
@@ -433,12 +454,19 @@
     });
     document.body.dataset.view = currentView;
     paintFab(currentView);
-    const navView = ['reminders', 'nutrition', 'card', 'visits', 'import', 'book', 'game', 'plans', 'guide', 'avatar', 'about', 'legal', 'account', 'ai', 'weight'].indexOf(currentView) >= 0 ? 'home' : currentView;
+    const navView = ['reminders', 'nutrition', 'card', 'visits', 'import', 'book', 'game', 'plans', 'guide', 'avatar', 'about', 'legal', 'account', 'ai', 'weight', 'tour'].indexOf(currentView) >= 0 ? 'home' : currentView;
     document.querySelectorAll('.bottom-nav [data-nav]').forEach((b) => b.classList.toggle('active', b.dataset.nav === navView));
-    const fn = { home: renderHome, logs: renderLogs, interview: renderInterview, pets: renderPets, emergency: renderEmergency, settings: renderSettings, reminders: renderReminders, nutrition: renderNutrition, view: renderSharedView, card: renderCard, cardview: renderCardView, visits: renderVisits, import: renderImport, book: renderBook, game: renderGame, plans: renderPlans, guide: renderGuide, avatar: renderAvatar, about: renderAbout, legal: renderLegal, account: renderAccount, ai: renderAI, weight: renderWeight }[currentView];
+    const fn = { home: renderHome, logs: renderLogs, interview: renderInterview, pets: renderPets, emergency: renderEmergency, settings: renderSettings, reminders: renderReminders, nutrition: renderNutrition, view: renderSharedView, card: renderCard, cardview: renderCardView, visits: renderVisits, import: renderImport, book: renderBook, game: renderGame, plans: renderPlans, guide: renderGuide, avatar: renderAvatar, about: renderAbout, legal: renderLegal, account: renderAccount, ai: renderAI, weight: renderWeight, tour: renderTour }[currentView];
     if (CALM_VIEWS.indexOf(currentView) >= 0) stopCelebrations();
     else if (currentView !== lastView) { const c = document.getElementById('celebrate'); if (c) c.remove(); document.querySelectorAll('.confetti').forEach((x) => x.remove()); }
-    $app.innerHTML = fn() + (PG && ['settings', 'about', 'legal', 'plans', 'account'].indexOf(currentView) >= 0 ? PG.footerHtml() : '');
+    if (tourArrive && tourArrive !== currentView) tourArrive = null;
+    tourMark(currentView);
+    let body = fn();
+    if (tourArrive === currentView && db.pets.length) {
+      /* 緊急時・問診などの落ち着いた画面では、中身を先に見せて説明は一番下に置く */
+      body = CALM_VIEWS.indexOf(currentView) >= 0 ? body + tourBarHtml(currentView) : tourBarHtml(currentView) + body;
+    }
+    $app.innerHTML = body + (PG && ['settings', 'about', 'legal', 'plans', 'account'].indexOf(currentView) >= 0 ? PG.footerHtml() : '');
     window.scrollTo(0, 0);
     afterRender();
     if (currentView !== lastView && currentView !== 'emergency' && !isRerender) M.enter($app);
@@ -492,6 +520,7 @@
       '<div class="stage-name"><h1>' + esc(pet.name) + '</h1><p class="muted">' +
       esc([pet.breed || sp.label, ageText(pet.birthday)].filter(Boolean).join('・')) + '</p></div></section>';
     html += '<div class="bento">';
+    html += tourTileHtml();
     html += careListHtml(pet);
     html += weightTileHtml(pet);
     html += stickerTileHtml(pet);
@@ -1657,6 +1686,9 @@
       '<li>iPhoneでは、ホーム画面に追加したアプリとSafariでは保存場所が別になります。</li></ul>' +
       '<p class="muted small">最終バックアップ：' + (db.settings.lastBackupAt ? esc(fmtDateTime(toLocalInput(new Date(db.settings.lastBackupAt)))) : 'まだありません') + '</p>' +
       (storageOk ? '' : '<p class="error-text">現在このブラウザでは保存できない状態です。</p>') + '</section>';
+    html += '<section class="card"><h2>' + ic('pin') + ' 使い方（探検ミッション）</h2><p>どの画面を、どんな時に使うかを一覧で見られます。見て回るだけでクリアです。</p>' +
+      '<button type="button" class="btn ghost block" data-nav="tour">探検ミッションを開く</button>' +
+      (db.settings.tour && db.settings.tour.hide ? '<button type="button" class="btn ghost block" data-action="tourShow">ホームに探検ミッションを出す</button>' : '') + '</section>';
 
     if (POST && POST.enabled() && activePet()) {
       const ap = activePet();
@@ -3343,7 +3375,8 @@
     { id: 'visit', icon: 'hospital', name: '受診記録デビュー', how: '受診の記録をつける', ok: () => db.visits.length >= 1 },
     { id: 'care3', icon: 'vaccine', name: '予防の達人', how: 'ワクチン・予防・健診を3回記録する', ok: () => db.care.length >= 3 },
     { id: 'log100', icon: 'book', name: '記録100件', how: '記録を100件つける', ok: () => db.logs.length >= 100 },
-    { id: 'lv5', icon: 'star', name: '記録マスター', how: 'レベル5になる', ok: (g) => levelOf(g.exp).lv >= 5 }
+    { id: 'lv5', icon: 'star', name: '記録マスター', how: 'レベル5になる', ok: (g) => levelOf(g.exp).lv >= 5 },
+    { id: 'tour', icon: 'pin', name: 'ことぽすと博士', how: '探検ミッションで、ぜんぶの画面を見て回る', ok: () => tourState().done }
   ];
   const PET_LINES = ['今日も見ててくれてありがとう！', 'きみの記録、先生にちゃんと伝わるよ', 'いっしょにいられてうれしいな', 'ごはんの時間、楽しみにしてるね', 'そばにいてくれると安心するよ', 'また明日もよろしくね'];
   function petLine(pet) {
@@ -3795,6 +3828,69 @@
   }
 
   /* 飼い方のめやす（v1.10）：動物ごとの基本の環境＋品種ごとの由来・歴史 */
+  /* ============================================================
+   * 探検ミッション（ADR-048）
+   * ============================================================ */
+  function tourState() {
+    const t = db.settings.tour || { seen: {}, hide: false };
+    const seen = TOUR.filter((m) => t.seen && t.seen[m.v]);
+    return { n: seen.length, all: TOUR.length, done: seen.length === TOUR.length, hide: !!t.hide, next: TOUR.find((m) => !(t.seen && t.seen[m.v])) || null };
+  }
+  function tourMark(v) {
+    if (!storageOk || !db.pets.length || !TOUR.some((m) => m.v === v)) return;
+    const t = db.settings.tour;
+    if (t && t.seen && t.seen[v]) return;
+    commit(() => { if (!db.settings.tour) db.settings.tour = { seen: {}, hide: false }; db.settings.tour.seen[v] = Date.now(); });
+  }
+  function tourNextAfter(v) {
+    const t = db.settings.tour || { seen: {} };
+    const i = TOUR.findIndex((m) => m.v === v);
+    const rest = TOUR.slice(i + 1).concat(TOUR.slice(0, Math.max(i, 0)));
+    return rest.find((m) => !t.seen[m.v]) || null;
+  }
+  function tourGoBtn(m, label, cls) {
+    return '<button type="button" class="' + (cls || 'btn primary') + '" data-action="tourGo" data-to="' + m.v + '">' + esc(label) + '</button>';
+  }
+  function tourBarHtml(v) {
+    const m = TOUR.find((x) => x.v === v);
+    if (!m) return '';
+    const st = tourState();
+    const nx = tourNextAfter(v);
+    return '<section class="tour-bar" aria-label="探検ミッション"><p class="tb-step">' + ic('pin') + ' 探検ミッション <b>' + st.n + ' / ' + st.all + '</b></p>' +
+      '<p class="tb-when"><b>こんな時に：</b>' + esc(m.when) + '</p><div class="tb-actions">' +
+      (nx ? tourGoBtn(nx, '次へ：' + nx.name + ' ›', 'btn primary small') : '<button type="button" class="btn primary small" data-nav="home">ぜんぶ見ました！ホームへ</button>') +
+      '<button type="button" class="link small" data-nav="tour">ミッションの一覧</button></div></section>';
+  }
+  function tourTileHtml() {
+    const st = tourState();
+    if (st.hide) return '';
+    const pct = Math.round(st.n / st.all * 100);
+    if (st.done) {
+      return '<section class="tile wide tour-tile done"><h3>' + ic('crown') + ' 探検ミッション クリア！<span class="daily-count">' + st.n + ' / ' + st.all + '</span></h3>' +
+        '<p>ことぽすとの画面を、ぜんぶ見て回りました。困ったときは「ミッションの一覧」から、使う場面を探せます。</p>' +
+        '<div class="tt-actions"><button type="button" class="btn ghost small" data-nav="tour">ミッションの一覧</button><button type="button" class="link small" data-action="tourHide">ホームに出さない</button></div></section>';
+    }
+    return '<section class="tile wide tour-tile"><h3>' + ic('pin') + ' 探検ミッション<span class="daily-count">' + st.n + ' / ' + st.all + '</span></h3>' +
+      '<div class="gb-track"><span style="width:' + pct + '%"></span></div>' +
+      '<p>次は<b>「' + esc(st.next.name) + '」</b><br><span class="muted small">' + esc(st.next.when) + '</span></p>' +
+      '<div class="tt-actions">' + tourGoBtn(st.next, '行ってみる ›', 'btn primary small') + '<button type="button" class="link small" data-nav="tour">ミッションの一覧</button><button type="button" class="link small" data-action="tourHide">ホームに出さない</button></div></section>';
+  }
+  function renderTour() {
+    const st = tourState();
+    const t = db.settings.tour || { seen: {} };
+    let html = '<h1 class="page-title">' + ic('pin', 'h-ic') + ' 探検ミッション</h1>';
+    html += '<section class="card"><p>ことぽすとの画面を、ひとつずつ見て回りましょう。<strong>開いて見るだけでクリア</strong>です。何かを登録しなくても大丈夫。</p>' +
+      '<div class="gb-track big"><span style="width:' + Math.round(st.n / st.all * 100) + '%"></span></div><p class="muted small">' + st.n + ' / ' + st.all + (st.done ? '　ぜんぶクリア！' : '') + '</p></section>';
+    if (!db.pets.length) html += '<p class="muted small">先にペットを登録すると、ミッションを始められます。</p>';
+    html += '<ol class="tour-list">' + TOUR.map((m) => {
+      const ok = !!t.seen[m.v];
+      return '<li class="tour-item' + (ok ? ' done' : '') + '"><span class="ti-ic" aria-hidden="true">' + ic(ok ? 'check' : m.icon) + '</span><span class="ti-txt"><b>' + esc(m.name) + '</b><small>' + esc(m.when) + '</small></span>' +
+        (db.pets.length ? tourGoBtn(m, ok ? 'もう一度' : '見る', 'btn ' + (ok ? 'ghost' : 'primary') + ' small') : '') + (ok ? '<span class="sr-only">（見ました）</span>' : '') + '</li>';
+    }).join('') + '</ol>';
+    html += '<p class="small"><button type="button" class="link small" data-action="' + (st.hide ? 'tourShow' : 'tourHide') + '">' + (st.hide ? 'ホームに探検ミッションを出す' : 'ホームに探検ミッションを出さない') + '</button></p>';
+    return html;
+  }
+
   function renderGuide() {
     const C = window.PAWCARE_CARE;
     const pet = activePet();
@@ -3907,6 +4003,16 @@
    * ============================================================ */
   const actions = {
     closeBanner: () => { $banner.hidden = true; },
+    tourGo: (el) => {
+      const to = el.dataset.to;
+      if (!TOUR.some((m) => m.v === to)) return;
+      if (!$sheet.hidden) closeSheet();
+      if (to === 'interview' && iv && iv.step === STEP_TITLES.length - 1 && iv.savedId) iv = null;
+      tourArrive = to;
+      go(to);
+    },
+    tourHide: () => { if (commit(() => { db.settings.tour.hide = true; })) { rerender(); toast('探検ミッションは「設定」からいつでも開けます'); } },
+    tourShow: () => { if (commit(() => { db.settings.tour.hide = false; })) { rerender(); toast('ホームに探検ミッションを出しました'); } },
     newPet: () => openPetForm({}),
     editPet: (el) => openPetForm(getPet(el.dataset.id)),
     deletePet: (el) => {
