@@ -156,6 +156,7 @@
       if (ctx.daily.perfect) add('今日のお世話、パーフェクト！ ありがとう！');
       else if (ctx.daily.done.length && ctx.daily.left <= 2) add('今日のお世話、あと' + ctx.daily.left + 'つ！ がんばろ〜');
     }
+    if (ctx.tourNext) add('つぎは「' + ctx.tourNext + '」を見に行ってみよ？ 探検ミッションだよ！');
     if (has('food') && !ctx.today.food) add(h < 11 ? 'おはよう！ 朝ごはん、記録してくれる？' : '今日のごはん、記録してくれる？');
     if (has('temp') && !ctx.today.temp && (pet.species === 'reptile' || pet.species === 'insect')) add('今日のおへやの温度、はかってみて？');
     if (has('tank') && ctx.daysSince.tank > 7 && (pet.species === 'fish' || pet.species === 'reptile' || pet.species === 'hamster' || pet.species === 'bird')) add('おそうじ・水換え、そろそろかな？');

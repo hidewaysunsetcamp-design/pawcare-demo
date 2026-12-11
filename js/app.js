@@ -867,7 +867,8 @@
     return window.PAWCARE_AVATAR.lines(pet, {
       calm: calm, hour: new Date().getHours(), quick: quick, today: today, daysSince: daysSince,
       streak: gameStats().streak.current, prepLeft: m ? m[2] - m[1] : 0,
-      due: due ? (due.title || reminderTypeOf(due.type).label) : '', daily: dailyState(pet)
+      due: due ? (due.title || reminderTypeOf(due.type).label) : '', daily: dailyState(pet),
+      tourNext: (() => { const st = tourState(); return !st.hide && st.next ? st.next.name : ''; })()
     });
   }
 

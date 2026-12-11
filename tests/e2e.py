@@ -2000,6 +2000,14 @@ def run_tour(device_name):
         page.reload(); wait_rendered(page)
         t = page.evaluate('JSON.parse(JSON.stringify(window.__PAWCARE__.getDb().settings.tour))')
         check(f'[{tag}] tour おかしな値は捨てる', set(t['seen'].keys()) <= {'weight', 'home'} and t['seen'].get('weight') == 123 and t['hide'] is False, str(t))
+        # うちの子が、次の行き先を一言で教える（ペットを登録したばかりの人）
+        page.evaluate("""() => { localStorage.setItem('pawcare.v1', JSON.stringify({ pets: [{ id: 'p1', name: 'テスト', species: 'dog' }], logs: [], settings: { activePetId: 'p1' } })); }""")
+        page.goto(URL + '#/home'); page.reload(); wait_rendered(page)
+        bub = page.inner_text('#avBubble')
+        check(f'[{tag}] tour うちの子が次のミッションを教える', '記録の一覧' in bub, bub)
+        page.click('.tour-tile [data-action=tourHide]')
+        bub = page.inner_text('#avBubble')
+        check(f'[{tag}] tour ミッションを隠したら、うちの子も言わない', 'ミッション' not in bub and '探検' not in bub, bub)
         js_err = [e for e in errors if 'Failed to load resource' not in e]
         check(f'[{tag}] tour JavaScriptエラーなし', not js_err, '; '.join(js_err[:5]))
         ctx.close(); browser.close()
