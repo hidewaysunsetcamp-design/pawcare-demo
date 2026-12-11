@@ -163,6 +163,7 @@ window.PAWCARE_DATA = (function () {
     { id: 'walk', label: '散歩', emoji: '🦮', color: '#1F5C46' },
     { id: 'medicine', label: '服薬', emoji: '💊', color: '#D1588A' },
     { id: 'weight', label: '体重', emoji: '⚖️', color: '#4A6FB5' },
+    { id: 'bodytemp', label: '体温', emoji: '🌡️', color: '#B8506A' },
     { id: 'ingest', label: '誤食の疑い', emoji: '⚠️', color: '#B3371F' },
     { id: 'groom', label: 'ブラッシング', emoji: '🧼', color: '#B5793F' },
     { id: 'shed', label: '脱皮', emoji: '✨', color: '#8A6FC4' },
