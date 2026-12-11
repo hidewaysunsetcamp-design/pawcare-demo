@@ -70,7 +70,10 @@
     dog: [168, 46, 1.35], cat: [132, 52, 1.2], rabbit: [152, 106, 1.05], hamster: [160, 36, 1.35], bird: [128, 30, 1.2],
     reptile: [228, 126, .95], fish: [126, 106, 1.05], squirrel: [112, 94, 1.05], insect: [160, 82, 1.2], other: [156, 78, 1.3]
   };
-  function headOf(pet) { var lk = look(pet); return (lk && lk.head) || HEAD[spOf(pet)]; }
+  /* v2.5：うちの子の写真（端末の中にだけある）。あれば丸い写真を絵のかわりに使う */
+  function photoUrl(pet) { var P = window.PAWCARE_PHOTOS; return pet && pet.photoId && P ? P.urlSync(pet.photoId) : ''; }
+  var PHOTO_HEAD = [160, 34, 1.05];
+  function headOf(pet) { if (photoUrl(pet)) return PHOTO_HEAD; var lk = look(pet); return (lk && lk.head) || HEAD[spOf(pet)]; }
   var COLORS = [
     { id: 'red', label: 'あか', hex: '#E8705F' }, { id: 'pink', label: 'ピンク', hex: '#F5A6BC' }, { id: 'blue', label: 'あお', hex: '#6FAEDB' },
     { id: 'green', label: 'みどり', hex: '#7CC47A' }, { id: 'yellow', label: 'きいろ', hex: '#F2CF4A' }, { id: 'purple', label: 'むらさき', hex: '#A98FDB' }
@@ -106,7 +109,7 @@
   /* 頭の上のアクセサリー（320×320のSVG。絵の上に重ねる） */
   function accSvg(pet) {
     var s = settings(pet), lk = look(pet);
-    if (s.acc === 'none' || lk.acc) return '';
+    if (s.acc === 'none' || (lk.acc && !photoUrl(pet))) return '';
     var h = headOf(pet), c = find(COLORS, s.accColor).hex, dk = shade(c, -0.3);
     var g;
     if (s.acc === 'ribbon') g = '<path d="M0 0 l-26 -16 v32 z M0 0 l26 -16 v32 z" fill="' + c + '" ' + SW + '/><circle r="8" fill="' + dk + '" ' + SW + '/>';
@@ -114,13 +117,13 @@
     else g = '<path d="M-30 6 L-26 -28 L-12 -10 L0 -36 L12 -10 L26 -28 L30 6 Z" fill="#F7D95C" ' + SW + '/><circle cy="-4" r="6" fill="' + c + '"/>';
     return '<g class="av-acc" transform="translate(' + h[0] + ' ' + (h[1] + 2) + ') scale(' + h[2] + ')">' + g + '</g>';
   }
-  function imgUrl(pet) { return 'img/avatars/' + look(pet).file + '.webp'; }
+  function imgUrl(pet) { return photoUrl(pet) || 'img/avatars/' + look(pet).file + '.webp'; }
 
   /* アバターのHTML。opts.static=true で動きなし */
   function html(pet, opts) {
     opts = opts || {};
     var size = opts.size || 140, sp = spOf(pet);
-    return '<span class="av av-' + sp + (opts.static ? '' : ' av-live') + '" style="width:' + size + 'px;height:' + size + 'px" role="img" aria-label="' + (opts.label || 'うちの子のアバター').replace(/[<>"&]/g, '') + '">' +
+    return '<span class="av av-' + sp + (photoUrl(pet) ? ' av-photo' : '') + (opts.static ? '' : ' av-live') + '" style="width:' + size + 'px;height:' + size + 'px" role="img" aria-label="' + (opts.label || 'うちの子のアバター').replace(/[<>"&]/g, '') + '">' +
       '<span class="av-shadow" aria-hidden="true"></span><span class="av-body"><img src="' + imgUrl(pet) + '" alt="" width="' + size + '" height="' + size + '" draggable="false">' +
       '<svg class="av-over" viewBox="0 0 320 320" aria-hidden="true">' + accSvg(pet) + '</svg></span></span>';
   }
@@ -129,7 +132,14 @@
     var load = function (src) { return new Promise(function (ok, ng) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = ng; i.src = src; }); };
     var over = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" width="' + size + '" height="' + size + '">' + accSvg(pet) + '</svg>';
     return Promise.all([load(imgUrl(pet)), load('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(over))]).then(function (im) {
-      ctx.drawImage(im[0], x, y, size, size); ctx.drawImage(im[1], x, y, size, size);
+      if (photoUrl(pet)) {
+        /* 写真は丸く切り抜いて、白いふちをつける（ホームの見た目と同じ） */
+        var r = size * 0.44, cx = x + size / 2, cy = y + size * 0.54;
+        ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
+        ctx.drawImage(im[0], cx - r, cy - r, r * 2, r * 2); ctx.restore();
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.lineWidth = size * 0.025; ctx.strokeStyle = '#fff'; ctx.stroke();
+      } else ctx.drawImage(im[0], x, y, size, size);
+      ctx.drawImage(im[1], x, y, size, size);
     });
   }
   var FILES = []; Object.keys(LOOKS).forEach(function (k) { LOOKS[k].forEach(function (l) { FILES.push('img/avatars/' + l.file + '.webp'); }); });
@@ -162,5 +172,5 @@
   }
   var TAP = ['えへへ、くすぐったい！', 'だいすき！', 'もっとあそぼ！', 'うれしいな〜', 'ずっといっしょだよ'];
 
-  window.PAWCARE_AVATAR = { LOOKS: LOOKS, COLORS: COLORS, ACCS: ACCS, BG: BG, settings: settings, look: look, imgUrl: imgUrl, html: html, draw: draw, FILES: FILES, lines: lines, TAP: TAP, find: find };
+  window.PAWCARE_AVATAR = { LOOKS: LOOKS, COLORS: COLORS, ACCS: ACCS, BG: BG, settings: settings, look: look, imgUrl: imgUrl, photoUrl: photoUrl, html: html, draw: draw, FILES: FILES, lines: lines, TAP: TAP, find: find };
 })();

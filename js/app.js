@@ -11,7 +11,7 @@
   function catIcon(cat) { return I ? I.forCat(cat) : ''; }
   /* 絵文字のかわりに使う単色アイコン（v1.26） */
   function ic(name, cls) { return I ? I.svg(name, cls) : ''; }
-  const APP_VERSION = '2.5.0';
+  const APP_VERSION = '2.5.1';
   const RESEARCH_TERMS_V = 1; // 研究・開発への協力の説明文の版。文を変えたら上げる（同意はやり直し）
   const STORAGE_KEY = 'pawcare.v1';
   const MS_ICONS = ['star', 'groom', 'paw', 'home', 'cake', 'sprout', 'car'];
@@ -1005,7 +1005,7 @@
       const old = pet.photoId;
       if (!commit(() => { pet.photoId = id; })) { PH.remove([id]); return; }
       if (old) PH.remove([old]);
-      toast('写真をアイコンにしました');
+      toast('写真をうちの子のすがたにしました');
       rerender();
     }).catch((e) => toast((e && e.message) || '写真を保存できませんでした。'));
   }
@@ -3755,16 +3755,16 @@
     return '<h1 class="page-title">' + ic('palette', 'h-ic') + ' きせかえ</h1>' +
       '<section class="stage small" style="--bg-a:' + bg.a + ';--bg-b:' + bg.b + '"><div class="av-btn">' + A.html(pet, { size: 160, label: pet.name + 'のアバター' }) + '</div><div class="stage-name"><h1>' + esc(pet.name) + '</h1></div></section>' +
       '<section class="card avatar-edit">' +
-      (A.LOOKS[pet.species] && A.LOOKS[pet.species].length > 1 ? '<h2>すがた</h2>' + lookSw(pet, A, s) : '') +
-      (A.look(pet).acc ? '<p class="small muted">このすがたは、はじめから小物をつけています。</p>' : '<h2>アクセサリー</h2>' + sw('acc', A.ACCS) +
+      (!A.photoUrl(pet) && A.LOOKS[pet.species] && A.LOOKS[pet.species].length > 1 ? '<h2>すがた</h2>' + lookSw(pet, A, s) : '') +
+      (A.look(pet).acc && !A.photoUrl(pet) ? '<p class="small muted">このすがたは、はじめから小物をつけています。</p>' : '<h2>アクセサリー</h2>' + sw('acc', A.ACCS) +
       (s.acc !== 'none' ? '<h2>' + (s.acc === 'crown' ? '宝石の色' : 'アクセサリーの色') + '</h2>' + sw('accColor', A.COLORS, true) : '')) +
       '<h2>はいけい</h2>' + sw('bg', A.BG) + '</section>' +
       '<section class="card avatar-photo"><h2>アイコンの写真</h2>' +
       (pet.photoId && PH && PH.urlSync(pet.photoId)
-        ? '<div class="av-photo-row"><img class="av-photo" src="' + esc(PH.urlSync(pet.photoId)) + '" alt="' + esc(pet.name) + 'の写真"><p class="small">一覧やペットの切りかえで、この写真が' + esc(pet.name) + 'のアイコンになります。</p></div>' +
+        ? '<div class="av-photo-row"><img class="av-photo" src="' + esc(PH.urlSync(pet.photoId)) + '" alt="' + esc(pet.name) + 'の写真"><p class="small">ホームやペットの一覧で、この写真が' + esc(pet.name) + 'のすがたになります。</p></div>' +
           '<label class="btn ghost block file-btn">写真を変える<input type="file" accept="image/*" data-avatar-input class="sr-only"></label>' +
           '<button type="button" class="btn ghost block" data-action="clearPetPhoto">イラストに戻す</button>'
-        : '<p class="small">うちの子の写真を、一覧やペットの切りかえのアイコンにできます。ホームで動くイラストはそのままです。</p>' +
+        : '<p class="small">うちの子の写真を、ホームで動くすがたや一覧のアイコンにできます。写真の上にもアクセサリーをのせられます。</p>' +
           '<label class="btn ghost block file-btn">' + ic('camera') + ' 写真をえらぶ<input type="file" accept="image/*" data-avatar-input class="sr-only"></label>') +
       '<p class="muted small">写真はこの端末の中にだけ保存されます。共有のQRやバックアップには入りません。</p></section>' +
       '<button type="button" class="btn primary block" data-nav="home">できた！</button>' +
