@@ -1846,6 +1846,93 @@ def run_post(device_name):
         browser.close()
 
 
+def idb_count(page):
+    return page.evaluate("""() => new Promise((res) => { const r = indexedDB.open('pawcare-photos', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('p', { keyPath: 'id' });
+      r.onsuccess = () => { const t = r.result.transaction('p', 'readonly').objectStore('p').count(); t.onsuccess = () => { res(t.result); r.result.close(); }; };
+      r.onerror = () => res(-1); })""")
+
+
+def run_photo(device_name):
+    """写真つきの記録・写真のアイコン（v2.5）。写真は端末の中（IndexedDB）だけに置く"""
+    fx = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', 'photo.jpg')
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'), args=['--no-sandbox'])
+        dev = dict(p.devices[device_name]); dev.pop('default_browser_type', None)
+        tag = device_name.split()[0]
+        ctx = browser.new_context(**dev, locale='ja-JP', timezone_id='Asia/Tokyo', service_workers='block')
+        page = ctx.new_page(); errors = []; attach_errors(page, errors, 'photo')
+        page.goto(URL + '#/demo'); wait_rendered(page)
+        page.evaluate('location.hash = "#/logs"'); page.wait_for_function("document.body.dataset.view === 'logs'")
+        page.click('.log-item >> nth=0'); page.wait_for_selector('#sheet:not([hidden]) form[data-form=log]')
+        check(f'[{tag}] photo 記録の編集に「写真を追加」がある', page.locator('#sheet input[data-photo-input]').count() == 1)
+        for i in range(3):
+            page.set_input_files('#sheet input[data-photo-input]', fx)
+            page.wait_for_function('n => document.querySelectorAll("#sheet .pthumb img[src^=\'blob:\']").length === n', arg=i + 1)
+        check(f'[{tag}] photo 写真は3枚まで（4枚目の追加は出ない）', page.locator('#sheet .photo-add').count() == 0)
+        page.click('#sheet [data-action=removeLogPhoto] >> nth=0')
+        page.wait_for_function('() => document.querySelectorAll("#sheet .pthumb").length === 2')
+        page.click('#sheet .pthumb button[data-action=viewPhoto] >> nth=0')
+        page.wait_for_selector('.photo-viewer img[src^="blob:"]')
+        check(f'[{tag}] photo 写真をタップすると大きく見られる', page.locator('.photo-viewer').is_visible())
+        page.click('.photo-viewer [data-action=closePhoto]')
+        check(f'[{tag}] photo 大きな写真を閉じられる', page.locator('.photo-viewer').count() == 0)
+        lid = page.locator('#sheet form[data-form=log] input[name=id]').input_value()
+        page.click('#sheet form[data-form=log] button[type=submit]')
+        page.wait_for_selector('#sheet', state='hidden')
+        log = [l for l in get_db(page)['logs'] if l['id'] == lid][0]
+        check(f'[{tag}] photo 記録には写真の番号だけを持つ（2枚）', len(log.get('photos') or []) == 2 and all(re.match(r'^ph_[a-z0-9]{8,24}$', x) for x in log['photos']), str(log.get('photos')))
+        page.wait_for_function('() => document.querySelectorAll(".log-photos img[src^=\'blob:\']").length >= 1')
+        check(f'[{tag}] photo 一覧に小さな写真が出る', page.locator('.log-photos img').count() >= 2)
+        page.wait_for_timeout(300)
+        check(f'[{tag}] photo 外した写真は端末から消える（残りは2枚）', idb_count(page) == 2, str(idb_count(page)))
+        page.reload(); wait_rendered(page)
+        page.wait_for_function('() => document.querySelectorAll(".log-photos img[src^=\'blob:\']").length >= 2')
+        check(f'[{tag}] photo 開き直しても写真が残る', True)
+        check(f'[{tag}] photo 写真は共有用のデータに入らない', 'blob:' not in json.dumps(get_db(page)))
+        page.click(f'.log-item[data-id="{lid}"]'); page.wait_for_selector('#sheet:not([hidden]) form[data-form=log]')
+        page.click('#sheet [data-action=deleteLog]')
+        page.wait_for_selector('#sheet', state='hidden'); page.wait_for_timeout(400)
+        check(f'[{tag}] photo 記録を削除すると写真も消える', idb_count(page) == 0, str(idb_count(page)))
+        # スワイプ削除は「元に戻す」があるので、戻したら写真も戻る
+        page.click('.log-item >> nth=0'); page.wait_for_selector('#sheet:not([hidden]) form[data-form=log]')
+        page.set_input_files('#sheet input[data-photo-input]', fx)
+        page.wait_for_selector('#sheet .pthumb img[src^="blob:"]')
+        lid2 = page.locator('#sheet form[data-form=log] input[name=id]').input_value()
+        page.click('#sheet form[data-form=log] button[type=submit]'); page.wait_for_selector('#sheet', state='hidden')
+        page.evaluate("id => document.querySelector('.swipe-del[data-id=\"' + id + '\"]').click()", lid2)
+        page.click('#toast button >> text=元に戻す')
+        page.wait_for_function('() => document.querySelectorAll(".log-photos img[src^=\'blob:\']").length >= 1')
+        check(f'[{tag}] photo 削除を元に戻すと写真も戻る', idb_count(page) == 1, str(idb_count(page)))
+        # 設定に、写真はバックアップに入らないことを書く
+        page.evaluate('location.hash = "#/settings"'); page.wait_for_function("document.body.dataset.view === 'settings'")
+        check(f'[{tag}] photo 設定に「写真はバックアップに含まれません」', '写真はバックアップに含まれません' in page.inner_text('#app'))
+        # 写真をアイコンにする
+        page.evaluate('location.hash = "#/avatar"'); page.wait_for_function("document.body.dataset.view === 'avatar'")
+        page.set_input_files('input[data-avatar-input]', fx)
+        page.wait_for_function("() => { const d = window.__PAWCARE__.getDb(); const p = d.pets.find((x) => x.id === d.settings.activePetId); return p && /^ph_/.test(p.photoId || ''); }")
+        page.evaluate('location.hash = "#/pets"'); page.wait_for_function("document.body.dataset.view === 'pets'")
+        check(f'[{tag}] photo うちの子の写真がアイコンになる', page.locator('.pet-avatar img[src^="blob:"]').count() >= 1)
+        page.reload(); wait_rendered(page)
+        page.wait_for_function('() => document.querySelectorAll(".pet-avatar img[src^=\'blob:\']").length >= 1')
+        check(f'[{tag}] photo 開き直してもアイコンの写真が残る', True)
+        page.evaluate('location.hash = "#/avatar"'); page.wait_for_function("document.body.dataset.view === 'avatar'")
+        page.click('[data-action=clearPetPhoto]')
+        page.wait_for_function("() => { const d = window.__PAWCARE__.getDb(); const p = d.pets.find((x) => x.id === d.settings.activePetId); return p && !p.photoId; }")
+        page.wait_for_timeout(300)
+        check(f'[{tag}] photo イラストに戻すと写真も消える', idb_count(page) == 1, str(idb_count(page)))
+        # 保存データの写真の番号も「外から来た値」として確かめる
+        page.evaluate("""() => { const k = 'pawcare.v1'; const d = JSON.parse(localStorage.getItem(k)); d.logs[0].photos = ['../x', 'ph_aaaaaaaa', 'ph_bbbbbbbb', 'ph_cccccccc', 'ph_dddddddd', 5]; d.pets[0].photoId = '"><img>'; localStorage.setItem(k, JSON.stringify(d)); }""")
+        page.reload(); wait_rendered(page)
+        d = page.evaluate('JSON.parse(JSON.stringify(window.__PAWCARE__.getDb()))')  # 読み込んだあとアプリが使う形
+        check(f'[{tag}] photo おかしな写真の番号は捨てて、3つまでにする', d['logs'][0].get('photos') == ['ph_aaaaaaaa', 'ph_bbbbbbbb', 'ph_cccccccc'], str(d['logs'][0].get('photos')))
+        check(f'[{tag}] photo おかしなアイコンの番号は捨てる', 'photoId' not in d['pets'][0])
+        check(f'[{tag}] photo 見つからない写真は出さない（壊れた画像を見せない）', page.evaluate("() => [...document.querySelectorAll('img[data-photo]')].every((i) => i.hidden || i.src.startsWith('blob:'))"))
+        js_err = [e for e in errors if 'Failed to load resource' not in e]
+        check(f'[{tag}] photo JavaScriptエラーなし', not js_err, '; '.join(js_err[:5]))
+        ctx.close(); browser.close()
+
+
 ONLY = os.environ.get('E2E_ONLY', '')  # 例：E2E_ONLY=v2 で v2 のテストだけ
 for d in ['iPhone 13', 'Pixel 7']:
     if ONLY in ('', 'v1'):
@@ -1855,6 +1942,8 @@ for d in ['iPhone 13', 'Pixel 7']:
         run_v2(d)
     if ONLY in ('', 'post'):
         run_post(d)
+    if ONLY in ('', 'photo'):
+        run_photo(d)
 
 fails = [r for r in results if not r[1]]
 print(f'\n合計 {len(results)} 件 / 成功 {len(results) - len(fails)} / 失敗 {len(fails)}')

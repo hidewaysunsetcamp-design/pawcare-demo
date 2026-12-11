@@ -1291,3 +1291,24 @@ html:not([data-theme=light]) .header-emergency { background: #B3371F; color: #FF
 .quick-grid { grid-template-columns: repeat(3, 1fr) !important; gap: 8px; }
 .quick-btn { border-radius: 16px; padding: 10px 4px 8px; }
 .today-head h2 { color: var(--text); }
+
+/* 写真（v2.5）：記録の写真と、うちの子の写真のアイコン。写真には絵の色の処理をかけない */
+img[src^="blob:"] { filter: none !important; mix-blend-mode: normal !important; }
+.chip-av img[src^="blob:"], .sp-av img[src^="blob:"], .pet-avatar img[src^="blob:"], .pc-av[src^="blob:"], .chip > img[src^="blob:"] { object-fit: cover; border-radius: 50%; }
+.photo-field { margin: 4px 0 12px; }
+.photo-label { display: block; font-weight: 700; margin-bottom: 6px; }
+.photo-thumbs { display: flex; flex-wrap: wrap; gap: 8px; }
+.pthumb { position: relative; width: 76px; height: 76px; }
+.pthumb > button[data-action=viewPhoto] { width: 100%; height: 100%; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: var(--line, #ddd); }
+.pthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pthumb.missing { display: none; }
+.pthumb-x { position: absolute; top: -8px; right: -8px; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--bg, #fff); background: #3D3436; color: #fff; font-weight: 700; line-height: 1; padding: 0; }
+.photo-add { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 76px; height: 76px; border: 2px dashed var(--line, #ccc); border-radius: 12px; font-size: .75rem; font-weight: 700; cursor: pointer; text-align: center; }
+.photo-add:focus-within { outline: 3px solid var(--accent, #1F5C46); outline-offset: 2px; }
+.log-photos { display: flex; gap: 4px; margin-top: 4px; }
+.log-photos img { width: 40px; height: 40px; object-fit: cover; border-radius: 8px; }
+.photo-viewer { position: fixed; inset: 0; z-index: 1000; background: rgba(0, 0, 0, .88); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; }
+.photo-viewer img { max-width: 100%; max-height: 78vh; border-radius: 12px; object-fit: contain; }
+.photo-viewer .btn { background: #fff; color: #3D3436; min-width: 140px; }
+.av-photo-row { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+.av-photo { width: 84px; height: 84px; border-radius: 50%; object-fit: cover; flex: none; }

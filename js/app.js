@@ -6,10 +6,12 @@
   const T = window.PAWCARE_TRIAGE;
   const PG = window.PAWCARE_PAGES;
   const I = window.PAWCARE_ICONS;
+  const PH = window.PAWCARE_PHOTOS;
+  let pendingPhotos = []; /* 開いている入力欄で選んだ、まだ保存していない写真 */
   function catIcon(cat) { return I ? I.forCat(cat) : ''; }
   /* 絵文字のかわりに使う単色アイコン（v1.26） */
   function ic(name, cls) { return I ? I.svg(name, cls) : ''; }
-  const APP_VERSION = '2.4.0';
+  const APP_VERSION = '2.5.0';
   const RESEARCH_TERMS_V = 1; // 研究・開発への協力の説明文の版。文を変えたら上げる（同意はやり直し）
   const STORAGE_KEY = 'pawcare.v1';
   const MS_ICONS = ['star', 'groom', 'paw', 'home', 'cake', 'sprout', 'car'];
@@ -108,6 +110,12 @@
     base.pets = Array.isArray(raw.pets) ? raw.pets.filter((p) => p && p.id && p.name) : [];
     const petIds = new Set(base.pets.map((p) => p.id));
     base.logs = Array.isArray(raw.logs) ? raw.logs.filter((l) => l && l.id && petIds.has(l.petId) && l.datetime) : [];
+    /* 写真（v2.5）：番号だけを持つ。決まった形の番号だけ、3つまで */
+    base.logs.forEach((l) => {
+      const ph = Array.isArray(l.photos) ? l.photos.filter((x) => PH && PH.isId(x)).slice(0, PH ? PH.MAX_PER_LOG : 0) : [];
+      if (ph.length) l.photos = ph; else delete l.photos;
+    });
+    base.pets.forEach((pp) => { if (!(PH && PH.isId(pp.photoId))) delete pp.photoId; });
     base.memos = Array.isArray(raw.memos) ? raw.memos.filter((m) => m && m.id && m.text) : [];
     base.foods = Array.isArray(raw.foods) ? raw.foods.filter((f) => f && f.id && petIds.has(f.petId) && f.name) : [];
     base.reminders = Array.isArray(raw.reminders) ? raw.reminders.filter((r) => r && r.id && petIds.has(r.petId) && r.dueAt) : [];
@@ -302,9 +310,12 @@
     $sheetBody.innerHTML = html;
     $sheet.hidden = false;
     document.body.classList.add('no-scroll');
+    if (PH) PH.hydrate($sheetBody);
     if (onReady) onReady($sheetBody);
   }
   function closeSheet() {
+    closePhotoViewer();
+    if (pendingPhotos.length) { pendingPhotos = []; sweepPhotos(); }
     $sheet.hidden = true;
     $sheetBody.innerHTML = '';
     document.body.classList.remove('no-scroll');
@@ -312,6 +323,9 @@
 
   /* その子の絵のURL（線画に差し替えていない動物はこれまでの絵） */
   function avatarUrlOf(p) {
+    /* v2.5：うちの子の写真をアイコンにしているときは、その写真（端末の中にだけある） */
+    const pu = p && p.photoId && PH ? PH.urlSync(p.photoId) : '';
+    if (pu) return pu;
     const A2 = window.PAWCARE_AVATAR;
     return A2 && A2.imgUrl ? A2.imgUrl(p) : 'img/avatars/other.webp';
   }
@@ -329,6 +343,7 @@
     if (l.category === 'weight' && l.value) detail += '<span class="log-value">' + esc(l.value) + ' kg</span>';
     if (l.ingest && ingestSummary(l)) detail += '<span class="log-memo">' + esc(ingestSummary(l)) + '</span>';
     if (l.memo) detail += '<span class="log-memo">' + esc(l.memo) + '</span>';
+    if (l.photos && l.photos.length) detail += '<span class="log-photos" aria-label="写真' + l.photos.length + '枚">' + l.photos.map((id) => '<img data-photo="' + esc(id) + '" alt="">').join('') + '</span>';
     return '<li' + (swipe ? ' class="swipe-row"' : '') + '>' + (swipe ? '<button type="button" class="swipe-del" data-action="swipeDeleteLog" data-id="' + esc(l.id) + '" tabindex="-1">削除</button>' : '') + '<button type="button" class="log-item" data-action="editLog" data-id="' + esc(l.id) + '">' +
       '<span class="log-time">' + esc(l.datetime.slice(11, 16)) + '</span>' +
       '<span class="log-dot" style="--c:' + c.color + '" aria-hidden="true">' + catIcon(c.id) + '</span>' +
@@ -385,6 +400,7 @@
   let dockObserver = null;
   function afterRender() {
     if (dockObserver) { dockObserver.disconnect(); dockObserver = null; }
+    if (PH) PH.hydrate($app);
     if (currentView === 'emergency') { setupEmergency(); return; }
     if (currentView === 'weight') setupWeight();
     if (currentView === 'plans') setupPlans();
@@ -915,15 +931,88 @@
     html += '<label>日時<input type="datetime-local" name="datetime" required value="' + esc(log.datetime) + '"></label>';
     html += '<label class="weight-field"' + (log.category === 'weight' ? '' : ' hidden') + '>体重（kg）<input type="number" name="value" inputmode="decimal" step="0.001" min="0" max="200" value="' + esc(log.value || '') + '"></label>';
     html += '<label>メモ<textarea name="memo" rows="3" maxlength="1000" placeholder="例：半分残した／黄色い液体を少量">' + esc(log.memo || '') + '</textarea></label>';
+    html += '<div class="photo-field">' + photoFieldInner(log.photos || []) + '</div>';
     html += '<p class="form-error" hidden></p>';
     html += '<div class="form-actions"><button type="submit" class="btn primary block">' + (isNew ? '記録する' : '変更を保存') + '</button>';
     if (!isNew) html += '<button type="button" class="btn danger-ghost block" data-action="deleteLog" data-id="' + esc(log.id) + '">この記録を削除</button>';
     html += '</div></form>';
     return html;
   }
+  /* 記録の写真の欄（v2.5）。写真は端末の中にだけ置き、記録には番号だけを持たせる */
+  function photoFieldInner(ids) {
+    ids = (ids || []).filter((x) => PH && PH.isId(x)).slice(0, PH ? PH.MAX_PER_LOG : 0);
+    let h = '<input type="hidden" name="photos" value="' + esc(ids.join(',')) + '"><span class="photo-label">写真（' + (PH ? PH.MAX_PER_LOG : 0) + '枚まで）</span><div class="photo-thumbs">';
+    ids.forEach((id) => {
+      h += '<span class="pthumb"><button type="button" data-action="viewPhoto" data-photo-id="' + esc(id) + '" aria-label="写真を大きく見る"><img data-photo="' + esc(id) + '" alt="記録の写真"></button>' +
+        '<button type="button" class="pthumb-x" data-action="removeLogPhoto" data-photo-id="' + esc(id) + '" aria-label="この写真を外す">×</button></span>';
+    });
+    if (PH && ids.length < PH.MAX_PER_LOG) h += '<label class="photo-add">' + ic('camera') + '<span>写真を追加</span><input type="file" accept="image/*" data-photo-input class="sr-only"></label>';
+    h += '</div><p class="muted small">写真はこの端末の中にだけ保存されます。共有のQRやバックアップには入りません。</p>';
+    return h;
+  }
+  function photoIdsIn(form) {
+    const i = form && form.querySelector('input[name=photos]');
+    return i && i.value ? i.value.split(',').filter((x) => PH && PH.isId(x)) : [];
+  }
+  function setPhotoField(form, ids) {
+    const box = form.querySelector('.photo-field');
+    if (!box) return;
+    pendingPhotos = ids.slice();
+    box.innerHTML = photoFieldInner(ids);
+    PH.hydrate(box);
+  }
+  /* どこかで使っている写真の番号（開いている入力欄のものも含む） */
+  function usedPhotoIds() {
+    const out = pendingPhotos.slice();
+    db.logs.forEach((l) => { (l.photos || []).forEach((x) => out.push(x)); });
+    db.pets.forEach((p) => { if (p.photoId) out.push(p.photoId); });
+    return out;
+  }
+  let sweepTimer = null;
+  function sweepPhotos(delay) {
+    if (!PH) return;
+    clearTimeout(sweepTimer);
+    sweepTimer = setTimeout(() => { PH.sweep(usedPhotoIds()); }, delay || 0);
+  }
+  function addLogPhoto(input) {
+    const form = input.closest('form'), file = input.files && input.files[0];
+    if (!form || !file || !PH) return;
+    const ids = photoIdsIn(form);
+    if (ids.length >= PH.MAX_PER_LOG) return;
+    const err = form.querySelector('.form-error');
+    PH.add(file).then((id) => { pendingPhotos.push(id); setPhotoField(form, ids.concat([id])); })
+      .catch((e) => showFormError(err, (e && e.message) || '写真を保存できませんでした。'));
+  }
+  function showPhoto(id) {
+    if (!PH) return;
+    PH.url(id).then((u) => {
+      if (!u) return;
+      closePhotoViewer();
+      const v = document.createElement('div');
+      v.className = 'photo-viewer'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-label', '写真');
+      v.innerHTML = '<img alt="記録の写真"><button type="button" class="btn ghost" data-action="closePhoto">閉じる</button>';
+      v.querySelector('img').src = u;
+      v.addEventListener('click', (e) => { if (e.target === v || e.target.tagName === 'IMG') closePhotoViewer(); });
+      document.body.appendChild(v);
+      v.querySelector('button').focus();
+    });
+  }
+  function closePhotoViewer() { document.querySelectorAll('.photo-viewer').forEach((x) => x.remove()); }
+  function setPetPhoto(input) {
+    const pet = activePet(), file = input.files && input.files[0];
+    if (!pet || !file || !PH) return;
+    PH.add(file, { max: 400, square: true }).then((id) => {
+      const old = pet.photoId;
+      if (!commit(() => { pet.photoId = id; })) { PH.remove([id]); return; }
+      if (old) PH.remove([old]);
+      toast('写真をアイコンにしました');
+      rerender();
+    }).catch((e) => toast((e && e.message) || '写真を保存できませんでした。'));
+  }
   function openLogForm(preset) {
     const pet = activePet();
     const log = Object.assign({ petId: pet ? pet.id : '', category: 'food', datetime: nowLocal(), memo: '', value: '' }, preset || {});
+    pendingPhotos = (log.photos || []).slice();
     openSheet(log.id ? '記録を編集' : '記録を追加', logFormHtml(log));
   }
   function saveLogForm(form) {
@@ -936,6 +1025,7 @@
       memo: String(f.get('memo') || '').trim(),
       value: ''
     };
+    const photos = photoIdsIn(form).slice(0, PH ? PH.MAX_PER_LOG : 0);
     const err = form.querySelector('.form-error');
     if (!getPet(data.petId)) return showFormError(err, 'ペットを選んでください。');
     if (!data.category) return showFormError(err, 'カテゴリを選んでください。');
@@ -948,9 +1038,9 @@
     const ok = commit(() => {
       if (id) {
         const l = db.logs.find((x) => x.id === id);
-        if (l) Object.assign(l, data, { updatedAt: new Date().toISOString() });
+        if (l) { Object.assign(l, data, { updatedAt: new Date().toISOString() }); if (photos.length) l.photos = photos; else delete l.photos; }
       } else {
-        db.logs.push(Object.assign({ id: uid(), createdAt: new Date().toISOString() }, data));
+        db.logs.push(Object.assign({ id: uid(), createdAt: new Date().toISOString() }, data, photos.length ? { photos: photos } : {}));
       }
       if (data.category === 'weight') {
         /* 体重記録が最新ならプロフィールの体重も更新 */
@@ -960,7 +1050,9 @@
       }
     });
     if (!ok) return;
+    pendingPhotos = [];
     closeSheet();
+    sweepPhotos();
     toast(id ? '記録を更新しました' : '記録しました');
     rerender();
   }
@@ -1561,6 +1653,7 @@
       '<li>他のスマホやパソコンとは<strong>自動で同期されません</strong>。</li>' +
       (POST && POST.enabled() ? '<li>病院からのお手紙を受け取ることは同期ではありません。届くのは先生が送ったお手紙だけで、あなたの記録が病院に送られることはありません。</li>' : '') +
       '<li>ブラウザの履歴・サイトデータを消去すると記録も消えます。</li>' +
+      '<li>写真はバックアップに含まれません（記録の文字と数字だけが入ります）。機種を変えるときは、写真はスマホのアルバムなどに残しておいてください。</li>' +
       '<li>iPhoneでは、ホーム画面に追加したアプリとSafariでは保存場所が別になります。</li></ul>' +
       '<p class="muted small">最終バックアップ：' + (db.settings.lastBackupAt ? esc(fmtDateTime(toLocalInput(new Date(db.settings.lastBackupAt)))) : 'まだありません') + '</p>' +
       (storageOk ? '' : '<p class="error-text">現在このブラウザでは保存できない状態です。</p>') + '</section>';
@@ -3666,6 +3759,14 @@
       (A.look(pet).acc ? '<p class="small muted">このすがたは、はじめから小物をつけています。</p>' : '<h2>アクセサリー</h2>' + sw('acc', A.ACCS) +
       (s.acc !== 'none' ? '<h2>' + (s.acc === 'crown' ? '宝石の色' : 'アクセサリーの色') + '</h2>' + sw('accColor', A.COLORS, true) : '')) +
       '<h2>はいけい</h2>' + sw('bg', A.BG) + '</section>' +
+      '<section class="card avatar-photo"><h2>アイコンの写真</h2>' +
+      (pet.photoId && PH && PH.urlSync(pet.photoId)
+        ? '<div class="av-photo-row"><img class="av-photo" src="' + esc(PH.urlSync(pet.photoId)) + '" alt="' + esc(pet.name) + 'の写真"><p class="small">一覧やペットの切りかえで、この写真が' + esc(pet.name) + 'のアイコンになります。</p></div>' +
+          '<label class="btn ghost block file-btn">写真を変える<input type="file" accept="image/*" data-avatar-input class="sr-only"></label>' +
+          '<button type="button" class="btn ghost block" data-action="clearPetPhoto">イラストに戻す</button>'
+        : '<p class="small">うちの子の写真を、一覧やペットの切りかえのアイコンにできます。ホームで動くイラストはそのままです。</p>' +
+          '<label class="btn ghost block file-btn">' + ic('camera') + ' 写真をえらぶ<input type="file" accept="image/*" data-avatar-input class="sr-only"></label>') +
+      '<p class="muted small">写真はこの端末の中にだけ保存されます。共有のQRやバックアップには入りません。</p></section>' +
       '<button type="button" class="btn primary block" data-nav="home">できた！</button>' +
       '<button type="button" class="btn ghost block" data-action="shareAvatar">' + ic('camera') + ' この子をじまんする</button>';
   }
@@ -3946,10 +4047,20 @@
       if (!commit(() => { db.logs = db.logs.filter((x) => x.id !== l.id); })) return;
       rerender();
       toast(categoryOf(l.category).label + 'の記録を削除しました', [{ label: '元に戻す', fn: () => { if (commit(() => { db.logs.push(l); })) { toast('元に戻しました'); rerender(); } } }]);
+      /* 写真は「元に戻す」が出ているあいだは残し、そのあとで消す */
+      if (l.photos && l.photos.length) sweepPhotos(8000);
     },
     deleteLog: (el) => {
       if (!confirm('この記録を削除しますか？')) return;
-      if (commit(() => { db.logs = db.logs.filter((l) => l.id !== el.dataset.id); })) { closeSheet(); toast('削除しました'); rerender(); }
+      if (commit(() => { db.logs = db.logs.filter((l) => l.id !== el.dataset.id); })) { pendingPhotos = []; closeSheet(); sweepPhotos(); toast('削除しました'); rerender(); }
+    },
+    viewPhoto: (el) => showPhoto(el.dataset.photoId),
+    closePhoto: () => closePhotoViewer(),
+    removeLogPhoto: (el) => { const f = el.closest('form'); if (f) setPhotoField(f, photoIdsIn(f).filter((x) => x !== el.dataset.photoId)); },
+    clearPetPhoto: () => {
+      const pet = activePet(); if (!pet || !pet.photoId) return;
+      const old = pet.photoId;
+      if (commit(() => { delete pet.photoId; })) { PH.remove([old]); toast('イラストに戻しました'); rerender(); }
     },
     clearFilter: () => { logFilter.petId = 'all'; logFilter.date = ''; logFilter.category = 'all'; rerender(); },
     exportCsv: () => exportCsv(filteredLogs()),
@@ -4286,6 +4397,8 @@
     if (el.dataset.actionChange === 'setTheme') { actions.setTheme(el); return; }
     if (el.dataset.actionChange === 'whVet') { whWithVet = el.checked; openWeightShare(); return; }
     if (el.dataset.tq) { iv.a.extra[el.dataset.tq] = el.value; rerender(); return; }
+    if (el.hasAttribute('data-photo-input')) { addLogPhoto(el); return; }
+    if (el.hasAttribute('data-avatar-input')) { setPetPhoto(el); return; }
     if (el.dataset.actionChange === 'importJson') {
       importJson(el.files && el.files[0]);
       el.value = '';
@@ -4318,6 +4431,12 @@
    * ============================================================ */
   loadDb();
   render();
+  /* 写真（v2.5）：アイコンの写真を読み込んでから描き直す。使われていない写真は片づける */
+  if (PH) {
+    const petPh = db.pets.map((p) => p.photoId).filter(Boolean);
+    if (petPh.length) PH.preload(petPh).then(() => { if (!pendingPhotos.length && $sheet.hidden) rerender(); });
+    sweepPhotos(1500);
+  }
   /* 病院からのお手紙（v2.3）：起動時と、画面に戻ってきたときに見に行く */
   checkPosts();
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkPosts(); });
