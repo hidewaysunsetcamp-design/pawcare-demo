@@ -27,7 +27,7 @@
   function catIcon(cat) { return I ? I.forCat(cat) : ''; }
   /* 絵文字のかわりに使う単色アイコン（v1.26） */
   function ic(name, cls) { return I ? I.svg(name, cls) : ''; }
-  const APP_VERSION = '2.10.0';
+  const APP_VERSION = '2.11.0';
   const RESEARCH_TERMS_V = 1; // 研究・開発への協力の説明文の版。文を変えたら上げる（同意はやり直し）
   const STORAGE_KEY = 'pawcare.v1';
   const MS_ICONS = ['star', 'groom', 'paw', 'home', 'cake', 'sprout', 'car'];
@@ -500,8 +500,8 @@
     let html = '';
     if (!pet) {
       html += '<section class="card welcome"><h1>ことぽすとへようこそ</h1>' +
-        '<p>毎日の健康記録をつけておくと、体調が悪いときに動物病院へ正確に伝えられます。まずはペットを登録しましょう。</p>' +
-        '<button type="button" class="btn primary block" data-action="newPet">＋ ペットを登録する</button>' +
+        '<p>毎日の記録をつけておくと、体調が悪いときに動物病院へ正確に伝えられます。まずは、うちの子を登録しましょう。</p>' +
+        '<button type="button" class="btn primary block" data-action="newPet">＋ うちの子を登録</button>' +
         '<button type="button" class="btn ghost block" data-action="loadSample">サンプルデータで試してみる</button>' +
         '<button type="button" class="btn ghost block" data-nav="about">ことぽすとについて（できること・料金）</button></section>';
       return html + localNotice;
@@ -605,7 +605,7 @@
     const list = db.pets.slice().sort((a, b) => (a.id === selectedId ? -1 : b.id === selectedId ? 1 : 0));
     return '<div class="ag" role="tablist" aria-label="うちの子をえらぶ">' + list.map((p) =>
       '<button type="button" class="chip' + (p.id === selectedId ? ' active' : '') + '" role="tab" aria-selected="' + (p.id === selectedId) + '" data-action="selectPet" data-id="' + esc(p.id) + '"><img src="' + esc(avatarUrlOf(p)) + '" alt=""><span class="sr-only">' + esc(p.name) + '</span>' + (p.id === selectedId ? '<span class="dot" aria-hidden="true"></span>' : '') + '</button>').join('') +
-      (noAdd ? '' : '<button type="button" class="add" data-action="newPet" aria-label="ペットを追加">' + ic('plus') + '</button>') + '</div>';
+      (noAdd ? '' : '<button type="button" class="add" data-action="newPet" aria-label="うちの子を追加">' + ic('plus') + '</button>') + '</div>';
   }
   /* 体重のタイル：いまの体重・前回との差・小さな線。押すと「体重のあゆみ」 */
   function weightSeries(pet) {
@@ -935,11 +935,11 @@
   }
   function renderLogs() {
     if (!db.pets.length) {
-      return '<h1 class="page-title">健康記録</h1><section class="card"><p>記録をつけるには、まずペットを登録してください。</p><button type="button" class="btn primary block" data-action="newPet">＋ ペットを登録する</button></section>';
+      return '<h1 class="page-title">記録</h1><section class="card"><p>まず、うちの子を登録してください。</p><button type="button" class="btn primary block" data-action="newPet">＋ うちの子を登録</button></section>';
     }
     if (logFilter.petId !== 'all' && !getPet(logFilter.petId)) logFilter.petId = 'all';
     const list = filteredLogs();
-    let html = '<div class="row-between"><h1 class="page-title">' + ic('logs', 'h-ic') + ' 健康記録</h1><button type="button" class="btn primary small" data-action="newLog">' + ic('plus') + ' 記録</button></div>';
+    let html = '<div class="row-between"><h1 class="page-title">' + ic('logs', 'h-ic') + ' 記録</h1><button type="button" class="btn primary small" data-action="newLog">' + ic('plus') + ' 記録</button></div>';
     /* v2：シール帳（カレンダー）と今週のまとめはホームからここへ */
     const ap = activePet();
     if (ap && !logFilter.date && logFilter.category === 'all') html += stickerBookHtml(ap) + weekBarsHtml(ap) + weekMapHtml(ap);
@@ -948,7 +948,7 @@
       '" data-action="setFilter" data-kind="' + kind + '" data-value="' + esc(val) + '">' + esc(label) + '</button>';
     let chips = '';
     if (db.pets.length > 1) {
-      chips += '<div class="fchips" role="group" aria-label="ペットで絞り込む">' + chip('petId', 'all', 'すべての子', logFilter.petId === 'all') +
+      chips += '<div class="fchips" role="group" aria-label="うちの子で絞り込む">' + chip('petId', 'all', 'すべての子', logFilter.petId === 'all') +
         db.pets.map((p) => chip('petId', p.id, p.name, logFilter.petId === p.id)).join('') + '</div>';
     }
     chips += '<div class="fchips" role="group" aria-label="種類で絞り込む">' + chip('category', 'all', 'すべて', logFilter.category === 'all') +
@@ -971,7 +971,7 @@
     const isNew = !log.id;
     let html = '<form data-form="log" novalidate>';
     html += '<input type="hidden" name="id" value="' + esc(log.id || '') + '">';
-    html += '<label>ペット<select name="petId" required>' + optionsHtml(db.pets.map((p) => ({ id: p.id, label: p.name })), log.petId) + '</select></label>';
+    html += '<label>うちの子<select name="petId" required>' + optionsHtml(db.pets.map((p) => ({ id: p.id, label: p.name })), log.petId) + '</select></label>';
     html += '<fieldset><legend>カテゴリ</legend><div class="cat-picker">';
     D.CATEGORIES.forEach((c) => {
       html += '<label class="cat-opt" style="--c:' + c.color + '"><input type="radio" name="category" value="' + c.id + '"' + (c.id === log.category ? ' checked' : '') + '><span class="ck-ic" aria-hidden="true">' + catIcon(c.id) + '</span><span>' + esc(c.label) + '</span></label>';
@@ -1077,7 +1077,7 @@
     };
     const photos = photoIdsIn(form).slice(0, PH ? PH.MAX_PER_LOG : 0);
     const err = form.querySelector('.form-error');
-    if (!getPet(data.petId)) return showFormError(err, 'ペットを選んでください。');
+    if (!getPet(data.petId)) return showFormError(err, 'うちの子を選んでください。');
     if (!data.category) return showFormError(err, 'カテゴリを選んでください。');
     if (!parseLocal(data.datetime)) return showFormError(err, '日時を正しく入力してください。');
     if (data.category === 'weight') {
@@ -1158,9 +1158,9 @@
    * ペット管理
    * ============================================================ */
   function renderPets() {
-    let html = '<div class="row-between"><h1 class="page-title">ペット</h1><button type="button" class="btn primary small" data-action="newPet">＋ 追加</button></div>';
+    let html = '<div class="row-between"><h1 class="page-title">うちの子</h1><button type="button" class="btn primary small" data-action="newPet">＋ うちの子を追加</button></div>';
     if (!db.pets.length) {
-      return html + '<section class="card"><p class="empty">まだペットが登録されていません。</p><button type="button" class="btn primary block" data-action="newPet">＋ ペットを登録する</button></section>';
+      return html + '<section class="card"><p class="empty">まだ登録されていません。</p><button type="button" class="btn primary block" data-action="newPet">＋ うちの子を登録</button></section>';
     }
     db.pets.forEach((p) => {
       const sp = speciesOf(p.species);
@@ -1208,7 +1208,7 @@
     return html;
   }
   function openPetForm(p) {
-    openSheet(p && p.id ? 'ペット情報を編集' : 'ペットを登録', petFormHtml(p || {}));
+    openSheet(p && p.id ? 'うちの子の情報を編集' : 'うちの子を登録', petFormHtml(p || {}));
   }
   function savePetForm(form) {
     const f = new FormData(form);
@@ -1345,14 +1345,14 @@
 
   function renderInterview() {
     if (!db.pets.length) {
-      return '<h1 class="page-title">症状問診</h1><section class="card"><p>問診メモを作成するには、まずペットを登録してください。</p><button type="button" class="btn primary block" data-action="newPet">＋ ペットを登録する</button></section>' +
+      return '<h1 class="page-title">問診メモ</h1><section class="card"><p>まず、うちの子を登録してください。</p><button type="button" class="btn primary block" data-action="newPet">＋ うちの子を登録</button></section>' +
         '<section class="card">' + dangerSignsHtml() + '</section>';
     }
     if (!iv) iv = newInterview();
     if (!getPet(iv.a.petId)) iv.a.petId = db.pets[0].id;
     const a = iv.a;
     const last = STEP_TITLES.length - 1;
-    let html = '<h1 class="page-title">' + ic('stetho', 'h-ic') + ' 問診</h1>';
+    let html = '<h1 class="page-title">' + ic('stetho', 'h-ic') + ' 問診メモ</h1>';
     if (iv.step < ivFirstStep() && iv.step < last) iv.step = ivFirstStep();
     const dr = iv.fresh ? ivDraft() : null;
     if (dr) {
@@ -1415,7 +1415,7 @@
       }
       case 9:
         html += '<label>補足情報（任意）<textarea rows="4" data-iv="notes" maxlength="1500" placeholder="例：昨日新しいおやつを食べた／持病で服薬中／吐いたものの写真あり">' + esc(a.notes) + '</textarea></label>' +
-          '<label class="check"><input type="checkbox" data-iv="includeLogs"' + (a.includeLogs ? ' checked' : '') + '> 直近24時間の健康記録をメモに含める</label>';
+          '<label class="check"><input type="checkbox" data-iv="includeLogs"' + (a.includeLogs ? ' checked' : '') + '> 直近24時間の記録をメモに含める</label>';
         break;
       default: {
         const text = buildMemo(a);
@@ -1695,18 +1695,9 @@
    * 設定・データ管理
    * ============================================================ */
   /* 設定が長いので、上に目次（押すとその項目まで動く）を付ける */
-  function settingsIndex(html) {
-    const items = []; let n = 0;
-    html = html.replace(/<section class="card([^"]*)"><h2>([^<]*)<\/h2>/g, (all, cls, title) => {
-      const id = 'set-' + (n++); items.push([id, title.replace(/^[^\p{L}\p{N}]+/u, '').trim()]);
-      return '<section class="card' + cls + '" id="' + id + '"><h2>' + title + '</h2>';
-    });
-    const idx = '<nav class="set-index" aria-label="設定の目次">' + items.map((it) => '<button type="button" class="chip" data-action="jumpTo" data-id="' + it[0] + '">' + it[1] + '</button>').join('') + '</nav>';
-    return html.replace('<!--SET-INDEX-->', idx);
-  }
   function renderSettings() {
     const h = db.settings.hospital;
-    let html = '<h1 class="page-title">設定・データ管理</h1><!--SET-INDEX-->';
+    let html = '<h1 class="page-title">設定</h1><!--SET-INDEX-->';
     html += '<section class="card notice"><h2>' + ic('lock') + ' データの保存について</h2><p>記録は、この端末のブラウザの中だけに保存します。</p><ul>' +
       '<li>ほかのスマホやパソコンとは<strong>自動で同期されません</strong>。</li>' +
       '<li>ブラウザの履歴・サイトデータを消すと、記録も消えます。</li>' +
@@ -1737,9 +1728,10 @@
       '<button type="button" class="btn ghost block" data-action="editHospital" data-kind="night">' + (nt.name || nt.phone ? '編集する' : '登録する') + '</button></section>';
 
     html += '<section class="card"><h2>' + ic('card', 'h-ic') + ' もしもカード・受診の記録・健康手帳</h2><div class="form-actions"><button type="button" class="btn ghost block" data-nav="card">もしもカード</button><button type="button" class="btn ghost block" data-nav="book">' + ic('book') + ' 健康手帳</button><button type="button" class="btn ghost block" data-nav="visits">受診の記録</button></div></section>';
-    html += '<section class="card"><h2>' + ic('clock', 'h-ic') + ' 予定・リマインダー</h2><p class="muted small">ワクチン・服薬・予防薬などの予定を管理し、スマホのカレンダーに登録して通知を受け取れます。</p><button type="button" class="btn ghost block" data-nav="reminders">予定を管理する</button></section>';
+    html += '<section class="card"><h2>' + ic('clock', 'h-ic') + ' 予定</h2><p class="muted small">ワクチン・服薬・予防薬などの予定を管理し、スマホのカレンダーに登録して通知を受け取れます。</p><button type="button" class="btn ghost block" data-nav="reminders">予定を管理する</button></section>';
     html += '<section class="card"><h2>' + ic('bell') + ' 音と振動</h2><label class="check-row"><input type="checkbox" data-action-change="toggleSound"' + (soundOn() ? ' checked' : '') + '><span>記録したときに短い音を鳴らす</span></label><label class="check-row"><input type="checkbox" data-action-change="toggleHaptic"' + (hapticOn() ? ' checked' : '') + '><span>記録したときに軽く振動する</span></label><p class="muted small">音はマナーモードでは鳴らないことがあります。振動はAndroidと、iPhone（iOS 18以降）で使えます。</p></section>';
-    html += '<section class="card"><h2>' + ic('card', 'h-ic') + ' アカウント・プラン</h2>' +
+    html += '<section class="card"><h2>' + ic('card', 'h-ic') + ' アカウントとプラン</h2>' +
+      '<p class="small">いまのプラン：<strong>無料</strong>（プロ 月600円・ファミリー 月980円は準備中）</p>' +
       '<p class="muted small">' + (!billingOpen() ? '有料プランは準備中です。いまの機能はログインなしでお使いいただけます。' : signedIn() ? esc(account().email) + '（' + (currentPlan() === 'free' ? '無料' : currentPlan() === 'pro' ? 'プロ' : 'ファミリー') + 'プラン）' : 'ログインしていません（無料プランでお使いいただけます）') + '</p>' +
       '<div class="form-actions">' + (billingOpen() ? '<button type="button" class="btn ghost block" data-nav="account">' + (signedIn() ? 'アカウントを見る' : 'メールでログイン') + '</button>' : '') +
       '<button type="button" class="btn ghost block" data-nav="plans">料金プラン</button></div></section>';
@@ -1752,12 +1744,11 @@
     html += researchCardHtml();
     html += '<section class="card"><h2>' + ic('bell', 'h-ic') + ' 毎日のお知らせ</h2><p class="muted small">' + (db.settings.dailyTime ? '毎日' + esc(db.settings.dailyTime) + 'に登録しました（カレンダーのお知らせ）。' : '毎日決まった時間に、記録のお知らせをカレンダーから受け取れます。') + '</p><button type="button" class="btn ghost block" data-action="dailyReminder">' + (db.settings.dailyTime ? '時間を変えて登録しなおす' : 'お知らせを設定する') + '</button></section>';
     html += cloudBackupHtml();
-    html += '<section class="card"><h2>' + ic('kit', 'h-ic') + ' ファイルに書き出す</h2><p class="muted small">すべてのデータ（ペット・記録・問診メモ・設定）を1つのファイルに書き出します。機種変更時はこのファイルを読み込んでください。</p>' +
+    html += '<section class="card"><h2>' + ic('kit', 'h-ic') + ' ファイルに書き出す</h2><p class="muted small">すべてのデータ（うちの子・記録・問診メモ・設定）を1つのファイルに書き出します。機種変更時はこのファイルを読み込んでください。</p>' +
       '<div class="form-actions"><button type="button" class="btn primary block" data-action="exportJson">バックアップを書き出す（JSON）</button>' +
       '<label class="btn ghost block file-btn">バックアップ・健康手帳ファイルを読み込む<input type="file" accept="application/json,.json" data-action-change="importJson"></label>' +
       '<button type="button" class="btn ghost block" data-action="exportAllCsv"' + (db.logs.length ? '' : ' disabled') + '>すべての記録をCSVで書き出す</button></div></section>';
 
-    html += '<section class="card"><h2>' + ic('star', 'h-ic') + ' プラン</h2><p class="small">いまのプラン：<strong>無料</strong></p><p class="muted small">プロ（月600円）・ファミリー（月980円）は準備中です。</p><button type="button" class="btn ghost block" data-nav="plans">プランを見る</button></section>';
     html += '<section class="card"><h2>' + ic('note', 'h-ic') + ' 外部に送られるデータ</h2><p class="small">ふだんの記録は、この端末の中だけに残ります。外に出るのは、あなたが送る操作をしたときだけです。</p>' + privacyMore('<ul class="small">' +
       '<li><strong>AIにたのむ</strong>：たのんだときだけ、うちの子のプロフィールと最近60日の記録の抜粋が、ことぽすとのサーバーを通ってAIの会社（Anthropic）に送られます。ことぽすとのサーバーは保存しません。使わなければ送られません。</li>' +
       '<li><strong>クラウドバックアップ</strong>：記録を<strong>端末で暗号にしてから</strong>預けます。合言葉は端末の中だけにあるため、ことぽすとは中身を読めません。</li>' +
@@ -1769,10 +1760,39 @@
     html += '<section class="card"><h2>' + ic('home', 'h-ic') + ' ホーム画面に追加</h2><p class="muted small">iPhone（Safari）：共有ボタン →「ホーム画面に追加」<br>Android（Chrome）：右上メニュー →「ホーム画面に追加」または「アプリをインストール」</p></section>';
 
     html += '<section class="card"><h2>このアプリについて</h2><p class="small">ことぽすと デモ版 v' + APP_VERSION + '</p><p class="muted small">診断や緊急度の判定はしません。体調が不安なときは、動物病院に相談してください。</p>' +
-      '<p class="muted small">ペット ' + db.pets.length + '頭／記録 ' + db.logs.length + '件／問診メモ ' + db.memos.length + '件／予定 ' + db.reminders.length + '件</p>' +
+      '<p class="muted small">うちの子 ' + db.pets.length + '頭／記録 ' + db.logs.length + '件／問診メモ ' + db.memos.length + '件／予定 ' + db.reminders.length + '件</p>' +
       '<button type="button" class="btn danger-ghost block" data-action="wipe">すべてのデータを削除</button></section>';
-    return settingsIndex(html);
+    return settingsGroups(html);
   }
+  /* 設定を5つのグループ（たたみ）にまとめる（ADR-053）。1「記録と保存」だけ最初から開く。
+   * 開け閉めは画面を描き直しても覚えておく（保存はしない） */
+  const SET_GROUPS = [
+    { id: 'data', icon: 'lock', title: '記録と保存', keys: ['データの保存', 'ファイルに書き出す', 'クラウドバックアップ', '外部に送られる', '研究・開発'] },
+    { id: 'clinic', icon: 'hospital', title: '病院', keys: ['病院とのつながり', 'かかりつけ', '夜間・救急', 'もしもカード'] },
+    { id: 'notify', icon: 'bell', title: '通知と表示', keys: ['予定', '毎日のお知らせ', '音と振動', '見た目', 'ホーム画面に追加'] },
+    { id: 'account', icon: 'star', title: 'アカウントとプラン', keys: ['アカウント'] },
+    { id: 'app', icon: 'pin', title: 'このアプリ', keys: ['使い方チュートリアル', 'このアプリについて'] }
+  ];
+  const setOpen = { data: true };
+  function settingsGroups(html) {
+    const parts = html.split(/(?=<section class="card)/);
+    const head = parts.shift().replace('<!--SET-INDEX-->', '');
+    const box = {}; SET_GROUPS.forEach((g) => { box[g.id] = []; });
+    parts.forEach((sec) => {
+      const m = sec.match(/<h2>([\s\S]*?)<\/h2>/);
+      const title = m ? m[1].replace(/<[^>]+>/g, '').trim() : '';
+      const g = SET_GROUPS.find((x) => x.keys.some((k) => title.indexOf(k) >= 0)) || SET_GROUPS[SET_GROUPS.length - 1];
+      box[g.id].push(sec);
+    });
+    return head + SET_GROUPS.filter((g) => box[g.id].length).map((g) =>
+      '<details class="set-group" data-group="' + g.id + '"' + (setOpen[g.id] ? ' open' : '') + '>' +
+      '<summary><span class="sg-title">' + ic(g.icon) + ' ' + esc(g.title) + '</span><span class="sg-count">' + box[g.id].length + '項目</span></summary>' +
+      '<div class="sg-body">' + box[g.id].join('') + '</div></details>').join('');
+  }
+  document.addEventListener('toggle', (e) => {
+    const d = e.target;
+    if (d && d.classList && d.classList.contains('set-group')) setOpen[d.dataset.group] = d.open;
+  }, true);
 
   function hospitalFormHtml(kind) {
     const h = kind === 'night' ? db.settings.night : db.settings.hospital;
@@ -1802,7 +1822,7 @@
       const data = parsed && (parsed.app === 'PAWCARE' || parsed.app === 'ことぽすと') ? parsed.data : parsed; /* ファイル形式の名前は互換のため PAWCARE のまま */
       const next = normalizeDb(data);
       if (!next.pets.length && !next.logs.length && !next.reminders.length) { toast('復元できるデータが見つかりませんでした'); return; }
-      if (!confirm('ペット' + next.pets.length + '頭・記録' + next.logs.length + '件を復元します。\n現在の端末内のデータは置き換えられます。よろしいですか？')) return;
+      if (!confirm('うちの子' + next.pets.length + '頭・記録' + next.logs.length + '件を復元します。\n現在の端末内のデータは置き換えられます。よろしいですか？')) return;
       const before = db;
       db = next;
       if (!persist()) { db = before; toast('復元に失敗しました'); return; }
@@ -1896,8 +1916,8 @@
     return list.slice().sort((a, b) => (a.done - b.done) || (a.dueAt < b.dueAt ? -1 : a.dueAt > b.dueAt ? 1 : 0));
   }
   function renderReminders() {
-    let html = '<div class="row-between"><h1 class="page-title">予定・リマインダー</h1><button type="button" class="btn primary small" data-action="newReminder">＋ 予定</button></div>';
-    if (!db.pets.length) return html + '<section class="card"><p>予定を登録するには、まずペットを登録してください。</p><button type="button" class="btn primary block" data-action="newPet">＋ ペットを登録する</button></section>';
+    let html = '<div class="row-between"><h1 class="page-title">予定</h1><button type="button" class="btn primary small" data-action="newReminder">＋ 予定</button></div>';
+    if (!db.pets.length) return html + '<section class="card"><p>まず、うちの子を登録してください。</p><button type="button" class="btn primary block" data-action="newPet">＋ うちの子を登録</button></section>';
     html += '<p class="notice-small">' + ic('bell') + ' 通知はスマホのカレンダーから届きます。予定ごとに「カレンダーに登録」を押してください（アプリを閉じていても通知されます）。</p>';
     const multi = db.pets.length > 1;
     const active = sortedReminders(db.reminders.filter((r) => !r.done));
@@ -1909,7 +1929,7 @@
   function reminderFormHtml(r) {
     const t = reminderTypeOf(r.type);
     return '<form data-form="reminder" novalidate><input type="hidden" name="id" value="' + esc(r.id || '') + '">' +
-      '<label>ペット<select name="petId">' + optionsHtml(db.pets.map((p) => ({ id: p.id, label: p.name })), r.petId) + '</select></label>' +
+      '<label>うちの子<select name="petId">' + optionsHtml(db.pets.map((p) => ({ id: p.id, label: p.name })), r.petId) + '</select></label>' +
       '<label>種類<select name="type">' + optionsHtml(D.REMINDER_TYPES.map((x) => ({ id: x.id, label: x.label })), r.type) + '</select></label>' +
       '<label>タイトル（任意）<input name="title" maxlength="40" value="' + esc(r.title || '') + '" placeholder="例：' + esc(t.label) + '"></label>' +
       '<label>日時<input type="datetime-local" name="dueAt" required value="' + esc(r.dueAt) + '"></label>' +
@@ -1917,7 +1937,7 @@
       '<label>くり返しの終わりの日（任意）<input type="date" name="endAt" value="' + esc(r.endAt || '') + '"></label>' +
       (r.hint ? '<p class="alert warn small">' + esc(r.hint) + '</p>' : '') +
       '<label>メモ<textarea name="memo" rows="2" maxlength="500" placeholder="例：病院で指示された内容をそのまま記入">' + esc(r.memo || '') + '</textarea></label>' +
-      '<p class="muted small">「服薬」の予定を完了にすると、健康記録に服薬が自動で記録されます。</p>' +
+      '<p class="muted small">「服薬」の予定を完了にすると、記録に服薬が自動で入ります。</p>' +
       '<p class="form-error" hidden></p><div class="form-actions"><button type="submit" class="btn primary block">' + (r.id ? '保存する' : '追加する') + '</button>' +
       (r.id ? '<button type="button" class="btn ghost block" data-action="calendarReminder" data-id="' + esc(r.id) + '">' + ic('logs') + ' カレンダーに登録</button><button type="button" class="btn danger-ghost block" data-action="deleteReminder" data-id="' + esc(r.id) + '">この予定を削除</button>' : '') +
       '</div></form>';
@@ -1934,7 +1954,7 @@
     const err = form.querySelector('.form-error');
     const data = { petId: f.get('petId'), type: f.get('type') || 'other', title: String(f.get('title') || '').trim(), dueAt: String(f.get('dueAt') || '').slice(0, 16), repeat: f.get('repeat') || 'none', memo: String(f.get('memo') || '').trim(), endAt: /^\d{4}-\d{2}-\d{2}$/.test(String(f.get('endAt'))) ? String(f.get('endAt')) : '' };
     data.anchorDay = +data.dueAt.slice(8, 10) || null;
-    if (!getPet(data.petId)) return showFormError(err, 'ペットを選んでください。');
+    if (!getPet(data.petId)) return showFormError(err, 'うちの子を選んでください。');
     if (!parseLocal(data.dueAt)) return showFormError(err, '日時を入力してください。');
     let saved = null;
     const ok = commit(() => {
@@ -2073,9 +2093,9 @@
     const latest = latestMemoFor(pid);
     const memoLabel = memoText ? '今作成した問診メモ' : latest ? '最新の問診メモ（' + fmtDateTime(latest.createdAt) + '）' : '';
     openSheet('病院に情報を見せる', '<form data-form="share">' +
-      '<label>ペット<select name="petId" data-change="sharePet">' + optionsHtml(db.pets.map((p) => ({ id: p.id, label: p.name })), pid) + '</select></label>' +
+      '<label>うちの子<select name="petId" data-change="sharePet">' + optionsHtml(db.pets.map((p) => ({ id: p.id, label: p.name })), pid) + '</select></label>' +
       '<label class="check share-memo"' + (memoLabel ? '' : ' hidden') + '><input type="checkbox" name="memo" checked> <span>' + esc(memoLabel) + 'を含める</span></label>' +
-      '<label>健康記録<select name="range">' + optionsHtml(D.SHARE_RANGES, '3') + '</select></label>' +
+      '<label>記録の期間<select name="range">' + optionsHtml(D.SHARE_RANGES, '3') + '</select></label>' +
       '<label class="check"><input type="checkbox" name="cardInfo" checked> <span>もしもカードの内容（持病・アレルギー・服用中の薬）を含める</span></label>' +
       '<label class="check"><input type="checkbox" name="lifeFood" checked> <span>暮らし（室内・同居動物・最近の変化）と食べているもの</span></label>' +
       '<label class="check"><input type="checkbox" name="prevVisit" checked> <span>前回の受診（30日以内）を含める</span></label>' +
@@ -2168,7 +2188,7 @@
     if (s.memo) html += '<section class="card"><h2>問診メモ</h2><pre class="memo">' + esc(s.memo) + '</pre></section>';
     if (s.d) {
       const logs = (s.l || []).map((a, i) => ({ id: 's' + i, petId: '', datetime: a[0], category: a[1], value: a[2], memo: a[3] }));
-      html += '<section class="card"><h2>健康記録（直近' + (s.d === 1 ? '24時間' : s.d + '日間') + '）</h2>' + sharedLogsHtml(logs) + '</section>';
+      html += '<section class="card"><h2>記録（直近' + (s.d === 1 ? '24時間' : s.d + '日間') + '）</h2>' + sharedLogsHtml(logs) + '</section>';
     }
     html += '<div class="form-actions no-print"><button type="button" class="btn ghost block" data-action="printView">印刷する</button></div>';
     return html;
@@ -2287,7 +2307,7 @@
     } else if (growth) {
       res.findings.push({ level: 'info', text: '1歳未満の成長期は必要なカロリーが大きく変わるため、量の目安は表示しません。フードの給与量表と先生の指示を目安にしてください。' });
     } else {
-      res.findings.push({ level: 'info', text: 'ペット情報に体重を登録すると、1日の目安カロリーを計算できます。' });
+      res.findings.push({ level: 'info', text: 'うちの子の情報に体重を登録すると、1日の目安カロリーを計算できます。' });
     }
 
     if (!foods.some((f) => f.type === 'complete')) {
@@ -2331,7 +2351,7 @@
   function renderNutrition() {
     let html = '<h1 class="page-title">' + ic('bowl', 'h-ic') + ' ごはんチェック</h1>';
     const pet = activePet();
-    if (!pet) return html + '<section class="card"><p>ペットを登録すると使えます。</p><button type="button" class="btn primary block" data-action="newPet">＋ ペットを登録する</button></section>';
+    if (!pet) return html + '<section class="card"><p>うちの子を登録すると使えます。</p><button type="button" class="btn primary block" data-action="newPet">＋ うちの子を登録</button></section>';
     html += petChips(pet.id, 'selectPet');
     html += '<p class="notice-small">一般的な基準でのめやすです。診断ではありません。</p>';
     const nu = pet.nutri || {};
@@ -2529,7 +2549,7 @@
   function renderCard() {
     const pet = activePet();
     let html = '<h1 class="page-title">' + ic('card', 'h-ic') + ' もしもカード</h1>';
-    if (!pet) return html + '<section class="card"><button type="button" class="btn primary block" data-action="newPet">＋ ペットを登録する</button></section>';
+    if (!pet) return html + '<section class="card"><button type="button" class="btn primary block" data-action="newPet">＋ うちの子を登録</button></section>';
     html += petChips(pet.id, 'selectPet');
     if (pet.memo && !pet.conditions && !pet.allergies && !pet.conditionsNone && !pet.allergiesNone) {
       html += '<div class="alert warn">今の補足メモ：「' + esc(pet.memo) + '」<br>持病・アレルギー・薬の情報があれば、「編集」で下の欄に移してください。</div>';
@@ -2561,7 +2581,7 @@
       '<label>最近の変化<input name="recentChanges" maxlength="200" value="' + esc((pet.life || {}).recentChanges || '') + '" placeholder="例：先週フードを変えた、引っ越し、来客が多い"></label>' +
       '<label>マイクロチップ番号（15桁）<input name="microchip" inputmode="numeric" maxlength="15" value="' + esc(pet.microchip || '') + '"></label>' +
       '<div class="two-col"><label>保険会社<input name="insurer" maxlength="60" value="' + esc(pet.insurer || '') + '"></label><label>証券番号<input name="policyNo" maxlength="40" value="' + esc(pet.policyNo || '') + '"></label></div>' +
-      '<p class="sub">連絡先（すべてのペット共通）</p>' +
+      '<p class="sub">連絡先（すべての子に共通）</p>' +
       '<div class="two-col"><label>飼い主の名前<input name="ownerName" maxlength="40" value="' + esc(s.owner.name) + '"></label><label>飼い主の電話<input name="ownerPhone" type="tel" maxlength="20" value="' + esc(s.owner.phone) + '"></label></div>' +
       '<div class="two-col"><label>予備の連絡先（名前）<input name="bkName" maxlength="40" value="' + esc(s.backupContact.name) + '"></label><label>続柄など<input name="bkRelation" maxlength="20" value="' + esc(s.backupContact.relation) + '"></label></div>' +
       '<label>予備の連絡先（電話）<input name="bkPhone" type="tel" maxlength="20" value="' + esc(s.backupContact.phone) + '"></label>' +
@@ -2821,7 +2841,7 @@
   function renderVisits() {
     const pet = activePet();
     let html = '<div class="row-between"><h1 class="page-title">' + ic('hospital', 'h-ic') + ' 受診の記録</h1>' + (pet ? '<button type="button" class="btn primary small" data-action="newVisit">＋ 記録</button>' : '') + '</div>';
-    if (!pet) return html + '<section class="card"><button type="button" class="btn primary block" data-action="newPet">＋ ペットを登録する</button></section>';
+    if (!pet) return html + '<section class="card"><button type="button" class="btn primary block" data-action="newPet">＋ うちの子を登録</button></section>';
     html += petChips(pet.id, 'selectPet');
     html += '<p class="notice-small">先生から聞いたことを、聞いたとおりに残すメモです。分からないことは病院に確認してください。</p>';
     const list = db.visits.filter((v) => v.petId === pet.id).sort((a, b) => (a.date < b.date ? 1 : -1));
@@ -3065,8 +3085,8 @@
     const same = getPet(h.pet.id);
     html += '<section class="card"><h2>この端末のことぽすとに取り込む</h2>' +
       (same ? '<p class="small">この端末の「' + esc(same.name) + '」に記録を追加します。</p><button type="button" class="btn primary block" data-action="doImport" data-target="' + esc(same.id) + '">取り込む</button>'
-        : '<button type="button" class="btn primary block" data-action="doImport" data-target="new">新しいペットとして追加</button>' +
-          (db.pets.length ? '<label>既存のペットに取り込む<select id="importTarget">' + optionsHtml(db.pets.map((p) => ({ id: p.id, label: p.name })), '') + '</select></label><button type="button" class="btn ghost block" data-action="doImport" data-target="select">選んだペットに取り込む</button>' : '')) +
+        : '<button type="button" class="btn primary block" data-action="doImport" data-target="new">新しい子として追加</button>' +
+          (db.pets.length ? '<label>登録ずみの子に取り込む<select id="importTarget">' + optionsHtml(db.pets.map((p) => ({ id: p.id, label: p.name })), '') + '</select></label><button type="button" class="btn ghost block" data-action="doImport" data-target="select">選んだ子に取り込む</button>' : '')) +
       '<p class="muted small">すでにある記録は消したり上書きしたりしません。同じ記録は二重に追加しません。自動では同期されません。</p></section>';
     return html;
   }
@@ -3077,7 +3097,7 @@
     let newPet = null;
     if (target === 'new') { newPet = Object.assign({ createdAt: new Date().toISOString(), memo: '' }, h.pet, { id: getPet(h.pet.id) ? uid() : (h.pet.id || uid()) }); petId = newPet.id; }
     else if (target === 'select') { const sel = document.getElementById('importTarget'); petId = sel && sel.value; }
-    if (!newPet && !getPet(petId)) { toast('取り込み先のペットを選んでください'); return; }
+    if (!newPet && !getPet(petId)) { toast('取り込み先の子を選んでください'); return; }
     const batch = uid();
     const existing = new Set(db.logs.map((l) => l.id));
     let added = 0, dup = 0;
@@ -3154,7 +3174,7 @@
   }
   function renderWeight() {
     const pet = activePet();
-    if (!pet) return '<h1 class="page-title">体重のあゆみ</h1><section class="card"><button type="button" class="btn primary block" data-action="newPet">＋ ペットを登録する</button></section>';
+    if (!pet) return '<h1 class="page-title">体重のあゆみ</h1><section class="card"><button type="button" class="btn primary block" data-action="newPet">＋ うちの子を登録</button></section>';
     const set = weightSet(pet, whPeriod);
     let html = '<div class="row-between wh-head"><h1 class="page-title">' + ic('chart', 'h-ic') + ' 体重のあゆみ</h1>' +
       (set.pts.length >= 2 ? '<button type="button" class="icon-pill" data-action="whShare" aria-label="SNSで共有">' + ic('share') + '</button>' : '') + '</div>';
@@ -3239,7 +3259,7 @@
   function renderBook() {
     const pet = activePet();
     let html = '<h1 class="page-title no-print">' + ic('book', 'h-ic') + ' 健康手帳</h1>';
-    if (!pet) return html + '<section class="card"><button type="button" class="btn primary block" data-action="newPet">＋ ペットを登録する</button></section>';
+    if (!pet) return html + '<section class="card"><button type="button" class="btn primary block" data-action="newPet">＋ うちの子を登録</button></section>';
     html += '<div class="no-print">' + petChips(pet.id, 'selectPet') + '<p class="notice-small">' + esc(pet.name) + 'の記録を1冊にまとめます。病院を変えるとき・引っ越しのとき・預けるときに見せたり渡したりできます。</p>' +
       '<div class="form-actions"><button type="button" class="btn primary block" data-action="printView">PDFで保存・印刷</button>' +
       '<p class="muted small">印刷画面で「PDFに保存」を選ぶとPDFになります（iPhoneは共有→「プリント」→2本指で拡大→共有）。</p>' +
@@ -3324,9 +3344,9 @@
   function mergeBook(parsed) {
     const n = normalizeDb(parsed.data);
     const pet = n.pets[0];
-    if (!pet) { toast('手帳ファイルにペットの情報がありません'); return; }
+    if (!pet) { toast('手帳ファイルにうちの子の情報がありません'); return; }
     const exists = getPet(pet.id);
-    if (!confirm(exists ? '「' + exists.name + '」に手帳の記録を追加します。今の記録は消えません。よろしいですか？' : '「' + pet.name + '」を新しいペットとして追加します。よろしいですか？')) return;
+    if (!confirm(exists ? '「' + exists.name + '」に手帳の記録を追加します。今の記録は消えません。よろしいですか？' : '「' + pet.name + '」を新しい子として追加します。よろしいですか？')) return;
     let added = 0;
     if (commit(() => {
       if (!exists) db.pets.push(pet);
@@ -3480,7 +3500,7 @@
         'クラウドバックアップ（端末で暗号にしてから預ける）', 'AIにたのむ（お試し・月5回）', 'ごはんチェック（計算）', '健康手帳（直近3か月）'] },
     { id: 'pro', name: 'プロ', price: '月600円（税込）／年6,000円（税込）', note: 'AIが、記録と「先生への伝え方」を毎日手伝います',
       items: ['無料プランのすべて', 'AIにたのむ（月300回）', '話して記録・記録から探す・病院メモを作る・聞くことリスト',
-        'フードの成分の読み取りと量のめやす', '飲み合わせメモ（先生と薬局に見せる一覧）', '健康手帳のフル版・PDFの書き出し', 'ペットの登録数は無制限', '広告なし'] },
+        'フードの成分の読み取りと量のめやす', '飲み合わせメモ（先生と薬局に見せる一覧）', '健康手帳のフル版・PDFの書き出し', 'うちの子の登録数は無制限', '広告なし'] },
     { id: 'family', name: 'ファミリー', price: '月980円（税込）／年9,800円（税込）', note: '家族4人で、同じ子を一緒に見守る',
       items: ['プロのすべて', '家族4人で共有（自動で同期）', '服薬の担当を決める・家族へのお知らせ'] }
   ];
@@ -3768,7 +3788,7 @@
     if (!SERVER_READY) return '<h1 class="page-title">AIにたのむ</h1>' + comingSoonHtml('AIにたのむ', '2027年1月に始める予定です。それまでは、ワンタップ記録と「体調が気になる」（問診メモ）をお使いください。');
     const pet = activePet();
     let html = '<h1 class="page-title">' + ic('stetho', 'h-ic') + ' AIにたのむ</h1>';
-    if (!pet) return html + '<section class="card"><p>先にペットを登録してください。</p><button type="button" class="btn primary block" data-action="newPet">＋ ペットを登録する</button></section>';
+    if (!pet) return html + '<section class="card"><p>まず、うちの子を登録してください。</p><button type="button" class="btn primary block" data-action="newPet">＋ うちの子を登録</button></section>';
     if (!AI || !AC) return html + '<section class="card"><p>この版ではまだ使えません。</p></section>';
     if (!signedIn()) {
       return html + '<section class="card"><h2>メールでログインすると使えます</h2>' +
@@ -3837,7 +3857,7 @@
       '<h2>はいけい</h2>' + sw('bg', A.BG) + '</section>' +
       '<section class="card avatar-photo"><h2>アイコンの写真</h2>' +
       (pet.photoId && PH && PH.urlSync(pet.photoId)
-        ? '<div class="av-photo-row"><img class="av-photo" src="' + esc(PH.urlSync(pet.photoId)) + '" alt="' + esc(pet.name) + 'の写真"><p class="small">ホームやペットの一覧で、この写真が' + esc(pet.name) + 'のすがたになります。</p></div>' +
+        ? '<div class="av-photo-row"><img class="av-photo" src="' + esc(PH.urlSync(pet.photoId)) + '" alt="' + esc(pet.name) + 'の写真"><p class="small">ホームやうちの子の一覧で、この写真が' + esc(pet.name) + 'のすがたになります。</p></div>' +
           '<label class="btn ghost block file-btn">写真を変える<input type="file" accept="image/*" data-avatar-input class="sr-only"></label>' +
           '<button type="button" class="btn ghost block" data-action="clearPetPhoto">イラストに戻す</button>'
         : '<p class="small">うちの子の写真を、ホームで動くすがたや一覧のアイコンにできます。写真の上にもアクセサリーをのせられます。</p>' +
@@ -4015,7 +4035,7 @@
     let html = '<h1 class="page-title">' + ic('pin', 'h-ic') + ' クエストマップ</h1>';
     html += '<section class="card"><p>8つのクエストで、ことぽすとの使い方をひと通り体験できます。<strong>やってみるとクリア</strong>、クリアすると次のクエストへ進めます。</p>' +
       '<div class="gb-track big"><span style="width:' + Math.round(st.n / st.all * 100) + '%"></span></div><p class="muted small">' + st.n + ' / ' + st.all + (st.done ? '　ALL CLEAR！' : '') + '</p></section>';
-    if (!db.pets.length) html += '<p class="muted small">ホームの「＋ ペットを登録する」から始めましょう。</p>';
+    if (!db.pets.length) html += '<p class="muted small">ホームの「＋ うちの子を登録」から始めましょう。</p>';
     html += '<ol class="tour-list">' + QUESTS.map((m) => {
       const ok = st.ok(m.n), now = st.cur && st.cur.n === m.n;
       return '<li class="tour-item' + (ok ? ' done' : now ? ' now' : ' locked') + '"><span class="ti-ic" aria-hidden="true">' + (ok ? ic('check') : now ? m.n : ic('lock')) + '</span><span class="ti-txt"><b>' + esc(m.title) + '</b><small>' + esc(m.desc) + '</small></span>' +
@@ -4152,7 +4172,7 @@
       const p = getPet(el.dataset.id);
       if (!p) return;
       const n = db.logs.filter((l) => l.petId === p.id).length;
-      if (!confirm(p.name + 'を削除しますか？\n健康記録' + n + '件と予定も一緒に削除されます。この操作は取り消せません。')) return;
+      if (!confirm(p.name + 'を削除しますか？\n記録' + n + '件と予定も一緒に削除されます。この操作は取り消せません。')) return;
       if (commit(() => {
         db.pets = db.pets.filter((x) => x.id !== p.id);
         db.logs = db.logs.filter((l) => l.petId !== p.id);
@@ -4310,7 +4330,7 @@
     copyPhoneScript: () => { const p = activePet(); if (p) copyText(phoneScript(p)); },
     loadSample: loadSample,
     wipe: () => {
-      if (!confirm('すべてのペット・記録・問診メモ・設定を削除します。\n先にバックアップを書き出すことをおすすめします。続けますか？')) return;
+      if (!confirm('すべてのうちの子・記録・問診メモ・設定を削除します。\n先にバックアップを書き出すことをおすすめします。続けますか？')) return;
       if (!confirm('本当に削除しますか？この操作は取り消せません。')) return;
       db = emptyDb();
       iv = null;
