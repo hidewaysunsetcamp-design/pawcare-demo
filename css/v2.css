@@ -369,3 +369,15 @@ body[data-view=emergency] .app-main { padding-top: calc(10px + env(safe-area-ins
 .clinic-fixed { background: #E8F1FB; border: 1px solid #BFD6F0; color: #1d3f66; }
 .clinic-history summary { cursor: pointer; font-size: .85rem; color: var(--muted); }
 .clinic-old { border-top: 1px dashed var(--line, #ddd); padding-top: 6px; margin-top: 6px; }
+
+/* プライバシーの「くわしく見る」（ADR-052）：要点は見せて、詳しい説明はタップで開く */
+.pv-more { margin: 10px 0; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); }
+.pv-more > summary { min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 14px; cursor: pointer; font-size: .94rem; font-weight: 700; color: var(--brand); list-style: none; }
+.pv-more > summary::-webkit-details-marker { display: none; }
+.pv-more > summary::after { content: "＋"; font-weight: 900; }
+.pv-more[open] > summary::after { content: "－"; }
+.pv-more .pv-body { padding: 0 14px 12px; font-size: .9rem; line-height: 1.7; }
+.pv-more .pv-body p, .pv-more .pv-body li { max-width: 34em; }
+.pv-sum { margin: 4px 0 8px; padding-left: 1.2em; line-height: 1.7; }
+.label { font-size: .8125rem; font-weight: 700; color: var(--muted); margin: 0 0 4px; }
+@media print { .pv-more { border: 0; } .pv-more > summary::after { content: ""; } }

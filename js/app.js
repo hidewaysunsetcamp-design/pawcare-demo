@@ -27,7 +27,7 @@
   function catIcon(cat) { return I ? I.forCat(cat) : ''; }
   /* 絵文字のかわりに使う単色アイコン（v1.26） */
   function ic(name, cls) { return I ? I.svg(name, cls) : ''; }
-  const APP_VERSION = '2.9.0';
+  const APP_VERSION = '2.10.0';
   const RESEARCH_TERMS_V = 1; // 研究・開発への協力の説明文の版。文を変えたら上げる（同意はやり直し）
   const STORAGE_KEY = 'pawcare.v1';
   const MS_ICONS = ['star', 'groom', 'paw', 'home', 'cake', 'sprout', 'car'];
@@ -850,15 +850,19 @@
     const r = db.settings.research || {};
     const when = researchAgreed() && r.at ? '<p class="small research-when">同意した日：' + esc(new Date(r.at).toLocaleDateString('ja-JP')) + '</p>' : '';
     return '<section class="card research-card"><h2>' + ic('eye') + ' 研究・開発への協力（任意）</h2>' +
-      '<p class="small">ことぽすとは将来、同意してくださった方の記録を、ペットの医療の研究とアプリの改良に役立てたいと考えています。</p>' +
-      '<ul class="small research-points">' +
+      '<p class="small">同意した方の記録を、将来、ペットの医療の研究とアプリの改良に使わせていただきます。だれのペットかわからない形にしてから使い、いつでもやめられます。</p>' +
+      privacyMore('<ul class="small research-points">' +
       '<li>いまは、記録はこの端末の外に出ません。集め始めるのは、ログイン機能ができて、あなたがそれを使い始めてからです。</li>' +
       '<li>使うのは、名前・住所・電話番号などを外し、だれのペットかわからない形にした記録だけです。</li>' +
       '<li>一頭ずつの記録や、あなたがわかる情報を、ほかの会社に売ったり渡したりしません。外に出すのは、たくさんの記録をまとめた統計だけです。</li>' +
       '<li>同意しなくても、すべての機能をこれまでどおり使えます。いつでもここでやめられます。</li>' +
-      '</ul>' +
+      '</ul>', '同意の前に読む（4項目）') +
       '<label class="check-row"><input type="checkbox" data-action-change="toggleResearch"' + (researchAgreed() ? ' checked' : '') + '><span>研究・開発への協力に同意する</span></label>' + when +
       '<p class="muted small">説明の内容を変えるときは、あらためて同意をお願いします。</p></section>';
+  }
+  /* プライバシーの詳しい説明は、要点の下に「くわしく見る」でたたむ（ADR-052） */
+  function privacyMore(inner, label) {
+    return '<details class="pv-more"><summary>' + esc(label || 'くわしく見る') + '</summary><div class="pv-body">' + inner + '</div></details>';
   }
   M.hapticOn = hapticOn;
   /* v2案3：記録の種類ごとに、マスコットの反応を変える（食べる・喜ぶ・心配） */
@@ -1426,7 +1430,7 @@
           (iv.savedId ? '<p class="ok-text">✓ 保存済み（緊急時の案内からも確認できます）</p>' : '<button type="button" class="btn ghost block" data-action="saveMemo">この端末に保存</button>') +
           '<button type="button" class="btn ghost block" data-action="shareInterview">病院への共有リンク・QRコードを作る</button>' +
           '<button type="button" class="btn ghost block" data-action="ivRestart">新しく問診をやり直す</button></div>' +
-          '<p class="disclaimer">このメモは飼い主様の入力内容を整理したものであり、診断ではありません。受診の要否や緊急度は動物病院にご相談ください。</p>';
+          '<p class="disclaimer">診断ではありません。受診するかは、動物病院に相談してください。</p>';
       }
     }
     if (iv.step > 1 && a.symptoms.some((x) => D.CAUTION_SYMPTOMS.indexOf(x) >= 0)) {
@@ -1702,12 +1706,15 @@
   function renderSettings() {
     const h = db.settings.hospital;
     let html = '<h1 class="page-title">設定・データ管理</h1><!--SET-INDEX-->';
-    html += '<section class="card notice"><h2>' + ic('lock') + ' データの保存について</h2><p>記録はこの端末のブラウザ内（ローカルストレージ）にのみ保存されます。</p><ul>' +
-      '<li>他のスマホやパソコンとは<strong>自動で同期されません</strong>。</li>' +
-      (POST && POST.enabled() ? '<li>病院からのお手紙を受け取ることは同期ではありません。届くのは先生が送ったお手紙だけで、あなたの記録が病院に送られることはありません。</li>' : '') +
-      '<li>ブラウザの履歴・サイトデータを消去すると記録も消えます。</li>' +
+    html += '<section class="card notice"><h2>' + ic('lock') + ' データの保存について</h2><p>記録は、この端末のブラウザの中だけに保存します。</p><ul>' +
+      '<li>ほかのスマホやパソコンとは<strong>自動で同期されません</strong>。</li>' +
+      '<li>ブラウザの履歴・サイトデータを消すと、記録も消えます。</li>' +
       '<li>写真はバックアップに含まれません（記録の文字と数字だけが入ります）。機種を変えるときは、写真はスマホのアルバムなどに残しておいてください。</li>' +
       '<li>iPhoneでは、ホーム画面に追加したアプリとSafariでは保存場所が別になります。</li></ul>' +
+      privacyMore('<ul><li>保存先は、このブラウザの「ローカルストレージ（この端末の中）」です。ことぽすとの運営者には届きません。</li>' +
+        '<li>機種変更のときは、下の「ファイルに書き出す」でバックアップ（記録の控え）を作り、新しい端末で取り込んでください。</li>' +
+        (POST && POST.enabled() ? '<li>病院からのお手紙を受け取ることは、同期ではありません。届くのは先生が送ったお手紙だけです。あなたの記録が病院に送られることはありません。</li>' : '') +
+        '<li>すべての記録は、設定のいちばん下の「すべてのデータを削除」で消せます。</li></ul>') +
       '<p class="muted small">最終バックアップ：' + (db.settings.lastBackupAt ? esc(fmtDateTime(toLocalInput(new Date(db.settings.lastBackupAt)))) : 'まだありません') + '</p>' +
       (storageOk ? '' : '<p class="error-text">現在このブラウザでは保存できない状態です。</p>') + '</section>';
     html += '<section class="card"><h2>' + ic('pin') + ' 使い方チュートリアル</h2><p>8つのクエストで、ことぽすとの使い方をひと通り体験できます。</p>' +
@@ -1750,17 +1757,17 @@
       '<button type="button" class="btn ghost block" data-action="exportAllCsv"' + (db.logs.length ? '' : ' disabled') + '>すべての記録をCSVで書き出す</button></div></section>';
 
     html += '<section class="card"><h2>' + ic('star', 'h-ic') + ' プラン</h2><p class="small">いまのプラン：<strong>無料</strong></p><p class="muted small">プロ（月600円）・ファミリー（月980円）は準備中です。</p><button type="button" class="btn ghost block" data-nav="plans">プランを見る</button></section>';
-    html += '<section class="card"><h2>' + ic('note', 'h-ic') + ' 外部に送られるデータ</h2><p class="muted small">ふだんの記録は、この端末の中だけに残ります。次の操作をしたときだけ、外部に情報が渡ります。</p><ul class="small">' +
+    html += '<section class="card"><h2>' + ic('note', 'h-ic') + ' 外部に送られるデータ</h2><p class="small">ふだんの記録は、この端末の中だけに残ります。外に出るのは、あなたが送る操作をしたときだけです。</p>' + privacyMore('<ul class="small">' +
       '<li><strong>AIにたのむ</strong>：たのんだときだけ、うちの子のプロフィールと最近60日の記録の抜粋が、ことぽすとのサーバーを通ってAIの会社（Anthropic）に送られます。ことぽすとのサーバーは保存しません。使わなければ送られません。</li>' +
       '<li><strong>クラウドバックアップ</strong>：記録を<strong>端末で暗号にしてから</strong>預けます。合言葉は端末の中だけにあるため、ことぽすとは中身を読めません。</li>' +
       '<li><strong>病院への共有リンク</strong>：選んだ情報がリンク自体に入ります。LINE・メールで送ると、その送信履歴にも残ります。</li>' +
       '<li><strong>Googleカレンダーに追加</strong>：ペット名・予定名・メモがGoogleに送られます。</li>' +
       '<li><strong>近くの動物病院を探す</strong>：Googleマップで検索します（検索語は「動物病院」などの固定の言葉だけです）。</li>' +
       '<li><strong>電話・共有ボタン</strong>：スマホの電話アプリや共有先のアプリに渡ります。</li>' +
-      '<li><strong>文字の形（フォント）</strong>：見出しの丸い文字をGoogle Fontsから読み込みます。このとき端末の通信情報（IPアドレスなど）がGoogleに渡りますが、記録の内容は送られません。</li></ul></section>';
+      '<li><strong>文字の形（フォント）</strong>：見出しの丸い文字をGoogle Fontsから読み込みます。このとき端末の通信情報（IPアドレスなど）がGoogleに渡りますが、記録の内容は送られません。</li></ul><p class="small">くわしくは <button type="button" class="link" data-nav="legal">プライバシーポリシー</button> をご覧ください。</p>', '7つの場面を見る') + '</section>';
     html += '<section class="card"><h2>' + ic('home', 'h-ic') + ' ホーム画面に追加</h2><p class="muted small">iPhone（Safari）：共有ボタン →「ホーム画面に追加」<br>Android（Chrome）：右上メニュー →「ホーム画面に追加」または「アプリをインストール」</p></section>';
 
-    html += '<section class="card"><h2>このアプリについて</h2><p class="small">ことぽすと デモ版 v' + APP_VERSION + '</p><p class="muted small">本アプリは健康記録と情報整理のためのツールです。病気の診断、治療方針の決定、緊急度の判定は行いません。体調に不安があるときは動物病院にご相談ください。</p>' +
+    html += '<section class="card"><h2>このアプリについて</h2><p class="small">ことぽすと デモ版 v' + APP_VERSION + '</p><p class="muted small">診断や緊急度の判定はしません。体調が不安なときは、動物病院に相談してください。</p>' +
       '<p class="muted small">ペット ' + db.pets.length + '頭／記録 ' + db.logs.length + '件／問診メモ ' + db.memos.length + '件／予定 ' + db.reminders.length + '件</p>' +
       '<button type="button" class="btn danger-ghost block" data-action="wipe">すべてのデータを削除</button></section>';
     return settingsIndex(html);
@@ -2149,7 +2156,7 @@
     const pet = { name: p.n, species: p.s, breed: p.b, birthday: p.bd, sex: p.sx, weight: p.w, memo: p.m };
     let html = '<section class="card shared-head"><p class="tag">受診用サマリー</p><h1>' + esc(pet.name) + '</h1>' +
       '<p class="muted small">作成：' + esc(fmtDateTime(s.c)) + '／表示期限：' + esc(fmtDateTime(toLocalInput(new Date(s.x)))) + '</p>' +
-      '<p class="disclaimer">飼い主が ことぽすと に入力した情報です。診断や医学的な判断を含むものではなく、内容の正確性は ことぽすと では確認していません。</p></section>';
+      '<p class="disclaimer">飼い主が入力した情報です。診断ではなく、内容の正しさも確認していません。</p></section>';
     html += keyPointsHtml(s, pet);
     html += '<section class="card"><h2>ペット情報</h2><dl class="pet-dl">' +
       '<dt>種類</dt><dd>' + esc(speciesOf(pet.species).label + (pet.breed ? '・' + pet.breed : '')) + '</dd>' +
@@ -2325,7 +2332,7 @@
     const pet = activePet();
     if (!pet) return html + '<section class="card"><p>ペットを登録すると使えます。</p><button type="button" class="btn primary block" data-action="newPet">＋ ペットを登録する</button></section>';
     html += petChips(pet.id, 'selectPet');
-    html += '<p class="notice-small">パッケージの成分表示とあげている量から、一般的な基準での目安を計算します。診断や治療ではありません。</p>';
+    html += '<p class="notice-small">一般的な基準でのめやすです。診断ではありません。</p>';
     const nu = pet.nutri || {};
     html += '<section class="card"><h2>' + esc(pet.name) + 'について</h2>' +
       '<label class="check"><input type="checkbox" data-nutri="restricted"' + (nu.restricted ? ' checked' : '') + '> 療法食を食べている、または持病で食事の指示を受けている</label>' +
@@ -3166,7 +3173,7 @@
         (e.id ? '<button type="button" class="wtl-edit" data-action="editMilestone" data-id="' + esc(e.id) + '" aria-label="' + esc(e.t) + 'を直す">' + ic('edit') + '</button>' : '') + '</li>').join('') + '</ul>';
     }
     html += '<button type="button" class="btn ghost block" data-action="newMilestone">' + ic('plus') + ' できごとを書き足す</button>';
-    html += '<p class="wh-note muted small">通院・ワクチン・誕生日・うちに来た日は、記録から自動で入ります。そのほかの出来事は自由に書き足せます。アプリが体重や病気を判断することはありません。</p>';
+    html += '<p class="wh-note muted small">通院・誕生日などは自動で入ります。体重や病気を判断することはありません。</p>';
     html += '<button type="button" class="btn primary block" data-action="quick" data-cat="weight">' + ic('weight') + ' 今日の体重を記録する</button>';
     return html;
   }
@@ -3769,10 +3776,13 @@
     }
     if (!aiConsented()) {
       return html + '<section class="card"><h2>はじめに、ひとつだけ確認させてください</h2>' +
-        '<p>AIにたのむと、<strong>そのときに必要な記録の抜粋</strong>（うちの子のプロフィールと、最近60日の記録）が、ことぽすとのサーバーを通ってAIの会社（Anthropic）に送られます。</p>' +
-        '<ul class="plan-items"><li>送るのは、たのんだときだけです。ふだんは送りません</li>' +
-        '<li>ことぽすとのサーバーは、送った内容を<strong>保存しません</strong></li>' +
-        '<li>同意しなくても、記録・緊急時の案内など、ほかの機能はすべて使えます</li></ul>' +
+        '<p>たのんだときだけ、記録の一部をAIの会社（Anthropic）に送ります。ことぽすとのサーバーは、送った内容を<strong>保存しません</strong>。</p>' +
+        privacyMore('<ul class="plan-items"><li>送るもの：うちの子のプロフィールと、最近60日の記録の抜粋</li>' +
+        '<li>送る道すじ：この端末 → ことぽすとのサーバー（保存しない）→ AIの会社（Anthropic）</li>' +
+        '<li>送るとき：AIにたのんだときだけです。ふだんは送りません</li>' +
+        '<li>AIを使わなければ、何も送られません</li></ul>' +
+        '<p class="small">くわしくは <button type="button" class="link" data-nav="legal">プライバシーポリシー</button> をご覧ください。</p>', '送るものをくわしく見る') +
+        '<p class="small">同意しなくても、記録・緊急時の案内など、ほかの機能はすべて使えます。</p>' +
         '<button type="button" class="btn primary block" data-action="aiConsent">わかりました。AIを使います</button>' +
         '<button type="button" class="btn ghost block" data-nav="home">やめておく</button></section>';
     }
@@ -3782,7 +3792,7 @@
         AI.TASKS.map((t) => '<button type="button" class="tile" data-action="aiPick" data-task="' + esc(t.id) + '">' +
           '<span class="tile-ic" aria-hidden="true">' + ic(t.icon) + '</span>' + esc(t.label) + '</button>').join('') +
         '</div></section>' +
-        '<p class="notice-small">AIは病気の判断やお薬の量にはお答えしません。体調に不安があるときは動物病院にご相談ください。</p>';
+        '<p class="notice-small">病気の判断とお薬の量には答えません。不安なときは動物病院へ。</p>';
       html += aiLeftHtml();
       return html;
     }
