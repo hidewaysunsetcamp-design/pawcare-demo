@@ -50,6 +50,7 @@ def nav(page, view, selector=None):
     else:
         page.click(selector or f'[data-nav={view}] >> nth=0')
     page.wait_for_function('v => document.body.dataset.view === v', arg=view)
+    open_settings(page)
 
 
 def qtap(page, cat):
