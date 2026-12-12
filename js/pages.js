@@ -33,25 +33,29 @@
     });
   }
 
+  /* 紹介ページの文（ADR-055・簡素化の仕様書 A）：1文40字・1段落2文まで */
   var FEATURES = [
-    { ic: 'bolt', t: 'ワンタップ記録', b: 'ごはん・お水・トイレ・元気・お薬・体重。様子を見たその場で1タップ。続けるハードルを、いちばん低くしました。', n: '記録はホーム画面に一本化' },
-    { ic: 'note', t: '問診メモ', b: '病院で聞かれることを、順番に答えるだけ。毎日の記録は自動で反映され、答えに合わせて質問が増えます。', n: '途中で閉じても続きから' },
-    { ic: 'shield', t: 'もしもカード＆緊急時の案内', b: '持病・アレルギー・かかりつけを1枚にまとめた「もしもカード」と、誤食などの緊急時の案内を、すぐ開ける場所に。', n: '家族との共有を想定した設計' }
+    { ic: 'bolt', t: '1タップで記録', b: 'ごはん・トイレ・体重などを、見たその場で記録します。' },
+    { ic: 'note', t: '問診メモ', b: '病院で聞かれることに、順に答えるだけです。毎日の記録も自動で入ります。' },
+    { ic: 'shield', t: 'もしもカードと緊急時', b: '持病やかかりつけを1枚にまとめます。緊急時の案内も、すぐ開けます。' }
   ];
 
   var STEPS = [
-    { t: 'うちの子を登録', b: '名前・種類・年齢を入れるだけ。複数頭も登録できます。' },
-    { t: '毎日ワンタップ', b: '様子を見たらタップ。カレンダーに色が付いていくので、抜けた日もすぐ分かります。' },
-    { t: '病院でそのまま見せる', b: '問診メモを開いて先生へ。QRコードでも渡せます。説明が短く、正確になります。' }
+    { t: 'うちの子を登録', b: '名前と種類を入れるだけです。' },
+    { t: '毎日1タップ', b: 'カレンダーに色が付き、抜けた日も分かります。' },
+    { t: '病院で見せる', b: '問診メモを先生へ。QRコードでも渡せます。' }
   ];
 
   var FAQ = [
-    ['登録やログインは必要ですか？', '必要ありません。開いたその日から使えます。ログイン機能は、端末を替えても記録が残るように、これから作ります。'],
-    ['記録したデータはどこに保存されますか？', 'いまは、お使いの端末のブラウザの中だけに保存されます。ほかの端末とは同期されません。機種変更のときは、設定画面からバックアップファイルを書き出して引き継いでください。'],
-    ['犬と猫、両方に使えますか？', '使えます。犬・猫のほかに、うさぎ・ハムスター・鳥・爬虫類・魚・リス・昆虫にも対応しています。ただし、危険な様子の案内など一部の内容は犬・猫向けです。'],
+    ['登録やログインは必要ですか？', '必要ありません。開いたその日から使えます。ログイン機能は、これから作ります。'],
+    ['記録したデータはどこに保存されますか？', 'この端末のブラウザの中だけに保存します。ほかの端末とは同期されません。機種変更のときは、設定からバックアップ（記録の控え）を書き出してください。'],
+    ['犬と猫、両方に使えますか？', '使えます。うさぎ・鳥・魚など、9種類に対応しています。危険な様子の案内など、一部は犬・猫向けです。'],
     ['病気の診断はしてくれますか？', 'しません。見た様子を整理して、先生に伝えやすくするアプリです。診断や治療は、動物病院にご相談ください。'],
-    ['お金はかかりますか？', '無料で使えます。緊急時の案内・電話・もしもカード・QRは、これからもずっと無料のままにします。有料プランは準備中です。']
+    ['お金はかかりますか？', '無料で使えます。有料プランは準備中です。']
   ];
+
+  /* 無料の約束（全サイトでこの1か所の文言を使う） */
+  var FREE_PROMISE = '緊急時の案内・電話・もしもカード・QRの要点は、ずっと無料です。';
 
   var PLANS = [
     { id: 'free', name: 'フリー', price: '¥0', per: '／ずっと無料', lead: '1頭の毎日の記録に。', items: ['うちの子の登録 1頭', 'ワンタップ記録・カレンダー', '問診メモ', 'もしもカード・緊急時の案内'], now: true },
@@ -73,12 +77,12 @@
   function aboutHtml() {
     var h = '<section class="pg-hero">' +
       '<p class="pg-badge">' + icon('check') + 'ペットの健康記録アプリ</p>' +
-      '<h1 class="pg-h1">うちの子の<span class="hl">「いつも」</span>を、<br>先生へ<span class="hl-t">ちゃんと届ける。</span></h1>' +
-      '<p class="pg-lead">ごはん・トイレ・元気の様子はワンタップで記録。動物病院で聞かれることを問診で整理して、そのまま先生に見せられます。「なんとなく元気がない」を、伝わる記録に。</p>' +
+      '<h1 class="pg-h1">うちの子の<span class="hl">「いつも」</span>を、<br><span class="hl-t">先生へ。</span></h1>' +
+      '<p class="pg-lead">毎日の様子を、1タップで記録します。病院では、そのまま先生に見せられます。</p>' +
       '<div class="pg-ctas"><button type="button" class="btn primary" data-action="newPet">無料ではじめる</button>' +
       '<button type="button" class="btn ghost" data-action="loadSample">サンプルで試す</button></div>' +
       '<ul class="pg-trust">' +
-      ['ログイン不要ですぐ使える', 'データは端末の中に保存', '緊急時の機能はずっと無料'].map(function (t) {
+      ['ログインなし', '記録は端末の中', '緊急時の機能は無料'].map(function (t) {
         return '<li>' + icon('check', 'ok') + esc(t) + '</li>';
       }).join('') + '</ul>' +
       '<div class="pg-hero-art" aria-hidden="true">' +
@@ -86,31 +90,28 @@
         return '<img src="img/avatars/' + f + '.webp" alt="" width="84" height="84" loading="lazy">';
       }).join('') + '</div></section>';
 
-    h += '<section class="pg-sec"><p class="pg-eyebrow">できること</p><h2>できることは、3つに絞りました</h2>' +
-      '<p class="pg-sub">多機能より「毎日続くこと」。記録する、まとめる、備える。この3つだけを、迷わず使える形にしています。</p>' +
+    h += '<section class="pg-sec"><h2>できること</h2>' +
       '<div class="pg-cards">' + FEATURES.map(function (f) {
-        return '<div class="pg-card"><span class="pg-card-ic">' + icon(f.ic) + '</span><h3>' + esc(f.t) + '</h3><p>' + esc(f.b) + '</p>' +
-          '<p class="pg-note">' + icon('check', 'ok') + esc(f.n) + '</p></div>';
+        return '<div class="pg-card"><span class="pg-card-ic">' + icon(f.ic) + '</span><p class="pg-t">' + esc(f.t) + '</p><p>' + esc(f.b) + '</p></div>';
       }).join('') + '</div></section>';
 
-    h += '<section class="pg-sec alt"><p class="pg-eyebrow">使い方</p><h2>使い方は、登録なしで3ステップ</h2>' +
-      '<p class="pg-sub">アプリのインストールも、アカウント登録も要りません。開いたら、その日から記録が始まります。</p>' +
+    h += '<section class="pg-sec alt"><h2>使い方</h2>' +
+      '<p class="pg-sub">インストールも登録も要りません。</p>' +
       '<ol class="pg-steps">' + STEPS.map(function (s, i) {
-        return '<li><span class="pg-num">' + (i + 1) + '</span><div><h3>' + esc(s.t) + '</h3><p>' + esc(s.b) + '</p></div></li>';
+        return '<li><span class="pg-num">' + (i + 1) + '</span><div><p class="pg-t">' + esc(s.t) + '</p><p>' + esc(s.b) + '</p></div></li>';
       }).join('') + '</ol></section>';
 
-    h += '<section class="pg-sec"><p class="pg-eyebrow">料金</p><h2>料金は、トップから見える場所に</h2>' +
-      '<p class="pg-sub">まずは無料で十分に使えます。頭数が増えたら、家族で共有したくなったら、そのときに。</p>' +
+    h += '<section class="pg-sec"><h2>料金</h2>' +
       plansCards() +
-      '<p class="pg-fine">命に関わる機能（緊急時の案内・電話・もしもカード・QRの要点）は、有料プランができたあとも無料のままにします。</p></section>';
+      '<p class="pg-fine">' + esc(FREE_PROMISE) + '</p></section>';
 
-    h += '<section class="pg-sec alt"><p class="pg-eyebrow">よくある質問</p><h2>よくある質問</h2><div class="pg-faq">' +
+    h += '<section class="pg-sec alt"><h2>よくある質問</h2><div class="pg-faq">' +
       FAQ.map(function (q) {
         return '<details><summary>' + esc(q[0]) + '</summary><p>' + esc(q[1]) + '</p></details>';
       }).join('') + '</div></section>';
 
-    h += '<section class="pg-cta"><h2>今日の「いつも」から、記録をはじめよう。</h2>' +
-      '<p>登録は名前と種類だけ。1分で終わります。</p>' +
+    h += '<section class="pg-cta"><p class="pg-cta-t">今日の「いつも」から、はじめましょう。</p>' +
+      '<p>登録は1分で終わります。</p>' +
       '<button type="button" class="btn primary block" data-action="newPet">無料ではじめる</button></section>';
     return h;
   }
@@ -118,50 +119,55 @@
   function plansCards() {
     return '<div class="pg-plans">' + PLANS.map(function (p) {
       return '<div class="pg-plan' + (p.rec ? ' rec' : '') + '">' + (p.rec ? '<span class="pg-rec">おすすめ</span>' : '') +
-        '<h3>' + esc(p.name) + '</h3><p class="pg-price">' + esc(p.price) + '<small>' + esc(p.per) + '</small></p>' +
+        '<p class="pg-t">' + esc(p.name) + '</p><p class="pg-price">' + esc(p.price) + '<small>' + esc(p.per) + '</small></p>' +
         '<p class="pg-plan-lead">' + esc(p.lead) + '</p><ul>' +
         p.items.map(function (i) { return '<li>' + icon('check', 'ok') + esc(i) + '</li>'; }).join('') + '</ul>' +
         (p.now ? '<button type="button" class="btn primary block" data-action="newPet">無料ではじめる</button>'
-               : '<p class="pg-soon">◆ 有料プランは準備中です</p>') + '</div>';
+               : '<p class="pg-soon">有料プランは準備中です。</p>') + '</div>';
     }).join('') + '</div>';
   }
 
   /* 運営情報・規約（#/legal）。本文は下書き（弁護士の確認前） */
   function legalHtml() {
-    var h = '<h1 class="page-title">運営情報・規約</h1>' +
+    /* ADR-055：見出し（H2）は4つ。条文はタップで開く。医療についての共通の決まりは「第0条」の1か所 */
+    var fold = function (t, body, id) { return '<details class="pv-more"' + (id ? ' id="' + id + '"' : '') + '><summary>' + t + '</summary><div class="pv-body">' + body + '</div></details>'; };
+    var h = '<h1 class="page-title">運営情報と規約</h1>' +
       '<nav class="set-index" aria-label="このページの目次">' +
-      [['lg-about', '運営者情報'], ['lg-terms', '利用規約'], ['lg-billing', '有料プランの利用条件'], ['lg-privacy', 'プライバシーポリシー'], ['lg-contact', 'お問い合わせ'], ['lg-tokushoho', '特定商取引法に基づく表記']]
+      [['lg-about', '運営者とお問い合わせ'], ['lg-terms', '利用規約'], ['lg-privacy', 'プライバシーポリシー'], ['lg-tokushoho', '特定商取引法に基づく表記']]
         .map(function (x) { return '<button type="button" class="chip" data-action="jumpTo" data-id="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</nav>' +
-      '<p class="draft-note">利用規約とプライバシーポリシーは下書きです。正式公開の前に、専門家の確認を受けます。</p>';
+      '<p class="draft-note">規約とプライバシーポリシーは下書きです。公開前に専門家の確認を受けます。</p>';
 
-    h += '<section class="card" id="lg-about"><h2>運営者情報</h2><dl class="kv">' +
+    h += '<section class="card" id="lg-about"><h2>運営者とお問い合わせ</h2><dl class="kv">' +
       '<dt>サービス名</dt><dd>ことぽすと（KOTOPOST）</dd>' +
       '<dt>運営者</dt><dd>' + val(OWNER.name) + '</dd>' +
       '<dt>運営責任者</dt><dd>' + val(OWNER.representative) + '</dd>' +
       '<dt>所在地</dt><dd>' + val(OWNER.address) + '</dd>' +
       '<dt>連絡先</dt><dd><a href="mailto:' + esc(OWNER.email) + '">' + esc(OWNER.email) + '</a></dd>' +
-      '</dl></section>';
+      '</dl><div id="lg-contact"><p class="label">お問い合わせ</p>' +
+      '<p>ご意見・ご要望・不具合のご連絡は、こちらまでお願いします。</p>' +
+      '<p><a class="btn ghost block" href="mailto:' + esc(OWNER.email) + '?subject=' + encodeURIComponent('ことぽすと お問い合わせ') + '">' + esc(OWNER.email) + 'にメールする</a></p>' +
+      '<p class="muted small">動物の体調についてのご相談にはお答えできません。かかりつけの動物病院にご相談ください。</p></div></section>';
 
-    h += '<section class="card" id="lg-terms"><h2>利用規約</h2><ol class="lg-list">' + [
+    h += '<section class="card" id="lg-terms"><h2>利用規約</h2>' +
+      '<div class="lg-zero"><p class="label">第0条　医療ではありません（すべての条文に共通）</p>' +
+      '<p>本サービスは、飼い主の方が見た様子を記録し、整理して動物病院に伝えるための道具です。<strong>病気の診断や治療の指示は行いません（有料プランを含みます）。</strong>体調に不安があるときは、必ず動物病院にご相談ください。本サービスの内容をもとに受診を見合わせるなどの判断は、なさらないでください。</p></div>' +
+      '<p class="small">条文をタップすると開きます。</p>' + [
       ['目的', 'この規約は、ことぽすと（以下「本サービス」）の利用条件を定めるものです。本サービスを使われた方は、この規約に同意したものとします。'],
-      ['本サービスの性質', '本サービスは、飼い主の方が見た様子を記録し、整理して動物病院に伝えるための道具です。<strong>病気の診断や治療の指示は行いません。</strong>体調に不安があるときは、必ず動物病院にご相談ください。本サービスの内容をもとに受診を見合わせるなどの判断は、なさらないでください。'],
       ['データの保存', '記録は、お使いの端末のブラウザの中に保存されます。ほかの端末とは同期されません。端末の故障・買い替え・ブラウザのデータ消去によって、記録が失われることがあります。大切な記録は、設定画面からバックアップを書き出して保管してください。'],
       ['禁止事項', '法令に反する行為、本サービスの運営を妨げる行為、ほかの方の権利を侵害する行為はご遠慮ください。'],
       ['免責', '本サービスは現状のまま提供されます。運営者は、本サービスの利用によって生じた損害について、故意または重大な過失がある場合を除き、責任を負いません。'],
       ['規約の変更', 'この規約は変更することがあります。変更したときは、本ページでお知らせします。'],
       ['準拠法', 'この規約は日本法に従って解釈されます。']
-    ].map(function (x) { return '<li><strong>' + x[0] + '</strong><p>' + x[1] + '</p></li>'; }).join('') + '</ol></section>';
-
-    h += '<section class="card" id="lg-billing"><h2>有料プランの利用条件</h2>' +
-      '<ol class="terms-list">' +
+    ].map(function (x, i) { return fold('第' + (i + 1) + '条　' + x[0], '<p>' + x[1] + '</p>'); }).join('') +
+      fold('有料プランの利用条件', '<ol class="terms-list">' +
       '<li><strong>料金と自動更新</strong>　有料プランは、1か月または1年ごとの自動更新です。各期間のはじめに、表示した金額（税込）をクレジットカードで決済します。</li>' +
       '<li><strong>解約</strong>　アプリの「アカウント」からいつでも解約できます。解約した場合も、お支払い済みの期間の終わりまではご利用いただけます。日割りでの返金はありません。</li>' +
       '<li><strong>支払いができなかったとき</strong>　カードの有効期限切れなどで決済できない場合、一定期間ののち有料の機能を停止します。記録そのものは端末に残り、無料の機能はそのままお使いいただけます。</li>' +
       '<li><strong>価格の変更</strong>　価格を変える場合は、適用の30日前までにアプリとメールでお知らせします。変更に同意いただけない場合は、適用前に解約できます。</li>' +
       '<li><strong>命に関わる機能</strong>　緊急時の案内・電話の読み上げメモ・病院に渡すQRの要点・もしもカードは、料金プランにかかわらず、いつでも無料でお使いいただけます。</li>' +
       '<li><strong>サービスの終了</strong>　やむを得ずサービスを終了する場合は、3か月前までにお知らせし、未提供分を返金します。終了後も、お手元の端末のデータと書き出したバックアップは残ります。</li>' +
-      '<li><strong>医療ではありません</strong>　有料プランを含め、ことぽすとは病気の診断・治療の指示を行いません。体調に不安があるときは動物病院にご相談ください。</li>' +
-      '</ol></section>';
+      '<li><strong>医療ではありません</strong>　第0条のとおり、有料プランでも診断・治療の指示は行いません。</li>' +
+      '</ol>', 'lg-billing') + '</section>';
 
     /* プライバシーポリシー（ADR-052）：要点は見える場所に、詳しい説明は項目ごとに「タップで開く」 */
     var fold = function (t, body) { return '<details class="pv-more"><summary>' + t + '</summary><div class="pv-body">' + body + '</div></details>'; };
@@ -188,11 +194,6 @@
       fold('アカウントの削除', '<p>アカウントの削除をご希望の場合は、お問い合わせ先までご連絡ください。メールアドレスと契約の記録を消します（法令で保存が必要な取引記録を除きます）。</p>') +
       fold('お問い合わせ', '<p>このポリシーについてのご質問は、下の連絡先までお願いします。</p>') +
       '</section>';
-
-    h += '<section class="card" id="lg-contact"><h2>お問い合わせ</h2>' +
-      '<p>ご意見・ご要望・不具合のご連絡は、こちらまでお願いします。</p>' +
-      '<p><a class="btn ghost block" href="mailto:' + esc(OWNER.email) + '?subject=' + encodeURIComponent('ことぽすと お問い合わせ') + '">' + esc(OWNER.email) + 'にメールする</a></p>' +
-      '<p class="muted small">動物の体調についてのご相談にはお答えできません。かかりつけの動物病院にご相談ください。</p></section>';
 
     h += '<section class="card" id="lg-tokushoho"><h2>特定商取引法に基づく表記</h2>' +
       (OWNER.name && OWNER.address && OWNER.phone ? '' : '<p class="notice-small">有料プランの販売開始までに、この欄の事業者名・所在地・電話番号を記入します。記入までは有料プランを販売しません。</p>') +

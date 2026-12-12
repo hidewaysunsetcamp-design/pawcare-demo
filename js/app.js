@@ -27,7 +27,7 @@
   function catIcon(cat) { return I ? I.forCat(cat) : ''; }
   /* 絵文字のかわりに使う単色アイコン（v1.26） */
   function ic(name, cls) { return I ? I.svg(name, cls) : ''; }
-  const APP_VERSION = '2.12.0';
+  const APP_VERSION = '2.13.0';
   const RESEARCH_TERMS_V = 1; // 研究・開発への協力の説明文の版。文を変えたら上げる（同意はやり直し）
   const STORAGE_KEY = 'pawcare.v1';
   const MS_ICONS = ['star', 'groom', 'paw', 'home', 'cake', 'sprout', 'car'];
@@ -4062,18 +4062,20 @@
     html += '<section class="card"><div class="guide-pick"><label>動物<select data-guide="species">' + optionsHtml(D.SPECIES, sp) + '</select></label>' +
       '<label>品種<select data-guide="breed">' + optionsHtml(breeds.map((b) => ({ id: b, label: b })), guideSel.breed, '（動物の基本だけ見る）') + '</select></label></div>' +
       (pet ? '<p class="small muted">はじめは「' + esc(pet.name) + '」の種類・品種を表示しています。</p>' : '') + '</section>';
-    const rows = [['temp', '温度', g.temp], ['water', '湿度', g.humid], ['bowl', 'ごはん', g.food], ['bed', '寝床・住まい', g.bed], ['paw', '習性', g.habit]];
-    html += '<section class="card guide-env"><h2>' + esc(guideSel.breed || sLabel) + 'の基本の環境（おすすめ）</h2><dl class="guide-dl">' +
+    const rows = [['temp', '温度', g.temp], ['water', '湿度', g.humid], ['bowl', 'ごはん', g.food], ['bed', 'すみか', g.bed], ['paw', 'くらし', g.habit]];
+    html += '<section class="card guide-env"><h2>' + esc(guideSel.breed || sLabel) + 'の暮らしのめやす</h2><dl class="guide-dl">' +
       rows.map((r) => '<div><dt><span class="care-ic" aria-hidden="true">' + ic(r[0]) + '</span>' + esc(r[1]) + '</dt><dd>' + esc(r[2]) + '</dd></div>').join('') + '</dl></section>';
     if (g.breed) {
       html += '<section class="card guide-breed"><h2>' + esc(guideSel.breed) + 'について</h2>' +
-        '<p><strong>原産・ルーツ：</strong>' + esc(g.breed.origin) + '</p><p><strong>歴史：</strong>' + esc(g.breed.history) + '</p>' +
-        (g.breed.care ? '<p><strong>気をつけたいこと：</strong>' + esc(g.breed.care) + '</p>' : '') + '</section>';
+        (g.breed.care ? '<p class="label">気をつけたいこと</p><p>' + esc(g.breed.care) + '</p>' : '') +
+        '<p class="label">原産・ルーツ</p><p>' + esc(g.breed.origin) + '</p>' +
+        privacyMore('<p>' + esc(g.breed.history) + '</p>', guideSel.breed + 'の歴史（読みもの）') + '</section>';
     }
-    html += '<section class="card"><h2>' + esc(sLabel) + 'と人の歴史</h2><p>' + esc(g.history) + '</p></section>';
-    html += '<p class="small muted guide-note">※一般的な飼育の目安をまとめたもので、獣医師による監修を準備中です。年齢・季節・体調・個体によって合う環境は変わります。' +
-      (D.DOG_CAT.indexOf(sp) < 0 ? esc(sLabel) + 'はお店や病院によって勧める環境が違うこともあるので、迎えたお店や、' + esc(sLabel) + 'を診られる動物病院でも確認してください。' : '') +
-      '体調が気になるときは、この目安で判断せず動物病院に相談してください。</p>';
+    /* ADR-055：歴史は読みものなので、たたむ */
+    html += privacyMore('<p>' + esc(g.history) + '</p>', sLabel + 'と人の歴史（読みもの）');
+    html += '<p class="small muted guide-note">一般的なめやすです。体調が気になるときは、動物病院に相談してください。</p>' +
+      privacyMore('<p>獣医師による監修を準備中です。年齢・季節・体調・個体によって、合う環境は変わります。</p>' +
+        (D.DOG_CAT.indexOf(sp) < 0 ? '<p>' + esc(sLabel) + 'は、お店や病院によって勧める環境が違うこともあります。迎えたお店や、' + esc(sLabel) + 'を診られる動物病院でも確認してください。</p>' : ''), 'このめやすについて');
     return html;
   }
 

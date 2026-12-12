@@ -1368,3 +1368,8 @@ img[src^="blob:"] { filter: none !important; mix-blend-mode: normal !important; 
 /* ホームの一番上に出すとき（はじめての人） */
 #app > .quest-tile { margin: 0 0 14px; padding: 14px 16px; border-radius: 20px; background: var(--card, #fff); border: 2px solid #e8a33d; }
 .q-dots span svg { width: 14px; height: 14px; }
+/* ADR-055：見出しは h1・h2 だけ。カードの中の題は p.pg-t（見た目は前の h3 と同じ） */
+.pg-card .pg-t, .pg-steps .pg-t, .pg-plan .pg-t { font-size: 1.05rem; font-weight: 900; margin: 0 0 6px; }
+.pg-cta .pg-cta-t { font-family: var(--round-font); font-size: 1.4rem; font-weight: 900; margin: 0 0 8px; color: inherit; }
+.lg-zero { border-left: 4px solid var(--brand); background: var(--bg); border-radius: 12px; padding: 10px 14px; margin: 0 0 10px; }
+.lg-zero p { margin: 0 0 4px; line-height: 1.7; }
