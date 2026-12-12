@@ -850,7 +850,8 @@
     const r = db.settings.research || {};
     const when = researchAgreed() && r.at ? '<p class="small research-when">同意した日：' + esc(new Date(r.at).toLocaleDateString('ja-JP')) + '</p>' : '';
     return '<section class="card research-card"><h2>' + ic('eye') + ' 研究・開発への協力（任意）</h2>' +
-      '<p class="small">同意した方の記録を、将来、ペットの医療の研究とアプリの改良に使わせていただきます。だれのペットかわからない形にしてから使い、いつでもやめられます。</p>' +
+      '<p class="small">同意した方の記録を、将来、ペットの医療の研究とアプリの改良に使わせていただきます。</p>' +
+      '<ul class="small pv-sum"><li>いまは、記録はこの端末の外に出ません。</li><li>あなたがわかる情報を、ほかの会社に売ったり渡したりしません。</li><li>いつでもやめられます。</li></ul>' +
       privacyMore('<ul class="small research-points">' +
       '<li>いまは、記録はこの端末の外に出ません。集め始めるのは、ログイン機能ができて、あなたがそれを使い始めてからです。</li>' +
       '<li>使うのは、名前・住所・電話番号などを外し、だれのペットかわからない形にした記録だけです。</li>' +
