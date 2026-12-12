@@ -1316,19 +1316,39 @@ img[src^="blob:"] { filter: none !important; mix-blend-mode: normal !important; 
 .av.av-photo .av-body > img { position: absolute; left: 6%; top: 10%; width: 88%; height: 88%; object-fit: cover; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 6px 16px rgba(0, 0, 0, .15); box-sizing: border-box; }
 .av.av-photo .av-body { filter: none; }
 
-/* 探検ミッション（v2.6・ADR-048） */
-.tour-tile .gb-track { margin: 6px 0 8px; }
-.tour-tile p { margin: 0 0 8px; font-size: .92rem; line-height: 1.5; }
+/* 使い方チュートリアル（v2.9・ADR-051） */
+.quest-tile .qt-kicker, .quest-bar .qb-kicker, .quest-finale .qf-kicker { margin: 0; font-size: .74rem; font-weight: 700; letter-spacing: .08em; color: #c27a12; }
+.quest-tile h3 { margin: 2px 0 4px; }
+.quest-tile .qt-desc { margin: 0 0 8px; font-size: .9rem; line-height: 1.55; color: var(--muted, #6E6A5E); }
+.q-dots { display: flex; gap: 6px; margin: 4px 0 10px; flex-wrap: wrap; }
+.q-dots span { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: .72rem; font-weight: 700; background: var(--line); color: var(--muted, #6E6A5E); }
+.q-dots span.done { background: #1F5C46; color: #fff; }
+.q-dots span.now { background: #e8a33d; color: #fff; box-shadow: 0 0 0 3px rgba(232,163,61,.3); }
 .tt-actions, .tb-actions { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
-.tour-bar { margin: 0 0 14px; padding: 12px 14px; border-radius: 14px; background: var(--card, #fff); border: 2px dashed #e8a33d; }
-.tour-bar p { margin: 0 0 8px; line-height: 1.5; }
-.tour-bar .tb-step { font-size: .85rem; display: flex; align-items: center; gap: 6px; }
-.tour-bar .tb-step .ico, .tour-bar .tb-step svg { width: 18px; height: 18px; }
+.quest-bar { margin: 0 0 14px; padding: 12px 14px; border-radius: 14px; background: var(--card, #fff); border: 2px solid #e8a33d; }
+.quest-bar p { margin: 0 0 6px; line-height: 1.5; }
+.quest-bar .qb-title { font-weight: 700; font-size: 1.02rem; }
+.quest-bar .qb-guide { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 12px; background: #fff6e6; color: #5a4520; }
+.quest-bar .qb-ic svg { width: 18px; height: 18px; }
+.spot { box-shadow: 0 0 0 3px #e8a33d, 0 0 0 8px rgba(232,163,61,.28) !important; z-index: 5; animation: spotPulse 1.6s ease-in-out infinite; }
+.spot-rel { position: relative; }
+.tap-tag { position: absolute; top: -14px; right: 4px; padding: 2px 8px; border-radius: 99px; background: #e8a33d; color: #fff; font-size: .7rem; font-weight: 700; white-space: nowrap; pointer-events: none; z-index: 6; line-height: 1.6; }
+.bottom-nav .tap-tag, .fab .tap-tag { top: -20px; right: 50%; transform: translateX(50%); }
+@keyframes spotPulse { 0%, 100% { box-shadow: 0 0 0 3px #e8a33d, 0 0 0 8px rgba(232,163,61,.28); } 50% { box-shadow: 0 0 0 3px #e8a33d, 0 0 0 13px rgba(232,163,61,.1); } }
+@media (prefers-reduced-motion: reduce) { .spot { animation: none; } }
+.quest-finale { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(20,30,25,.55); padding: 20px; }
+.quest-finale .qf-inner { width: min(380px, 100%); background: var(--card, #fff); border-radius: 22px; padding: 22px 20px; text-align: center; }
+.quest-finale .qf-av { display: flex; justify-content: center; margin: 6px 0; }
+.quest-finale h2 { margin: 6px 0 8px; font-size: 1.25rem; }
+.quest-finale p { line-height: 1.6; }
+.quest-finale .qf-say { color: #1F5C46; font-weight: 700; }
 .tour-list { list-style: none; padding: 0; margin: 0 0 14px; display: grid; gap: 8px; }
 .tour-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--card, #fff); border: 1px solid var(--line); }
-.tour-item .ti-ic { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--bg2, #f2f2f2); }
-.tour-item .ti-ic svg { width: 20px; height: 20px; }
-.tour-item.done .ti-ic { background: #e8a33d; color: #fff; }
+.tour-item .ti-ic { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--line); font-weight: 700; }
+.tour-item .ti-ic svg { width: 18px; height: 18px; }
+.tour-item.done .ti-ic { background: #1F5C46; color: #fff; }
+.tour-item.now { border: 2px solid #e8a33d; }
+.tour-item.now .ti-ic { background: #e8a33d; color: #fff; }
 .tour-item .ti-txt { flex: 1; display: grid; gap: 2px; min-width: 0; }
 .tour-item .ti-txt small { color: var(--muted, #777); line-height: 1.4; }
 .tour-item .btn { flex: none; }
@@ -1345,3 +1365,6 @@ img[src^="blob:"] { filter: none !important; mix-blend-mode: normal !important; 
 .locked-page .btn { margin-top: 10px; }
 .tour-item.locked { opacity: .6; }
 .tour-item .ti-lock { flex: none; font-size: .8rem; color: var(--muted, #777); padding: 4px 10px; border-radius: 99px; border: 1px dashed currentColor; }
+/* ホームの一番上に出すとき（はじめての人） */
+#app > .quest-tile { margin: 0 0 14px; padding: 14px 16px; border-radius: 20px; background: var(--card, #fff); border: 2px solid #e8a33d; }
+.q-dots span svg { width: 14px; height: 14px; }
