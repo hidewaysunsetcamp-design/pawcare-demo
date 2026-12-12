@@ -1827,7 +1827,9 @@ def run_post(device_name):
         page.evaluate('location.hash = "#/settings"'); wait_rendered(page)
         st = page.inner_text('#app')
         check(f'[{tag}] post 同期されない旨は残る', '自動で同期されません' in st)
-        check(f'[{tag}] post お手紙は同期ではない旨', '病院からのお手紙を受け取ることは同期ではありません' in st)
+        # ADR-052：くわしい説明は「データの保存について」のたたみの中（タップで開く）
+        stc = page.locator('#app').text_content()
+        check(f'[{tag}] post お手紙は同期ではない旨（くわしく見るの中）', '病院からのお手紙を受け取ることは、同期ではありません' in stc and 'あなたの記録が病院に送られることはありません' in stc)
         # 作り直す前に、古い合鍵にまだ読んでいない手紙がある。病院側の無効化は一度失敗する（圏外のつもり）
         b6 = dict(base); b6['visit_ref'] = '66666666-2222-3333-4444-555555555555'; b6['letter'] = '作り直す直前の手紙'
         state['rows'].append({'seq': 6, 'kind': 'letter', 'verified': True, 'sent_at': '2026-12-06T10:00:00Z', 'body': b6})
