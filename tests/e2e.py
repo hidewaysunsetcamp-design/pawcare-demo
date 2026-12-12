@@ -481,7 +481,7 @@ def run(device_name):
         ab = page.inner_text('#app')
         check(f'[{tag}] 紹介ページに見出し・料金・無料の約束', 'ちゃんと届ける' in ab and '¥600' in ab and '緊急時の機能はずっと無料' in ab)
         check(f'[{tag}] 紹介ページの有料プランは「準備中」のまま', ab.count('有料プランは準備中です') >= 2, ab.count('有料プランは準備中です'))
-        check(f'[{tag}] 紹介ページで診断をしないと明示', '診断や治療の判断は、必ず動物病院' in page.locator('#app').text_content())
+        check(f'[{tag}] 紹介ページで診断をしないと明示', '診断や治療は、動物病院にご相談ください' in page.locator('#app').text_content())
         page.evaluate('location.hash="#/legal"'); wait_rendered(page)
         lg = page.inner_text('#app')
         check(f'[{tag}] 規約ページに5つの項目', all(x in lg for x in ['運営者情報', '利用規約', 'プライバシーポリシー', 'お問い合わせ', '特定商取引法に基づく表記']))
@@ -552,7 +552,7 @@ def run(device_name):
         backup = json.load(open(backup_path, encoding='utf-8'))
         check(f'[{tag}] JSONバックアップ', backup['app'] == 'PAWCARE' and len(backup['data']['pets']) == 2)
         page.screenshot(path=f'{SHOT}/{tag}-08-settings.png', full_page=True)
-        page.click('text=すべてのデータを削除')
+        page.click('[data-action=wipe]')
         page.wait_for_timeout(200)
         check(f'[{tag}] 全データ削除', 'ようこそ' in page.inner_text('#app'))
         page.click('[data-nav=settings]')
@@ -665,7 +665,7 @@ def run(device_name):
         page.click('.chip:has-text("ポチ")') if page.locator('.chip:has-text("ポチ")').count() else None
         page.click('[data-nav=nutrition]')
         page.wait_for_timeout(150)
-        check(f'[{tag}] ごはんチェック画面', 'ごはんチェック' in page.inner_text('#app') and '診断や治療ではありません' in page.inner_text('#app'))
+        check(f'[{tag}] ごはんチェック画面', 'ごはんチェック' in page.inner_text('#app') and '一般的な基準でのめやすです。診断ではありません' in page.inner_text('#app'))
         page.click('text=＋ 追加')
         page.fill('input[name=name]', 'ドライフードA')
         page.select_option('select[name=type]', 'complete')
@@ -1827,7 +1827,9 @@ def run_post(device_name):
         page.evaluate('location.hash = "#/settings"'); wait_rendered(page)
         st = page.inner_text('#app')
         check(f'[{tag}] post 同期されない旨は残る', '自動で同期されません' in st)
-        check(f'[{tag}] post お手紙は同期ではない旨', '病院からのお手紙を受け取ることは同期ではありません' in st)
+        # ADR-052：くわしい説明は「データの保存について」のたたみの中（タップで開く）
+        stc = page.locator('#app').text_content()
+        check(f'[{tag}] post お手紙は同期ではない旨（くわしく見るの中）', '病院からのお手紙を受け取ることは、同期ではありません' in stc and 'あなたの記録が病院に送られることはありません' in stc)
         # 作り直す前に、古い合鍵にまだ読んでいない手紙がある。病院側の無効化は一度失敗する（圏外のつもり）
         b6 = dict(base); b6['visit_ref'] = '66666666-2222-3333-4444-555555555555'; b6['letter'] = '作り直す直前の手紙'
         state['rows'].append({'seq': 6, 'kind': 'letter', 'verified': True, 'sent_at': '2026-12-06T10:00:00Z', 'body': b6})
@@ -2124,6 +2126,45 @@ def run_quest(device_name):
         ctx.close(); browser.close()
 
 
+def run_privacy(device_name):
+    """医療の文は核だけ・プライバシーは要点＋タップで開く詳しい説明（ADR-052・v2.10）"""
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'), args=['--no-sandbox'])
+        dev = dict(p.devices[device_name]); dev.pop('default_browser_type', None)
+        tag = device_name.split()[0]
+        ctx = browser.new_context(**dev, locale='ja-JP', timezone_id='Asia/Tokyo', service_workers='block')
+        page = ctx.new_page(); errors = []; attach_errors(page, errors, 'privacy')
+        page.goto(URL + '#/demo'); wait_rendered(page)
+        page.evaluate('location.hash = "#/settings"'); page.wait_for_function("document.body.dataset.view === 'settings'")
+        txt = page.inner_text('#app')
+        check(f'[{tag}] privacy 同期されない案内は、たたまずに見える', '自動で同期されません' in txt)
+        card = page.locator('section.card:has(h2:has-text("外部に送られるデータ"))')
+        more = card.locator('details.pv-more')
+        check(f'[{tag}] privacy 外部に送られるデータ：要点が見えて、詳しい説明は最初たたまれている',
+              'あなたが送る操作をしたときだけ' in card.inner_text() and more.count() == 1 and more.get_attribute('open') is None and 'Googleカレンダー' not in card.inner_text())
+        more.locator('summary').click()
+        check(f'[{tag}] privacy タップすると7つの場面が全部見える', more.get_attribute('open') is not None and card.locator('.pv-body li').count() == 7 and 'Anthropic' in card.inner_text())
+        rc = page.locator('.research-card')
+        check(f'[{tag}] privacy 研究への協力：要点が見えて、4項目はタップで開く',
+              'いつでもやめられます' in rc.inner_text() and rc.locator('details.pv-more .research-points li').count() == 4)
+        check(f'[{tag}] privacy このアプリについて：診断しない旨は1文の核だけ', '診断や緊急度の判定はしません。' in txt and '治療方針の決定' not in txt)
+        page.evaluate('location.hash = "#/legal"'); page.wait_for_function("document.body.dataset.view === 'legal'")
+        pv = page.locator('#lg-privacy')
+        check(f'[{tag}] privacy ポリシー：ひと目でわかるまとめ（3行）が見える', pv.locator('.pv-sum li').count() == 3 and pv.locator('.pv-sum').is_visible())
+        folds = pv.locator('details.pv-more')
+        n = folds.count()
+        check(f'[{tag}] privacy ポリシー：9項目すべて、最初はたたまれている', n == 9 and all(folds.nth(i).get_attribute('open') is None for i in range(n)), str(n))
+        body = pv.inner_html()
+        check(f'[{tag}] privacy ポリシー：事実は削っていない（Anthropic・Cloudflare・Stripe・60日・Googleカレンダー）',
+              all(k in body for k in ['Anthropic', 'Cloudflare', 'Stripe', '60日', 'Googleカレンダー', 'Google Fonts']))
+        pv.locator('summary:has-text("AIについて")').click()
+        check(f'[{tag}] privacy ポリシー：タップするとAIの説明が開く', 'Anthropic' in pv.inner_text())
+        check(f'[{tag}] privacy フッターの免責は核だけ', 'ことぽすとは診断・治療をしません。' in page.inner_text('body'))
+        js_err = [e for e in errors if 'Failed to load resource' not in e]
+        check(f'[{tag}] privacy JavaScriptエラーなし', not js_err, '; '.join(js_err[:5]))
+        ctx.close(); browser.close()
+
+
 ONLY = os.environ.get('E2E_ONLY', '')  # 例：E2E_ONLY=v2 で v2 のテストだけ
 for d in ['iPhone 13', 'Pixel 7']:
     if ONLY in ('', 'v1'):
@@ -2139,6 +2180,8 @@ for d in ['iPhone 13', 'Pixel 7']:
         run_quest(d)
     if ONLY in ('', 'temp'):
         run_temp(d)
+    if ONLY in ('', 'privacy'):
+        run_privacy(d)
 
 fails = [r for r in results if not r[1]]
 print(f'\n合計 {len(results)} 件 / 成功 {len(results) - len(fails)} / 失敗 {len(fails)}')
