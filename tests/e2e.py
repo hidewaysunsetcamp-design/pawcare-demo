@@ -50,6 +50,7 @@ def nav(page, view, selector=None):
     else:
         page.click(selector or f'[data-nav={view}] >> nth=0')
     page.wait_for_function('v => document.body.dataset.view === v', arg=view)
+    open_settings(page)
 
 
 def qtap(page, cat):
@@ -63,6 +64,13 @@ def qtap(page, cat):
 def wait_rendered(page):
     """起動直後の初回描画を待つ（.bottom-nav は静的HTMLなので描画完了の目印にならない）"""
     page.wait_for_function('() => !!document.body.dataset.view && !document.querySelector("#app > .loading")')
+    open_settings(page)
+
+
+def open_settings(page):
+    """設定は5つのグループにたたまれている（ADR-053）。中を操作するテストのため、全部ひらく（ひらいた状態は描き直しても残る）"""
+    page.evaluate("() => document.querySelectorAll('details.set-group').forEach((d) => { if (!d.open) d.open = true; })")
+    page.wait_for_timeout(30)
 
 
 def run(device_name):
@@ -105,7 +113,7 @@ def run(device_name):
         page.evaluate('location.hash="#/home"'); wait_rendered(page)
 
         # ペット登録（品種選択 + その他自由入力）
-        page.click('text=＋ ペットを登録する')
+        page.click('text=＋ うちの子を登録')
         page.fill('input[name=name]', 'ポチ')
         page.select_option('select[name=species]', 'dog')
         page.select_option('select[name=breedSelect]', '柴犬')
@@ -120,7 +128,7 @@ def run(device_name):
 
         # 2頭目：猫・品種「その他」
         page.click('[data-nav=pets]')
-        page.click('text=＋ 追加')
+        page.click('text=＋ うちの子を追加')
         page.fill('input[name=name]', 'タマ')
         page.select_option('select[name=species]', 'cat')
         opts = page.eval_on_selector_all('select[name=breedSelect] option', 'o => o.map(x => x.value)')
@@ -584,7 +592,7 @@ def run(device_name):
 
         # XSS対策
         page.click('[data-nav=pets]')
-        page.click('text=＋ 追加')
+        page.click('text=＋ うちの子を追加')
         page.fill('input[name=name]', '<img src=x onerror=alert(1)>')
         page.click('form[data-form=pet] button[type=submit]')
         page.wait_for_timeout(200)
@@ -593,7 +601,7 @@ def run(device_name):
         # ---------- v1.2 犬・猫向けの見直し ----------
         page.evaluate('location.hash = "#/pets"')
         page.wait_for_timeout(150)
-        page.click('text=＋ 追加')
+        page.click('text=＋ うちの子を追加')
         check(f'[{tag}] 種類は10種類をボタンで選べる', page.locator('.species-btn').count() == 10)
         page.click('.species-btn[data-value=cat]')
         opts = page.eval_on_selector_all('select[name=breedSelect] option', 'o => o.map(x => x.value)')
@@ -620,7 +628,7 @@ def run(device_name):
 
         # ---------- v1.3 もしもの準備・夜間病院・読み上げメモ・要点 ----------
         page.evaluate('location.hash = "#/settings"')
-        page.wait_for_timeout(150)
+        page.wait_for_timeout(150); open_settings(page)
         page.click('[data-action=editHospital][data-kind=night]')
         page.fill('input[name=name]', '夜間救急センター')
         page.fill('input[name=phone]', '03-9999-0000')
@@ -875,7 +883,7 @@ def run(device_name):
         nctx = browser.new_context(**dev, locale='ja-JP', timezone_id='Asia/Tokyo')
         np_ = nctx.new_page(); np_.on('pageerror', lambda e: errors.append('game:' + str(e)))
         np_.goto(URL + '#/home'); np_.wait_for_selector('.bottom-nav')
-        np_.click('text=＋ ペットを登録する'); np_.fill('input[name=name]', 'テン'); np_.click('form[data-form=pet] button[type=submit]'); np_.wait_for_timeout(300)
+        np_.click('text=＋ うちの子を登録'); np_.fill('input[name=name]', 'テン'); np_.click('form[data-form=pet] button[type=submit]'); np_.wait_for_timeout(300)
         qtap(np_, 'food'); np_.wait_for_timeout(200)
         np_.click('#toast button:has-text("取消")') if False else None
         np_.wait_for_function('() => document.querySelector("#toast") && document.querySelector("#toast").textContent.includes("はじめの一歩")', timeout=12000)
@@ -895,7 +903,7 @@ def run(device_name):
         hctx = browser.new_context(**dev, locale='ja-JP', timezone_id='Asia/Tokyo')
         hp = hctx.new_page(); hp.on('pageerror', lambda e: errors.append('home:' + str(e)))
         hp.goto(URL + '#/home'); hp.wait_for_selector('.bottom-nav')
-        hp.click('text=＋ ペットを登録する'); hp.fill('input[name=name]', 'ハナ'); hp.click('form[data-form=pet] button[type=submit]'); hp.wait_for_timeout(300)
+        hp.click('text=＋ うちの子を登録'); hp.fill('input[name=name]', 'ハナ'); hp.click('form[data-form=pet] button[type=submit]'); hp.wait_for_timeout(300)
         check(f'[{tag}] ふだんのホームに大きな緊急時の案内は出ない', hp.locator('#app .home-danger, #app .emergency-card').count() == 0 and hp.locator('.header-emergency').is_visible())
         qtap(hp, 'ingest'); hp.wait_for_timeout(200)
         hp.keyboard.press('Escape'); hp.wait_for_timeout(200)
@@ -1002,7 +1010,7 @@ def run_v11(device_name):
 
         page.goto(URL + '#/home')
         wait_rendered(page)
-        page.click('text=＋ ペットを登録する')
+        page.click('text=＋ うちの子を登録')
         page.fill('input[name=name]', 'ポチ')
         page.select_option('select[name=breedSelect]', '柴犬')
         page.fill('input[name=weight]', '9.2')
@@ -1286,7 +1294,7 @@ def run_v11(device_name):
 
         # ---------- v1.10 いろいろな動物・飼い方のめやす ----------
         page.goto(URL + '#/pets'); page.reload(); wait_rendered(page)
-        page.click('text=＋ 追加')
+        page.click('text=＋ うちの子を追加')
         page.click('.species-btn[data-value=reptile]')
         opts = page.eval_on_selector_all('select[name=breedSelect] option', 'o => o.map(x => x.value)')
         check(f'[{tag}] 爬虫類ボタンで爬虫類の品種リスト', 'ヒョウモントカゲモドキ（レオパ）' in opts, str(opts[:4]))
@@ -1405,7 +1413,7 @@ def run_v11(device_name):
         page.click('#toast [data-toast-action="0"]'); page.wait_for_timeout(150)
         check(f'[{tag}] 削除を元に戻せる', len(get_db(page)['logs']) == n_before)
         page.goto(URL + '#/pets'); page.reload(); wait_rendered(page)
-        page.click('text=＋ 追加'); page.wait_for_selector('form[data-form=pet]')
+        page.click('text=＋ うちの子を追加'); page.wait_for_selector('form[data-form=pet]')
         page.click('form[data-form=pet] button[type=submit]'); page.wait_for_timeout(80)
         check(f'[{tag}] 入力もれはシェイクで知らせる', page.locator('#sheet .shake').count() >= 1)
         check(f'[{tag}] ボトムシートに引っぱるつまみ', page.locator('.sheet-grab').is_visible())
@@ -1910,7 +1918,7 @@ def run_photo(device_name):
         page.wait_for_function('() => document.querySelectorAll(".log-photos img[src^=\'blob:\']").length >= 1')
         check(f'[{tag}] photo 削除を元に戻すと写真も戻る', idb_count(page) == 1, str(idb_count(page)))
         # 設定に、写真はバックアップに入らないことを書く
-        page.evaluate('location.hash = "#/settings"'); page.wait_for_function("document.body.dataset.view === 'settings'")
+        page.evaluate('location.hash = "#/settings"'); page.wait_for_function("document.body.dataset.view === 'settings'"); open_settings(page)
         check(f'[{tag}] photo 設定に「写真はバックアップに含まれません」', '写真はバックアップに含まれません' in page.inner_text('#app'))
         # 写真をアイコンにする
         page.evaluate('location.hash = "#/avatar"'); page.wait_for_function("document.body.dataset.view === 'avatar'")
@@ -2116,7 +2124,7 @@ def run_quest(device_name):
         ctx3 = browser.new_context(**dev, locale='ja-JP', timezone_id='Asia/Tokyo', service_workers='block')
         p3 = ctx3.new_page(); attach_errors(p3, errors, 'quest-skip')
         p3.goto(URL + '#/home'); wait_rendered(p3)
-        p3.click('text=＋ ペットを登録する'); p3.fill('input[name=name]', 'ミケ'); p3.click('form[data-form=pet] button[type=submit]')
+        p3.click('text=＋ うちの子を登録'); p3.fill('input[name=name]', 'ミケ'); p3.click('form[data-form=pet] button[type=submit]')
         p3.wait_for_function("document.body.dataset.view === 'home'")
         skip_tutorial(p3)
         check(f'[{tag}] quest 「とばして、ぜんぶひらく」で鍵がなくなる', get_db(p3)['settings']['tour'].get('lock') is False and p3.locator('#app .is-locked').count() == 0)
@@ -2135,7 +2143,7 @@ def run_privacy(device_name):
         ctx = browser.new_context(**dev, locale='ja-JP', timezone_id='Asia/Tokyo', service_workers='block')
         page = ctx.new_page(); errors = []; attach_errors(page, errors, 'privacy')
         page.goto(URL + '#/demo'); wait_rendered(page)
-        page.evaluate('location.hash = "#/settings"'); page.wait_for_function("document.body.dataset.view === 'settings'")
+        page.evaluate('location.hash = "#/settings"'); page.wait_for_function("document.body.dataset.view === 'settings'"); open_settings(page)
         txt = page.inner_text('#app')
         check(f'[{tag}] privacy 同期されない案内は、たたまずに見える', '自動で同期されません' in txt)
         card = page.locator('section.card:has(h2:has-text("外部に送られるデータ"))')
@@ -2165,6 +2173,42 @@ def run_privacy(device_name):
         ctx.close(); browser.close()
 
 
+def run_words(device_name):
+    """言葉をそろえる（うちの子・記録・問診メモ・予定）と、設定の5グループ（ADR-053・v2.11）"""
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'), args=['--no-sandbox'])
+        dev = dict(p.devices[device_name]); dev.pop('default_browser_type', None)
+        tag = device_name.split()[0]
+        ctx = browser.new_context(**dev, locale='ja-JP', timezone_id='Asia/Tokyo', service_workers='block')
+        page = ctx.new_page(); errors = []; attach_errors(page, errors, 'words')
+        page.goto(URL + '#/demo'); wait_rendered(page)
+        titles = {}
+        for v in ['pets', 'logs', 'interview', 'reminders', 'settings']:
+            page.evaluate(f'location.hash = "#/{v}"'); page.wait_for_function(f"document.body.dataset.view === '{v}'")
+            titles[v] = page.locator('#app h1').first.inner_text().strip()
+        check(f'[{tag}] words 見出し：うちの子／記録／問診メモ／予定／設定',
+              titles == {'pets': 'うちの子', 'logs': '記録', 'interview': '問診メモ', 'reminders': '予定', 'settings': '設定'}, str(titles))
+        page.evaluate('location.hash = "#/pets"'); page.wait_for_function("document.body.dataset.view === 'pets'")
+        check(f'[{tag}] words うちの子の画面に「ペット」の言葉がない', 'ペット' not in page.inner_text('#app') and page.locator('text=＋ うちの子を追加').count() == 1)
+        page.evaluate('location.hash = "#/settings"'); page.wait_for_function("document.body.dataset.view === 'settings'")
+        g = page.locator('details.set-group')
+        names = [g.nth(i).locator('summary .sg-title').inner_text().strip() for i in range(g.count())]
+        check(f'[{tag}] words 設定は5つのグループ', names == ['記録と保存', '病院', '通知と表示', 'アカウントとプラン', 'このアプリ'], str(names))
+        opened = [g.nth(i).get_attribute('open') is not None for i in range(g.count())]
+        check(f'[{tag}] words 最初に開いているのは「記録と保存」だけ', opened == [True, False, False, False, False], str(opened))
+        check(f'[{tag}] words 同期されない案内は最初から見える', '自動で同期されません' in page.inner_text('#app'))
+        check(f'[{tag}] words 閉じたグループの中身は見えない', not page.locator('[data-action=editHospital][data-kind=night]').is_visible())
+        check(f'[{tag}] words 「プラン」の重複がなく、アカウントとプランは1つ', page.locator('.sg-body section h2:has-text("プラン")').count() == 1)
+        page.locator('details.set-group[data-group=notify] > summary').click()
+        check(f'[{tag}] words タップで開く', page.locator('[data-action-change=toggleSound]').is_visible())
+        page.click('[data-action-change=toggleSound]'); page.wait_for_timeout(200)
+        check(f'[{tag}] words 設定を変えて画面が描き直されても、開いたグループは開いたまま',
+              page.locator('details.set-group[data-group=notify]').get_attribute('open') is not None and page.locator('[data-action-change=toggleSound]').is_visible())
+        js_err = [e for e in errors if 'Failed to load resource' not in e]
+        check(f'[{tag}] words JavaScriptエラーなし', not js_err, '; '.join(js_err[:5]))
+        ctx.close(); browser.close()
+
+
 ONLY = os.environ.get('E2E_ONLY', '')  # 例：E2E_ONLY=v2 で v2 のテストだけ
 for d in ['iPhone 13', 'Pixel 7']:
     if ONLY in ('', 'v1'):
@@ -2182,6 +2226,8 @@ for d in ['iPhone 13', 'Pixel 7']:
         run_temp(d)
     if ONLY in ('', 'privacy'):
         run_privacy(d)
+    if ONLY in ('', 'words'):
+        run_words(d)
 
 fails = [r for r in results if not r[1]]
 print(f'\n合計 {len(results)} 件 / 成功 {len(results) - len(fails)} / 失敗 {len(fails)}')
