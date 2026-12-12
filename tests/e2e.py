@@ -1944,76 +1944,6 @@ def run_photo(device_name):
         ctx.close(); browser.close()
 
 
-def run_tour(device_name):
-    """探検ミッション（v2.6）：全部の画面を一度ずつ見て回る導線。見るだけでクリア、ほかの機能は止めない"""
-    with sync_playwright() as p:
-        browser = p.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'), args=['--no-sandbox'])
-        dev = dict(p.devices[device_name]); dev.pop('default_browser_type', None)
-        tag = device_name.split()[0]
-        ctx = browser.new_context(**dev, locale='ja-JP', timezone_id='Asia/Tokyo', service_workers='block')
-        page = ctx.new_page(); errors = []; attach_errors(page, errors, 'tour')
-        page.goto(URL + '#/demo'); wait_rendered(page)
-        page.wait_for_function("document.body.dataset.view === 'home'")
-        tile = page.locator('.tour-tile')
-        check(f'[{tag}] tour ホームに探検ミッションが出る', tile.count() == 1)
-        check(f'[{tag}] tour はじめは 0 / 12', '0 / 12' in tile.inner_text(), tile.inner_text() if tile.count() else '')
-        page.click('.tour-tile [data-action=tourGo]')
-        page.wait_for_function("document.body.dataset.view === 'logs'")
-        bar = page.locator('.tour-bar')
-        check(f'[{tag}] tour ミッションから来た画面に「こんな時に」の説明が出る', bar.count() == 1 and 'こんな時に' in bar.inner_text())
-        check(f'[{tag}] tour 見ただけで1つクリア（1 / 12）', '1 / 12' in bar.inner_text(), bar.inner_text() if bar.count() else '')
-        d = get_db(page)
-        check(f'[{tag}] tour 見た画面を覚える', isinstance(d['settings'].get('tour', {}).get('seen', {}).get('logs'), (int, float)))
-        page.click('.tour-bar [data-action=tourGo]')
-        page.wait_for_function("document.body.dataset.view === 'weight'")
-        check(f'[{tag}] tour 「次へ」で次の画面へ進める', page.locator('.tour-bar').count() == 1)
-        # ふだんの移動では説明を出さない（じゃまにしない）が、見たことは数える
-        page.evaluate('location.hash = "#/guide"'); page.wait_for_function("document.body.dataset.view === 'guide'")
-        check(f'[{tag}] tour ふだんの移動では説明を出さない', page.locator('.tour-bar').count() == 0)
-        check(f'[{tag}] tour ふだんの移動でも見たことは数える', 'guide' in get_db(page)['settings']['tour']['seen'])
-        # 緊急時の画面では、説明は一番下。お祝いの動きは出さない
-        page.evaluate('location.hash = "#/tour"'); page.wait_for_function("document.body.dataset.view === 'tour'")
-        check(f'[{tag}] tour 一覧に12のミッションがある', page.locator('.tour-item').count() == 12, str(page.locator('.tour-item').count()))
-        check(f'[{tag}] tour 一覧で見た所に印がつく', page.locator('.tour-item.done').count() == 3, str(page.locator('.tour-item.done').count()))
-        # 残りを見て回り、最後のひとつ（緊急時）をミッションから開く
-        for v in ['nutrition', 'reminders', 'interview', 'visits', 'book', 'card', 'avatar', 'settings']:
-            page.evaluate(f'location.hash = "#/{v}"'); page.wait_for_function(f"document.body.dataset.view === '{v}'")
-        page.evaluate('location.hash = "#/tour"'); page.wait_for_function("document.body.dataset.view === 'tour'")
-        page.click('.tour-item [data-action=tourGo][data-to=emergency]')
-        page.wait_for_function("document.body.dataset.view === 'emergency'")
-        check(f'[{tag}] tour 緊急時の画面では説明を一番下に置く', page.evaluate("() => { const a = document.getElementById('app'); const b = a.querySelector('.tour-bar'); return !!b && a.lastElementChild === b; }"))
-        page.wait_for_timeout(800)
-        check(f'[{tag}] tour 緊急時の画面でクリアしても、お祝い・紙吹雪・勲章のお知らせを出さない', page.evaluate("() => !document.querySelector('.confetti, #celebrate') && (document.getElementById('toast').hidden || !/勲章/.test(document.getElementById('toast').textContent))"))
-        page.evaluate('location.hash = "#/home"'); page.wait_for_function("document.body.dataset.view === 'home'")
-        page.wait_for_timeout(500)
-        check(f'[{tag}] tour 全部見るとクリアになる', 'クリア' in page.locator('.tour-tile').inner_text())
-        page.evaluate('location.hash = "#/game"'); page.wait_for_function("document.body.dataset.view === 'game'")
-        check(f'[{tag}] tour クリアで勲章「ことぽすと博士」', page.locator('.medal.got >> text=ことぽすと博士').count() == 1)
-        # ホームに出さないようにできる・設定から戻せる
-        page.evaluate('location.hash = "#/home"'); page.wait_for_function("document.body.dataset.view === 'home'")
-        page.click('.tour-tile [data-action=tourHide]')
-        check(f'[{tag}] tour ホームから消せる', page.locator('.tour-tile').count() == 0)
-        page.evaluate('location.hash = "#/settings"'); page.wait_for_function("document.body.dataset.view === 'settings'")
-        page.click('[data-action=tourShow]')
-        page.evaluate('location.hash = "#/home"'); page.wait_for_function("document.body.dataset.view === 'home'")
-        check(f'[{tag}] tour 設定からもう一度出せる', page.locator('.tour-tile').count() == 1)
-        # 保存データの値も確かめてから使う
-        page.evaluate("""() => { const k = 'pawcare.v1'; const d = JSON.parse(localStorage.getItem(k)); d.settings.tour = { seen: { logs: 'x', evil: 5, weight: 123 }, hide: 'yes' }; localStorage.setItem(k, JSON.stringify(d)); }""")
-        page.reload(); wait_rendered(page)
-        t = page.evaluate('JSON.parse(JSON.stringify(window.__PAWCARE__.getDb().settings.tour))')
-        check(f'[{tag}] tour おかしな値は捨てる', set(t['seen'].keys()) <= {'weight', 'home'} and t['seen'].get('weight') == 123 and t['hide'] is False, str(t))
-        # うちの子が、次の行き先を一言で教える（ペットを登録したばかりの人）
-        page.evaluate("""() => { localStorage.setItem('pawcare.v1', JSON.stringify({ pets: [{ id: 'p1', name: 'テスト', species: 'dog' }], logs: [], settings: { activePetId: 'p1' } })); }""")
-        page.goto(URL + '#/home'); page.reload(); wait_rendered(page)
-        bub = page.inner_text('#avBubble')
-        check(f'[{tag}] tour うちの子が次のミッションを教える', '記録の一覧' in bub, bub)
-        page.click('.tour-tile [data-action=tourHide]')
-        bub = page.inner_text('#avBubble')
-        check(f'[{tag}] tour ミッションを隠したら、うちの子も言わない', 'ミッション' not in bub and '探検' not in bub, bub)
-        js_err = [e for e in errors if 'Failed to load resource' not in e]
-        check(f'[{tag}] tour JavaScriptエラーなし', not js_err, '; '.join(js_err[:5]))
-        ctx.close(); browser.close()
-
 
 def run_temp(device_name):
     """体温の記録（T02・v2.7）。数値と日時を並べるだけで、高い・低いの判定や色分けはしない"""
@@ -2073,62 +2003,124 @@ def skip_tutorial(page):
     page.evaluate('location.hash = "#/home"'); page.wait_for_function("document.body.dataset.view === 'home'")
 
 
-def run_lock(device_name):
-    """チュートリアルの鍵（v2.8）：はじめての人は、ミッションを1つずつクリアすると画面がひらく。命に関わる画面は最初からひらいている"""
+
+def run_quest(device_name):
+    """使い方チュートリアル（v2.9・オーナーのモックどおり8つのクエスト）。やってみるとクリア、クリアすると次がひらく。
+    命に関わる画面は最初から使え、緊急時・問診・もしもカードの画面ではお祝いを出さない"""
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'), args=['--no-sandbox'])
         dev = dict(p.devices[device_name]); dev.pop('default_browser_type', None)
         tag = device_name.split()[0]
         ctx = browser.new_context(**dev, locale='ja-JP', timezone_id='Asia/Tokyo', service_workers='block')
-        page = ctx.new_page(); errors = []; attach_errors(page, errors, 'lock')
-        page.goto(URL + '#/home'); wait_rendered(page)
-        page.click('text=＋ ペットを登録する'); page.fill('input[name=name]', 'ミケ'); page.click('form[data-form=pet] button[type=submit]')
-        page.wait_for_function("document.body.dataset.view === 'home' && !!document.querySelector('.tour-tile')")
-        check(f'[{tag}] lock はじめての人はチュートリアルの鍵がかかる', get_db(page)['settings']['tour'].get('lock') is True)
-        check(f'[{tag}] lock ホームでまだの画面に鍵の印', page.locator('#app [data-nav=book].is-locked').count() >= 1 and page.locator('#app [data-nav=book] .lock-badge').count() >= 1)
-        page.click('#app [data-nav=book].is-locked >> nth=0', force=True)  # 鍵の入口は aria-disabled（読み上げで「使えない」と伝える）
-        page.wait_for_timeout(300)
-        check(f'[{tag}] lock 鍵の画面は押しても開かず、案内が出る', page.evaluate("document.body.dataset.view") == 'home' and 'ミッション' in page.inner_text('#toast'))
-        page.evaluate('location.hash = "#/book"'); page.wait_for_function("document.body.dataset.view === 'book'")
-        check(f'[{tag}] lock 直接開いても中身は出さず、次のミッションへ案内', page.locator('.locked-page').count() == 1 and page.locator('.locked-page [data-action=tourGo]').count() == 1 and '健康手帳' in page.inner_text('.locked-page'))
-        for v in ['emergency', 'interview', 'card', 'logs', 'settings']:
+        page = ctx.new_page(); errors = []; attach_errors(page, errors, 'quest')
+        q = lambda: get_db(page)['settings']['tour'].get('q', {})
+        calm_ok = "() => !document.querySelector('.confetti, #celebrate') && (document.getElementById('toast').hidden || !/クリア|ひらきました/.test(document.getElementById('toast').textContent))"
+        def nav(v):
             page.evaluate(f'location.hash = "#/{v}"'); page.wait_for_function(f"document.body.dataset.view === '{v}'")
-            check(f'[{tag}] lock 命に関わる画面などは最初から使える（{v}）', page.locator('.locked-page').count() == 0)
-        page.evaluate('location.hash = "#/weight"'); page.wait_for_function("document.body.dataset.view === 'weight'")
-        check(f'[{tag}] lock 1つ目（記録の一覧）を見たら、次の「体重」がひらく', page.locator('.locked-page').count() == 0)
-        page.evaluate('location.hash = "#/reminders"'); page.wait_for_function("document.body.dataset.view === 'reminders'")
-        check(f'[{tag}] lock 順番を飛ばしてはひらかない（予定はまだ）', page.locator('.locked-page').count() == 1)
-        page.evaluate('location.hash = "#/tour"'); page.wait_for_function("document.body.dataset.view === 'tour'")
-        check(f'[{tag}] lock ミッション一覧で、まだの所に鍵', page.locator('.tour-item.locked').count() >= 1 and page.locator('.tour-item.locked [data-action=tourGo]').count() == 0)
-        page.click('[data-action=tourGo][data-to=nutrition]')
-        page.wait_for_function("document.body.dataset.view === 'nutrition'")
-        ok_t = True
-        try:
-            page.wait_for_function("() => /「予定」がひらきました/.test(document.getElementById('toast').textContent)", timeout=12000)
-        except Exception:
-            ok_t = False
-        check(f'[{tag}] lock クリアすると「ひらきました」のお知らせ', ok_t, page.inner_text('#toast'))
-        # 緊急時の画面で次がひらいても、お知らせは出さない
-        page.evaluate("""() => { const k = 'pawcare.v1'; const d = JSON.parse(localStorage.getItem(k)); const t = Date.now();
-          ['logs','weight','nutrition','reminders','interview','visits','book','card'].forEach((v) => { d.settings.tour.seen[v] = t; }); localStorage.setItem(k, JSON.stringify(d)); }""")
-        page.goto(URL + '#/home'); page.reload(); wait_rendered(page)
-        page.evaluate('location.hash = "#/emergency"'); page.wait_for_function("document.body.dataset.view === 'emergency'")
-        page.wait_for_timeout(800)
-        check(f'[{tag}] lock 緊急時の画面では「ひらきました」を出さない', page.evaluate("() => document.getElementById('toast').hidden || !/ひらきました/.test(document.getElementById('toast').textContent)"))
-        # とばす
-        skip_tutorial(page)
-        check(f'[{tag}] lock 「ぜんぶひらく」で鍵がなくなる', get_db(page)['settings']['tour'].get('lock') is False and page.locator('#app .is-locked').count() == 0)
-        # サンプルで試す人・これまでの人には鍵をかけない
+        page.goto(URL + '#/home'); wait_rendered(page)
+        check(f'[{tag}] quest はじめは「登録する」を指さす', page.locator('#app [data-action=newPet].spot').count() == 1)
+        page.click('#app [data-action=newPet]'); page.wait_for_selector('#sheet:not([hidden]) form[data-form=pet]')
+        page.fill('input[name=name]', 'こむぎ'); page.click('form[data-form=pet] button[type=submit]')
+        page.wait_for_function("document.body.dataset.view === 'home' && !!document.querySelector('.quest-tile')")
+        d = get_db(page)['settings']['tour']
+        check(f'[{tag}] quest 登録でクエスト1クリア、はじめての人は鍵がかかる', d.get('lock') is True and '1' in d.get('q', {}), str(d))
+        tile = page.inner_text('.quest-tile')
+        check(f'[{tag}] quest ホームに「QUEST 2 / 8」と次のクエスト', 'QUEST 2 / 8' in tile and '＋から2タップで記録' in tile, tile)
+        check(f'[{tag}] quest 次にタップする所（＋）を指さす', page.locator('#fab.spot').count() == 1 and page.locator('.tap-tag').count() >= 1)
+        check(f'[{tag}] quest うちの子がクエストの案内をする', '＋' in page.inner_text('#avBubble'), page.inner_text('#avBubble'))
+        # 鍵
+        check(f'[{tag}] quest まだの画面に鍵の印', page.locator('#app [data-nav=book].is-locked .lock-badge').count() >= 1)
+        page.click('#app [data-nav=book].is-locked >> nth=0', force=True); page.wait_for_timeout(300)
+        check(f'[{tag}] quest 鍵の画面は押しても開かず、案内が出る', page.evaluate("document.body.dataset.view") == 'home' and 'クエスト' in page.inner_text('#toast'))
+        nav('book')
+        check(f'[{tag}] quest 直接開いても中身は出さず、クエストへ案内', page.locator('.locked-page').count() == 1 and page.locator('.locked-page [data-action=tourGo]').count() == 1)
+        for v in ['emergency', 'interview', 'card', 'logs', 'settings']:
+            nav(v)
+            check(f'[{tag}] quest 命に関わる画面などは最初から使える（{v}）', page.locator('.locked-page').count() == 0)
+        # クエスト2：＋から記録
+        nav('home'); hide_toast(page)
+        page.click('#fab'); page.wait_for_selector('#sheet:not([hidden]) [data-action=quick]')
+        page.click('#sheet [data-action=quick] >> nth=0')
+        page.wait_for_function("() => !!window.__PAWCARE__.getDb().settings.tour.q['2']")
+        check(f'[{tag}] quest ＋から記録するとクエスト2クリア', True)
+        page.wait_for_timeout(400)
+        check(f'[{tag}] quest クリアの合図（ホームではスタンプ）', page.locator('.kp-stamp').count() >= 1 or page.evaluate('window.matchMedia("(prefers-reduced-motion: reduce)").matches'))
+        # クエスト3：記録を開く
+        page.wait_for_timeout(1200)
+        check(f'[{tag}] quest 次は下の「記録」を指さす', page.locator('.bottom-nav [data-nav=logs].spot').count() == 1)
+        nav('logs')
+        check(f'[{tag}] quest 記録の画面に、クエストの案内と指さし', page.locator('.quest-bar').count() == 1 and page.locator('#app .log-item.spot').count() == 1)
+        page.click('#app .log-item.spot'); page.wait_for_selector('#sheet:not([hidden])')
+        page.wait_for_function("() => !!window.__PAWCARE__.getDb().settings.tour.q['3']")
+        check(f'[{tag}] quest 記録を開くとクエスト3クリア', True)
+        page.keyboard.press('Escape'); page.wait_for_timeout(300)
+        # クエスト4：問診（お祝いは出さない）
+        nav('interview')
+        check(f'[{tag}] quest 問診では案内を下に置く', page.evaluate("() => { const a = document.getElementById('app'); const b = a.querySelector('.quest-bar'); return !!b && a.lastElementChild === b; }"))
+        page.click('#app .iv-card .spot')
+        page.wait_for_function("() => !!window.__PAWCARE__.getDb().settings.tour.q['4']")
+        page.wait_for_timeout(700)
+        check(f'[{tag}] quest 問診に答えるとクエスト4クリア（お祝いは出さない）', page.evaluate(calm_ok))
+        # クエスト5：QR
+        nav('pets')
+        check(f'[{tag}] quest 「病院に共有」を指さす', page.locator('#app [data-action=openShare].spot').count() == 1)
+        page.click('#app [data-action=openShare].spot'); page.wait_for_selector('#sheet:not([hidden]) form[data-form=share]')
+        page.click('#sheet form[data-form=share] button[type=submit]'); page.wait_for_selector('#sheet svg.qr')
+        page.wait_for_function("() => !!window.__PAWCARE__.getDb().settings.tour.q['5']")
+        check(f'[{tag}] quest QRを作るとクエスト5クリア', True)
+        page.keyboard.press('Escape'); page.wait_for_timeout(300)
+        # クエスト6・7：もしもカード・緊急時（お祝いは出さない）
+        nav('card'); page.wait_for_function("() => !!window.__PAWCARE__.getDb().settings.tour.q['6']"); page.wait_for_timeout(700)
+        check(f'[{tag}] quest もしもカードを見るとクエスト6クリア（お祝いは出さない）', page.evaluate(calm_ok))
+        nav('emergency'); page.wait_for_function("() => !!window.__PAWCARE__.getDb().settings.tour.q['7']"); page.wait_for_timeout(700)
+        check(f'[{tag}] quest 緊急時を見るとクエスト7クリア（お祝いは出さない）', page.evaluate(calm_ok))
+        # クエスト8：予定（ここで予定がひらく。ほかはまだ）
+        nav('reminders')
+        check(f'[{tag}] quest クエスト8で「予定」がひらく', page.locator('.locked-page').count() == 0 and page.locator('#app [data-action=newReminder].spot').count() == 1)
+        nav('weight')
+        check(f'[{tag}] quest ほかの画面は全部クリアするまで鍵のまま', page.locator('.locked-page').count() == 1)
+        nav('reminders')
+        page.click('#app [data-action=newReminder]'); page.wait_for_selector('#sheet:not([hidden]) form[data-form=reminder]')
+        page.fill('#sheet input[name=title]', 'お薬')
+        page.fill('#sheet input[name=dueAt]', page_now(page))
+        page.click('#sheet form[data-form=reminder] button[type=submit]')
+        page.wait_for_function("() => !!window.__PAWCARE__.getDb().settings.tour.q['8']")
+        page.wait_for_selector('.quest-finale', timeout=8000)
+        check(f'[{tag}] quest 全クリアで「使いこなせたね」', '使いこなせたね' in page.inner_text('.quest-finale'))
+        page.click('.quest-finale [data-action=questFinaleClose]')
+        nav('weight')
+        check(f'[{tag}] quest 全クリアですべての画面がひらく', page.locator('.locked-page').count() == 0 and page.locator('#app .is-locked').count() == 0)
+        nav('game')
+        check(f'[{tag}] quest 全クリアで勲章「ことぽすと博士」', page.locator('.medal.got >> text=ことぽすと博士').count() == 1)
+        nav('tour')
+        check(f'[{tag}] quest クエストマップに8つ、全部クリアの印', page.locator('.tour-item').count() == 8 and page.locator('.tour-item.done').count() == 8)
+        # サンプル・これまでの人：鍵なし、ホームにクエストは出る（自分のペースで）
         ctx2 = browser.new_context(**dev, locale='ja-JP', timezone_id='Asia/Tokyo', service_workers='block')
-        p2 = ctx2.new_page(); attach_errors(p2, errors, 'lock-demo')
+        p2 = ctx2.new_page(); attach_errors(p2, errors, 'quest-demo')
         p2.goto(URL + '#/demo'); wait_rendered(p2)
-        check(f'[{tag}] lock サンプルデータには鍵をかけない', p2.locator('#app .is-locked').count() == 0 and not get_db(p2)['settings']['tour'].get('lock'))
-        p2.evaluate("""() => { const k = 'pawcare.v1'; const d = JSON.parse(localStorage.getItem(k)); d.settings.tour = { seen: {}, hide: false, lock: 'yes' }; localStorage.setItem(k, JSON.stringify(d)); }""")
+        check(f'[{tag}] quest サンプルデータには鍵をかけない', p2.locator('#app .is-locked').count() == 0 and not get_db(p2)['settings']['tour'].get('lock'))
+        check(f'[{tag}] quest これまでの人にもホームにクエストを出す', p2.locator('.quest-tile').count() == 1)
+        p2.evaluate('location.hash = "#/logs"'); p2.wait_for_function("document.body.dataset.view === 'logs'")
+        check(f'[{tag}] quest これまでの人には、ふだんの画面に案内を出さない', p2.locator('.quest-bar').count() == 0)
+        p2.evaluate('location.hash = "#/home"'); p2.wait_for_function("document.body.dataset.view === 'home'")
+        p2.click('.quest-tile [data-action=tourHide]')
+        check(f'[{tag}] quest ホームから隠せる', p2.locator('.quest-tile').count() == 0)
+        p2.evaluate("""() => { const k = 'pawcare.v1'; const d = JSON.parse(localStorage.getItem(k)); d.settings.tour = { q: { '2': 'x', '9': 5, '3': 123 }, hide: 'yes', lock: 'yes' }; localStorage.setItem(k, JSON.stringify(d)); }""")
         p2.reload(); wait_rendered(p2)
-        check(f'[{tag}] lock 保存データのおかしな値では鍵をかけない', p2.evaluate('window.__PAWCARE__.getDb().settings.tour.lock') is False)
+        t = p2.evaluate('JSON.parse(JSON.stringify(window.__PAWCARE__.getDb().settings.tour))')
+        check(f'[{tag}] quest 保存データのおかしな値は捨てる', t['q'] == {'3': 123} and t['hide'] is False and t['lock'] is False, str(t))
         ctx2.close()
+        # とばす
+        ctx3 = browser.new_context(**dev, locale='ja-JP', timezone_id='Asia/Tokyo', service_workers='block')
+        p3 = ctx3.new_page(); attach_errors(p3, errors, 'quest-skip')
+        p3.goto(URL + '#/home'); wait_rendered(p3)
+        p3.click('text=＋ ペットを登録する'); p3.fill('input[name=name]', 'ミケ'); p3.click('form[data-form=pet] button[type=submit]')
+        p3.wait_for_function("document.body.dataset.view === 'home'")
+        skip_tutorial(p3)
+        check(f'[{tag}] quest 「とばして、ぜんぶひらく」で鍵がなくなる', get_db(p3)['settings']['tour'].get('lock') is False and p3.locator('#app .is-locked').count() == 0)
+        ctx3.close()
         js_err = [e for e in errors if 'Failed to load resource' not in e]
-        check(f'[{tag}] lock JavaScriptエラーなし', not js_err, '; '.join(js_err[:5]))
+        check(f'[{tag}] quest JavaScriptエラーなし', not js_err, '; '.join(js_err[:5]))
         ctx.close(); browser.close()
 
 
@@ -2143,12 +2135,10 @@ for d in ['iPhone 13', 'Pixel 7']:
         run_post(d)
     if ONLY in ('', 'photo'):
         run_photo(d)
-    if ONLY in ('', 'tour'):
-        run_tour(d)
+    if ONLY in ('', 'quest'):
+        run_quest(d)
     if ONLY in ('', 'temp'):
         run_temp(d)
-    if ONLY in ('', 'lock'):
-        run_lock(d)
 
 fails = [r for r in results if not r[1]]
 print(f'\n合計 {len(results)} 件 / 成功 {len(results) - len(fails)} / 失敗 {len(fails)}')

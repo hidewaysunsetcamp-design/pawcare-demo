@@ -8,30 +8,26 @@
   const I = window.PAWCARE_ICONS;
   const PH = window.PAWCARE_PHOTOS;
   let pendingPhotos = []; /* 開いている入力欄で選んだ、まだ保存していない写真 */
-  /* 探検ミッション（ADR-048）：全部の画面を一度ずつ見て回る順番と「こんな時に使える」の説明。
-     見るだけでクリア。ほかの機能を止めたり、先に進むのを強いたりはしない */
-  const TOUR = [
-    { v: 'logs', icon: 'logs', name: '記録の一覧', when: '毎日のごはん・トイレ・散歩を、あとから見返したいとき' },
-    { v: 'weight', icon: 'weight', name: '体重', when: '太った？やせた？を、グラフで確かめたいとき' },
-    { v: 'nutrition', icon: 'bowl', name: 'ごはん', when: 'ごはんの量や中身が合っているか、気になるとき' },
-    { v: 'reminders', icon: 'clock', name: '予定', when: '薬・ワクチン・健診の日を忘れたくないとき' },
-    { v: 'interview', icon: 'stetho', name: '問診メモ', when: 'いつもと様子が違うとき。病院で伝えることを順番にまとめられます' },
-    { v: 'visits', icon: 'hospital', name: '受診の記録', when: '病院で言われたこと・もらった薬を残しておくとき' },
-    { v: 'book', icon: 'book', name: '健康手帳', when: 'これまでの記録を、まとめて先生に見せたいとき（QR・印刷・PDF）' },
-    { v: 'card', icon: 'card', name: 'もしもカード', when: '迷子・災害・ペットを預けるときに、持病や薬をすぐ見せたいとき' },
-    { v: 'emergency', icon: 'emergency', name: '緊急時', when: '夜中や休日に具合が悪くなったとき。いざという時に迷わないよう、場所だけ知っておきましょう' },
-    { v: 'guide', icon: 'guide', name: '飼い方のめやす', when: '温度・湿度・ごはんのめやすを知りたいとき' },
-    { v: 'avatar', icon: 'palette', name: 'きせかえ', when: 'うちの子の写真や、すがたを変えたいとき' },
-    { v: 'settings', icon: 'settings', name: '設定・バックアップ', when: '機種変更の前に、記録をバックアップしておくとき（他の端末とは自動で同期されません）' }
+  /* 使い方チュートリアル（ADR-051・オーナーのモックどおり）：8つのクエストを順番に。
+     やってみるとクリア、クリアすると次へ。はじめての人は、全部クリアするまで一部の画面に鍵がかかる */
+  const QUESTS = [
+    { n: 1, title: 'うちの子を登録しよう', desc: 'まずは家族の紹介から。名前と種類を入れるだけ、ログインは不要です。', guide: '「登録する」をタップしてみて。', go: 'home' },
+    { n: 2, title: '＋から2タップで記録', desc: '記録の入口は下の真ん中の「＋」ひとつ。押して、選ぶ。それで終わりです。', guide: '下の大きな＋ボタンを押して、記録をひとつ選んでみて！', go: 'home' },
+    { n: 3, title: '「記録」画面を眺めよう', desc: 'つけた記録は「記録」に新しい順で並びます。タップすると、くわしく見たり直したりできます。', guide: '下の「記録」を開いて、記録をひとつタップしてみて。', here: '記録をひとつタップしてみて。くわしく見たり、直したりできるよ。', go: 'logs' },
+    { n: 4, title: '問診に答えてみよう', desc: '病院で聞かれることを、順番に選ぶだけ。答えがそのまま先生へのメモにまとまります。', guide: '下の「問診」を開いてみて。質問に答えていくだけだよ。', here: '質問に答えていくだけ。まずは1問目を選んでみて！', go: 'interview' },
+    { n: 5, title: '先生へ、そのまま見せよう', desc: '記録の要点はQRコードで渡せます。受付で見せるだけで、言葉で説明しなくても伝わります。', guide: '下の「うちの子」を開いて、「病院に共有」からQRコードを作ってみて。', here: '「病院に共有」を押して、QRコードを作ってみて。', go: 'pets' },
+    { n: 6, title: 'もしもカードを見よう', desc: '持病・アレルギー・かかりつけを1枚に。家族や預け先にすぐ見せられます。', guide: 'ホームの「もしもカード」を開いてみて。', go: 'card' },
+    { n: 7, title: '緊急時の案内を見よう', desc: 'あわてたときほど、次の一手を順番に。電話のボタンはいつでも見えています。', guide: '右上の赤い「緊急時」を押して、場所を覚えておいてね。', go: 'emergency' },
+    { n: 8, title: 'お知らせを設定しよう', desc: 'お薬・ワクチン・健診の日を予定に入れておくと、忘れにくくなります。', guide: 'ホームの「そのほか」にある「予定」を開いてみて。', here: '「＋ 予定」から、お薬やワクチンの予定をひとつ入れてみて。', go: 'reminders' }
   ];
-  /* チュートリアルの鍵（ADR-050）：はじめての人は、前のミッションを見ると次の画面がひらく。
-     緊急時・問診・もしもカード・記録・設定は命やデータに関わるので、最初からひらいておく */
+  /* はじめての人は、全部クリアするまで鍵。緊急時・問診・もしもカード・記録・設定は、命やデータに関わるので最初からひらく */
   const TOUR_LOCKABLE = ['weight', 'nutrition', 'reminders', 'visits', 'book', 'guide', 'avatar'];
-  let tourArrive = null; /* ミッションから開いた画面（その画面にだけ説明を出す） */
+  let questFollow = false; /* これまでの人が「はじめる」を押したら、画面に案内を出す */
+  let questFinalePending = false;
   function catIcon(cat) { return I ? I.forCat(cat) : ''; }
   /* 絵文字のかわりに使う単色アイコン（v1.26） */
   function ic(name, cls) { return I ? I.svg(name, cls) : ''; }
-  const APP_VERSION = '2.8.0';
+  const APP_VERSION = '2.9.0';
   const RESEARCH_TERMS_V = 1; // 研究・開発への協力の説明文の版。文を変えたら上げる（同意はやり直し）
   const STORAGE_KEY = 'pawcare.v1';
   const MS_ICONS = ['star', 'groom', 'paw', 'home', 'cake', 'sprout', 'car'];
@@ -124,7 +120,7 @@
       visits: [],
       care: [],
       milestones: [],
-      settings: { activePetId: null, hospital: { name: '', phone: '', note: '' }, night: { name: '', phone: '', note: '' }, owner: { name: '', phone: '' }, backupContact: { name: '', relation: '', phone: '' }, lastBackupAt: null, theme: 'light', themeV: 2, account: { email: '', session: '', ent: null, at: 0 }, aiConsent: { agreed: false, at: null }, cloudBackup: { at: 0, bytes: 0 }, tour: { seen: {}, hide: false } }
+      settings: { activePetId: null, hospital: { name: '', phone: '', note: '' }, night: { name: '', phone: '', note: '' }, owner: { name: '', phone: '' }, backupContact: { name: '', relation: '', phone: '' }, lastBackupAt: null, theme: 'light', themeV: 2, account: { email: '', session: '', ent: null, at: 0 }, aiConsent: { agreed: false, at: null }, cloudBackup: { at: 0, bytes: 0 }, tour: { q: {}, hide: false, lock: false } }
     };
   }
   let db = emptyDb();
@@ -198,9 +194,9 @@
     }
     base.settings.owner = Object.assign(base.settings.owner, s.owner || {});
     const tr = (s.tour && typeof s.tour === 'object') ? s.tour : {};
-    const trSeen = (tr.seen && typeof tr.seen === 'object') ? tr.seen : {};
-    base.settings.tour = { seen: {}, hide: tr.hide === true, lock: tr.lock === true };
-    TOUR.forEach((t) => { const x = trSeen[t.v]; if (typeof x === 'number' && isFinite(x) && x > 0) base.settings.tour.seen[t.v] = x; });
+    const trQ = (tr.q && typeof tr.q === 'object') ? tr.q : {};
+    base.settings.tour = { q: {}, hide: tr.hide === true, lock: tr.lock === true };
+    QUESTS.forEach((m) => { const x = trQ[m.n]; if (typeof x === 'number' && isFinite(x) && x > 0) base.settings.tour.q[m.n] = x; });
     base.settings.backupContact = Object.assign(base.settings.backupContact, s.backupContact || {});
     if (raw.game && Array.isArray(raw.game.medals)) base.game = { medals: raw.game.medals.filter((x) => typeof x === 'string').slice(0, 50), lv: Math.max(1, +raw.game.lv || 1) };
     base.care = Array.isArray(raw.care) ? raw.care.filter((c) => c && c.id && petIds.has(c.petId) && c.date) : [];
@@ -342,6 +338,7 @@
     document.body.classList.add('no-scroll');
     if (PH) PH.hydrate($sheetBody);
     if (onReady) onReady($sheetBody);
+    applyQuestSpot();
   }
   function closeSheet() {
     closePhotoViewer();
@@ -349,6 +346,7 @@
     $sheet.hidden = true;
     $sheetBody.innerHTML = '';
     document.body.classList.remove('no-scroll');
+    applyQuestSpot();
   }
 
   /* その子の絵のURL（線画に差し替えていない動物はこれまでの絵） */
@@ -430,6 +428,7 @@
   let dockObserver = null;
   function afterRender() {
     decorateLocks();
+    applyQuestSpot();
     if (dockObserver) { dockObserver.disconnect(); dockObserver = null; }
     if (PH) PH.hydrate($app);
     if (currentView === 'emergency') { setupEmergency(); return; }
@@ -469,17 +468,18 @@
     const fn = { home: renderHome, logs: renderLogs, interview: renderInterview, pets: renderPets, emergency: renderEmergency, settings: renderSettings, reminders: renderReminders, nutrition: renderNutrition, view: renderSharedView, card: renderCard, cardview: renderCardView, visits: renderVisits, import: renderImport, book: renderBook, game: renderGame, plans: renderPlans, guide: renderGuide, avatar: renderAvatar, about: renderAbout, legal: renderLegal, account: renderAccount, ai: renderAI, weight: renderWeight, tour: renderTour }[currentView];
     if (CALM_VIEWS.indexOf(currentView) >= 0) stopCelebrations();
     else if (currentView !== lastView) { const c = document.getElementById('celebrate'); if (c) c.remove(); document.querySelectorAll('.confetti').forEach((x) => x.remove()); }
-    if (tourArrive && tourArrive !== currentView) tourArrive = null;
-    if (!tourLocked(currentView)) tourMark(currentView);
     const locked = tourLocked(currentView);
     let body = locked ? lockedPageHtml(currentView) : fn();
-    if (!locked && tourArrive === currentView && db.pets.length) {
-      /* 緊急時・問診などの落ち着いた画面では、中身を先に見せて説明は一番下に置く */
-      body = CALM_VIEWS.indexOf(currentView) >= 0 ? body + tourBarHtml(currentView) : tourBarHtml(currentView) + body;
+    if (!locked && currentView !== 'home' && currentView !== 'tour' && questShowing()) {
+      /* 緊急時・問診などの落ち着いた画面では、中身を先に見せて案内は一番下に置く */
+      body = CALM_VIEWS.indexOf(currentView) >= 0 ? body + questBarHtml() : questBarHtml() + body;
     }
     $app.innerHTML = body + (PG && ['settings', 'about', 'legal', 'plans', 'account'].indexOf(currentView) >= 0 ? PG.footerHtml() : '');
     window.scrollTo(0, 0);
     afterRender();
+    if (!locked && currentView === 'card') questDone(6);
+    if (!locked && currentView === 'emergency') questDone(7);
+    if (questFinalePending && celebrationAllowed()) { questFinalePending = false; setTimeout(showQuestFinale, 400); }
     if (currentView !== lastView && currentView !== 'emergency' && !isRerender) M.enter($app);
     if (currentView !== 'emergency') lastNonEmView = currentView;
     lastView = currentView;
@@ -520,6 +520,9 @@
     const hello = hr < 10 ? 'おはよう！' : hr < 18 ? 'こんにちは！' : 'こんばんは！';
     html += '<div class="pets-row">' + petGroupHtml(pet.id) + '<span class="hello">' + (d0.getMonth() + 1) + '月' + d0.getDate() + '日（' + WEEK[d0.getDay()] + '）　' + hello + '</span></div>';
     html += homeDangerBanner(pet);
+    /* はじめての人は、チュートリアルを一番上に出す */
+    const questTop = questState().lock;
+    if (questTop) html += questTileHtml();
     const ringC = 282.7, ringOff = ds.goal.length ? ringC * (1 - ds.done.length / ds.goal.length) : ringC;
     html += '<section class="stage v2' + (calm ? ' calm' : '') + '">' +
       '<div class="stage-top"><button type="button" class="lv-chip game-bar" data-nav="game" aria-label="レベル' + L.lv + '、がんばり記録を開く"><span class="lv-n">Lv.' + L.lv + '</span><span class="gb-track"><span style="width:' + Math.round(L.cur / L.need * 100) + '%"></span></span></button>' +
@@ -531,7 +534,7 @@
       '<div class="stage-name"><h1>' + esc(pet.name) + '</h1><p class="muted">' +
       esc([pet.breed || sp.label, ageText(pet.birthday)].filter(Boolean).join('・')) + '</p></div></section>';
     html += '<div class="bento">';
-    html += tourTileHtml();
+    if (!questTop) html += questTileHtml();
     html += careListHtml(pet);
     html += weightTileHtml(pet);
     html += stickerTileHtml(pet);
@@ -879,7 +882,7 @@
       calm: calm, hour: new Date().getHours(), quick: quick, today: today, daysSince: daysSince,
       streak: gameStats().streak.current, prepLeft: m ? m[2] - m[1] : 0,
       due: due ? (due.title || reminderTypeOf(due.type).label) : '', daily: dailyState(pet),
-      tourNext: (() => { const st = tourState(); return !st.hide && st.next ? st.next.name : ''; })()
+      questLine: (() => { const st = questState(); if (st.hide || st.done || !st.cur) return ''; return st.lock || questFollow ? st.cur.guide : 'クエスト' + st.cur.n + '「' + st.cur.title + '」に挑戦してみる？'; })()
     });
   }
 
@@ -1102,6 +1105,7 @@
     sweepPhotos();
     toast(id ? '記録を更新しました' : '記録しました');
     rerender();
+    if (!id) questDone(2);
   }
   function showFormError(el, msg) {
     el.textContent = msg; el.hidden = false; el.scrollIntoView({ block: 'nearest' });
@@ -1229,7 +1233,7 @@
       } else {
         newId = uid();
         /* はじめての人（この端末に何もない）だけ、チュートリアルの鍵をかける */
-        if (!db.pets.length && !db.logs.length) db.settings.tour = { seen: {}, hide: false, lock: true };
+        if (!db.pets.length && !db.logs.length) db.settings.tour = { q: { 1: Date.now() }, hide: false, lock: true };
         db.pets.push(Object.assign({ id: newId, createdAt: new Date().toISOString() }, data));
         db.settings.activePetId = newId;
       }
@@ -1706,10 +1710,10 @@
       '<li>iPhoneでは、ホーム画面に追加したアプリとSafariでは保存場所が別になります。</li></ul>' +
       '<p class="muted small">最終バックアップ：' + (db.settings.lastBackupAt ? esc(fmtDateTime(toLocalInput(new Date(db.settings.lastBackupAt)))) : 'まだありません') + '</p>' +
       (storageOk ? '' : '<p class="error-text">現在このブラウザでは保存できない状態です。</p>') + '</section>';
-    html += '<section class="card"><h2>' + ic('pin') + ' 使い方（探検ミッション）</h2><p>どの画面を、どんな時に使うかを一覧で見られます。見て回るだけでクリアです。</p>' +
-      '<button type="button" class="btn ghost block" data-nav="tour">探検ミッションを開く</button>' +
-      (db.settings.tour && db.settings.tour.hide ? '<button type="button" class="btn ghost block" data-action="tourShow">ホームに探検ミッションを出す</button>' : '') +
-      (db.settings.tour && db.settings.tour.lock ? '<button type="button" class="btn ghost block" data-action="tourUnlockAll">ミッションをとばして、ぜんぶひらく</button>' : '') + '</section>';
+    html += '<section class="card"><h2>' + ic('pin') + ' 使い方チュートリアル</h2><p>8つのクエストで、ことぽすとの使い方をひと通り体験できます。</p>' +
+      '<button type="button" class="btn ghost block" data-nav="tour">クエストマップを開く</button>' +
+      (db.settings.tour && db.settings.tour.hide ? '<button type="button" class="btn ghost block" data-action="tourShow">ホームにクエストを出す</button>' : '') +
+      (questState().lock ? '<button type="button" class="btn ghost block" data-action="tourUnlockAll">チュートリアルをとばして、ぜんぶひらく</button>' : '') + '</section>';
 
     if (POST && POST.enabled() && activePet()) {
       const ap = activePet();
@@ -1938,6 +1942,7 @@
     closeSheet();
     rerender();
     toast(id ? '予定を保存しました' : '予定を追加しました', saved ? [{ label: 'カレンダーに登録', fn: () => addToCalendar(saved) }] : []);
+    questDone(8);
   }
   function doneReminder(id) {
     const r = db.reminders.find((x) => x.id === id);
@@ -2113,6 +2118,7 @@
     const data = await encodePayload(payload);
     const url = location.origin + location.pathname + '#/view/' + data;
     const qr = qrSvg(url);
+    setTimeout(() => questDone(5), 0);
     $sheetTitle.textContent = '共有リンクができました';
     $sheetBody.innerHTML = '<div class="share-result">' +
       (qr ? '<div class="qr-wrap">' + qr + '<p class="muted small">病院の受付でこのQRコードを読み取ってもらえます。</p></div>' : '<p class="alert warn">記録が多いためQRコードは作れません。下のボタンからリンクを送ってください（記録の期間を短くするとQRコードを作れます）。</p>') +
@@ -3402,7 +3408,7 @@
     { id: 'care3', icon: 'vaccine', name: '予防の達人', how: 'ワクチン・予防・健診を3回記録する', ok: () => db.care.length >= 3 },
     { id: 'log100', icon: 'book', name: '記録100件', how: '記録を100件つける', ok: () => db.logs.length >= 100 },
     { id: 'lv5', icon: 'star', name: '記録マスター', how: 'レベル5になる', ok: (g) => levelOf(g.exp).lv >= 5 },
-    { id: 'tour', icon: 'pin', name: 'ことぽすと博士', how: '探検ミッションで、ぜんぶの画面を見て回る', ok: () => tourState().done }
+    { id: 'tour', icon: 'pin', name: 'ことぽすと博士', how: '使い方チュートリアルの8つのクエストをクリアする', ok: () => questState().done }
   ];
   const PET_LINES = ['今日も見ててくれてありがとう！', 'きみの記録、先生にちゃんと伝わるよ', 'いっしょにいられてうれしいな', 'ごはんの時間、楽しみにしてるね', 'そばにいてくれると安心するよ', 'また明日もよろしくね'];
   function petLine(pet) {
@@ -3855,39 +3861,39 @@
 
   /* 飼い方のめやす（v1.10）：動物ごとの基本の環境＋品種ごとの由来・歴史 */
   /* ============================================================
-   * 探検ミッション（ADR-048）
+   * 使い方チュートリアル（ADR-051）
    * ============================================================ */
-  function tourState() {
-    const t = db.settings.tour || { seen: {}, hide: false };
-    const seen = TOUR.filter((m) => t.seen && t.seen[m.v]);
-    return { n: seen.length, all: TOUR.length, done: seen.length === TOUR.length, hide: !!t.hide, next: TOUR.find((m) => !(t.seen && t.seen[m.v])) || null };
+  function questState() {
+    const t = db.settings.tour || { q: {}, hide: false, lock: false };
+    const q = t.q || {};
+    const ok = (n) => !!q[n] || (n === 1 && db.pets.length > 0);
+    const cleared = QUESTS.filter((m) => ok(m.n));
+    const cur = QUESTS.find((m) => !ok(m.n)) || null;
+    return { n: cleared.length, all: QUESTS.length, done: !cur, cur: cur, ok: ok, hide: !!t.hide, lock: !!t.lock && !!cur };
   }
-  function tourMark(v) {
-    if (!storageOk || !db.pets.length || !TOUR.some((m) => m.v === v)) return;
-    const t = db.settings.tour;
-    if (t && t.seen && t.seen[v]) return;
-    const before = TOUR_LOCKABLE.filter((x) => tourLocked(x));
-    if (!commit(() => { if (!db.settings.tour) db.settings.tour = { seen: {}, hide: false, lock: false }; db.settings.tour.seen[v] = Date.now(); })) return;
-    const opened = before.filter((x) => !tourLocked(x));
-    /* 緊急時・問診などの画面では、お知らせを出さない（次へのボタンは画面の下にある） */
-    if (opened.length && CALM_VIEWS.indexOf(v) < 0) {
-      const to = opened[0];
-      setTimeout(() => { if (CALM_VIEWS.indexOf(currentView) < 0) toastWhenFree('「' + tourName(to) + '」がひらきました！', [{ label: '見に行く', fn: () => { tourArrive = to; go(to); } }]); }, 350);
-    }
+  /* 画面に案内を出すか：鍵のある人はいつも、これまでの人は「はじめる」を押したあと */
+  function questShowing() {
+    const st = questState();
+    return db.pets.length > 0 && !st.done && (st.lock || (questFollow && !st.hide));
   }
   function tourLocked(v) {
-    const t = db.settings.tour;
-    if (!t || !t.lock || TOUR_LOCKABLE.indexOf(v) < 0 || !db.pets.length) return false;
-    const i = TOUR.findIndex((m) => m.v === v);
-    return TOUR.slice(0, i).some((m) => !t.seen[m.v]);
+    const st = questState();
+    if (!st.lock || TOUR_LOCKABLE.indexOf(v) < 0) return false;
+    return !(v === 'reminders' && st.cur && st.cur.n === 8);
   }
-  function tourName(v) { const m = TOUR.find((x) => x.v === v); return m ? m.name : ''; }
+  function viewName(v) { return { weight: '体重', nutrition: 'ごはん', reminders: '予定', visits: '受診の記録', book: '健康手帳', guide: '飼い方のめやす', avatar: 'きせかえ' }[v] || ''; }
+  function questGoBtn(m, label, cls) {
+    return '<button type="button" class="' + (cls || 'btn primary') + '" data-action="tourGo" data-to="' + m.n + '">' + esc(label) + '</button>';
+  }
+  function questDots(st) {
+    return '<div class="q-dots" aria-hidden="true">' + QUESTS.map((m) => '<span class="' + (st.ok(m.n) ? 'done' : st.cur && st.cur.n === m.n ? 'now' : '') + '">' + (st.ok(m.n) ? ic('check') : m.n) + '</span>').join('') + '</div>';
+  }
   function lockedPageHtml(v) {
-    const st = tourState();
-    return '<section class="card locked-page"><p class="lp-ic" aria-hidden="true">' + ic('lock') + '</p><h1>「' + esc(tourName(v)) + '」はまだひらいていません</h1>' +
-      '<p>探検ミッションを順番に進めると、ひらきます。見て回るだけで進めます。</p>' +
-      (st.next ? '<p class="muted small">次のミッション：「' + esc(st.next.name) + '」</p>' + tourGoBtn(st.next, '次のミッションへ ›', 'btn primary block') : '') +
-      '<button type="button" class="btn ghost block" data-nav="tour">ミッションの一覧</button>' +
+    const st = questState();
+    return '<section class="card locked-page"><p class="lp-ic" aria-hidden="true">' + ic('lock') + '</p><h1>「' + esc(viewName(v)) + '」はまだひらいていません</h1>' +
+      '<p>使い方チュートリアルの8つのクエストをクリアすると、ひらきます。</p>' +
+      (st.cur ? '<p class="muted small">いまのクエスト：' + st.cur.n + '「' + esc(st.cur.title) + '」</p>' + questGoBtn(st.cur, 'クエストへ ›', 'btn primary block') : '') +
+      '<button type="button" class="btn ghost block" data-nav="tour">クエストマップ</button>' +
       '<p class="muted small">緊急時・問診・もしもカード・記録・設定は、いつでも使えます。</p></section>';
   }
   /* 画面の中の「まだひらいていない画面への入口」に鍵の印をつける */
@@ -3901,55 +3907,113 @@
       if (lk) el.setAttribute('aria-disabled', 'true'); else el.removeAttribute('aria-disabled');
     });
   }
-  function tourNextAfter(v) {
-    const t = db.settings.tour || { seen: {} };
-    const i = TOUR.findIndex((m) => m.v === v);
-    const rest = TOUR.slice(i + 1).concat(TOUR.slice(0, Math.max(i, 0)));
-    return rest.find((m) => !t.seen[m.v]) || null;
-  }
-  function tourGoBtn(m, label, cls) {
-    return '<button type="button" class="' + (cls || 'btn primary') + '" data-action="tourGo" data-to="' + m.v + '">' + esc(label) + '</button>';
-  }
-  function tourBarHtml(v) {
-    const m = TOUR.find((x) => x.v === v);
-    if (!m) return '';
-    const st = tourState();
-    const nx = tourNextAfter(v);
-    return '<section class="tour-bar" aria-label="探検ミッション"><p class="tb-step">' + ic('pin') + ' 探検ミッション <b>' + st.n + ' / ' + st.all + '</b></p>' +
-      '<p class="tb-when"><b>こんな時に：</b>' + esc(m.when) + '</p><div class="tb-actions">' +
-      (nx ? tourGoBtn(nx, '次へ：' + nx.name + ' ›', 'btn primary small') : '<button type="button" class="btn primary small" data-nav="home">ぜんぶ見ました！ホームへ</button>') +
-      '<button type="button" class="link small" data-nav="tour">ミッションの一覧</button></div></section>';
-  }
-  function tourTileHtml() {
-    const st = tourState();
-    if (st.hide && !(db.settings.tour && db.settings.tour.lock && !st.done)) return '';
-    const pct = Math.round(st.n / st.all * 100);
-    if (st.done) {
-      return '<section class="tile wide tour-tile done"><h3>' + ic('crown') + ' 探検ミッション クリア！<span class="daily-count">' + st.n + ' / ' + st.all + '</span></h3>' +
-        '<p>ことぽすとの画面を、ぜんぶ見て回りました。困ったときは「ミッションの一覧」から、使う場面を探せます。</p>' +
-        '<div class="tt-actions"><button type="button" class="btn ghost small" data-nav="tour">ミッションの一覧</button><button type="button" class="link small" data-action="tourHide">ホームに出さない</button></div></section>';
+  /* 「ここをタップ」の指さし。いまのクエストと画面から、押してほしい所をひとつ選ぶ */
+  function questSpotTarget() {
+    const st = questState();
+    const show = st.cur && (st.cur.n === 1 ? !db.pets.length : questShowing());
+    if (!show) return null;
+    const sheetOpen = !$sheet.hidden;
+    const inSheet = (sel) => $sheetBody.querySelector(sel);
+    const v = currentView;
+    switch (st.cur.n) {
+      case 1: return sheetOpen ? inSheet('form[data-form=pet] button[type=submit]') : $app.querySelector('[data-action=newPet]');
+      case 2: return sheetOpen ? inSheet('[data-action=quick]') : (v === 'home' ? document.getElementById('fab') : document.querySelector('.bottom-nav [data-nav=home]'));
+      case 3: return sheetOpen ? null : (v === 'logs' ? $app.querySelector('.log-item') : document.querySelector('.bottom-nav [data-nav=logs]'));
+      case 4: return sheetOpen ? null : (v === 'interview' ? $app.querySelector('.iv-card .choice, .iv-card .iv-symptoms .chip') : document.querySelector('.bottom-nav [data-nav=interview]'));
+      case 5: return sheetOpen ? inSheet('form[data-form=share] button[type=submit]') : (v === 'pets' ? $app.querySelector('[data-action=openShare]') : document.querySelector('.bottom-nav [data-nav=pets]'));
+      case 6: return sheetOpen ? null : (v === 'home' ? $app.querySelector('.card-tile') : null);
+      case 7: return sheetOpen ? null : document.querySelector('.header-emergency');
+      case 8: return sheetOpen ? inSheet('form[data-form=reminder] button[type=submit]') : (v === 'reminders' ? $app.querySelector('[data-action=newReminder]') : v === 'home' ? $app.querySelector('[data-nav=reminders]') : null);
     }
-    return '<section class="tile wide tour-tile"><h3>' + ic('pin') + ' 探検ミッション<span class="daily-count">' + st.n + ' / ' + st.all + '</span></h3>' +
-      '<div class="gb-track"><span style="width:' + pct + '%"></span></div>' +
-      '<p>次は<b>「' + esc(st.next.name) + '」</b><br><span class="muted small">' + esc(st.next.when) + '</span></p>' +
-      '<div class="tt-actions">' + tourGoBtn(st.next, '行ってみる ›', 'btn primary small') + '<button type="button" class="link small" data-nav="tour">ミッションの一覧</button><button type="button" class="link small" data-action="tourHide">ホームに出さない</button></div></section>';
+    return null;
+  }
+  function applyQuestSpot() {
+    document.querySelectorAll('.spot').forEach((e) => e.classList.remove('spot'));
+    document.querySelectorAll('.tap-tag').forEach((e) => e.remove());
+    const el = questSpotTarget();
+    if (!el) return;
+    el.classList.add('spot');
+    if (getComputedStyle(el).position === 'static') el.classList.add('spot-rel');
+    el.insertAdjacentHTML('beforeend', '<span class="tap-tag" aria-hidden="true">ここをタップ</span>');
+  }
+  /* クエストをクリアする。順番どおり、いまのクエストだけ */
+  function questDone(n) {
+    const st = questState();
+    if (!storageOk || !st.cur || st.cur.n !== n) return;
+    if (!commit(() => { if (!db.settings.tour) db.settings.tour = { q: {}, hide: false, lock: false }; db.settings.tour.q[n] = Date.now(); })) return;
+    const st2 = questState();
+    /* 緊急時・問診・もしもカードの画面では、お祝いもお知らせも出さない */
+    const calm = !celebrationAllowed();
+    if (st2.done) {
+      if (calm) questFinalePending = true; else setTimeout(showQuestFinale, 500);
+    } else if (!calm) {
+      setTimeout(() => {
+        if (!celebrationAllowed()) return;
+        /* 次の行き先は「ここをタップ」とホームの札で伝える（お知らせ欄は勲章などのために空けておく） */
+        M.stamp('QUEST ' + n + ' クリア！');
+      }, 250);
+    }
+    setTimeout(() => { if ($sheet.hidden) rerender(); else applyQuestSpot(); }, 0);
+  }
+  function questGo(n) {
+    const m = QUESTS.find((x) => x.n === n);
+    if (!m) return;
+    questFollow = true;
+    if (!$sheet.hidden) closeSheet();
+    if (m.go === 'interview' && iv && iv.step === STEP_TITLES.length - 1 && iv.savedId) iv = null;
+    go(m.go);
+  }
+  function showQuestFinale() {
+    if (document.querySelector('.quest-finale')) return;
+    const pet = activePet();
+    const A = window.PAWCARE_AVATAR;
+    const box = document.createElement('div');
+    box.className = 'quest-finale'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'チュートリアル クリア');
+    box.innerHTML = '<div class="qf-inner"><p class="qf-kicker">ALL CLEAR</p>' + (pet && A ? '<div class="qf-av">' + A.html(pet, { size: 120, label: pet.name + 'のアバター' }) + '</div>' : '') +
+      '<h2>ことぽすと、使いこなせたね</h2><p>8つのクエストを全部クリア。すべての画面がひらきました。<br>勲章「ことぽすと博士」を獲得！</p>' +
+      (pet ? '<p class="qf-say">' + esc(pet.name) + '「ぼくの記録、よろしくね。」</p>' : '') +
+      '<button type="button" class="btn primary block" data-action="questFinaleClose">はじめる</button></div>';
+    document.body.appendChild(box);
+    questFollow = false;
+    box.querySelector('button').focus();
+    if (celebrationAllowed()) M.confetti();
+    rerender();
+  }
+  function questBarHtml() {
+    const st = questState();
+    if (!st.cur) return '';
+    const here = st.cur.go === currentView;
+    return '<section class="quest-bar" aria-label="使い方チュートリアル"><p class="qb-kicker">QUEST ' + st.cur.n + ' / ' + st.all + '</p><p class="qb-title">' + esc(st.cur.title) + '</p>' +
+      '<p class="qb-guide"><span class="qb-ic" aria-hidden="true">' + ic('paw') + '</span>' + esc(here && st.cur.here ? st.cur.here : st.cur.guide) + '</p><div class="tb-actions">' +
+      (here ? '<button type="button" class="btn primary small" data-action="questScroll">タップする場所を見る ↓</button>' : questGoBtn(st.cur, 'クエストの場所へ ›', 'btn primary small')) + '<button type="button" class="link small" data-nav="tour">クエストマップ</button></div></section>';
+  }
+  function questTileHtml() {
+    const st = questState();
+    if (st.hide && !st.lock) return '';
+    if (st.done) {
+      return '<section class="tile wide quest-tile done"><p class="qt-kicker">ALL CLEAR</p><h3>' + ic('crown') + ' ことぽすと、使いこなせたね</h3>' + questDots(st) +
+        '<div class="tt-actions"><button type="button" class="btn ghost small" data-nav="tour">クエストマップ</button><button type="button" class="link small" data-action="tourHide">ホームに出さない</button></div></section>';
+    }
+    return '<section class="tile wide quest-tile"><p class="qt-kicker">使い方チュートリアル　QUEST ' + st.cur.n + ' / ' + st.all + '</p><h3>' + esc(st.cur.title) + '</h3>' +
+      '<p class="qt-desc">' + esc(st.cur.desc) + '</p>' + questDots(st) +
+      '<div class="tt-actions">' + (st.cur.n === 2 ? '<button type="button" class="btn primary small" data-action="quickSheet">＋を押してみる ›</button>' : questGoBtn(st.cur, 'つづける ›', 'btn primary small')) + '<button type="button" class="link small" data-nav="tour">クエストマップ</button>' +
+      (st.lock ? '' : '<button type="button" class="link small" data-action="tourHide">ホームに出さない</button>') + '</div></section>';
   }
   function renderTour() {
-    const st = tourState();
-    const t = db.settings.tour || { seen: {} };
-    let html = '<h1 class="page-title">' + ic('pin', 'h-ic') + ' 探検ミッション</h1>';
-    html += '<section class="card"><p>ことぽすとの画面を、ひとつずつ見て回りましょう。<strong>開いて見るだけでクリア</strong>です。何かを登録しなくても大丈夫。</p>' +
-      '<div class="gb-track big"><span style="width:' + Math.round(st.n / st.all * 100) + '%"></span></div><p class="muted small">' + st.n + ' / ' + st.all + (st.done ? '　ぜんぶクリア！' : '') + '</p></section>';
-    if (!db.pets.length) html += '<p class="muted small">先にペットを登録すると、ミッションを始められます。</p>';
-    html += '<ol class="tour-list">' + TOUR.map((m) => {
-      const ok = !!t.seen[m.v];
-      const lk = tourLocked(m.v);
-      return '<li class="tour-item' + (ok ? ' done' : '') + (lk ? ' locked' : '') + '"><span class="ti-ic" aria-hidden="true">' + ic(ok ? 'check' : lk ? 'lock' : m.icon) + '</span><span class="ti-txt"><b>' + esc(m.name) + '</b><small>' + esc(m.when) + '</small></span>' +
-        (lk ? '<span class="ti-lock">まだ</span><span class="sr-only">（まだひらいていません）</span>' : db.pets.length ? tourGoBtn(m, ok ? 'もう一度' : '見る', 'btn ' + (ok ? 'ghost' : 'primary') + ' small') : '') + (ok ? '<span class="sr-only">（見ました）</span>' : '') + '</li>';
+    const st = questState();
+    let html = '<h1 class="page-title">' + ic('pin', 'h-ic') + ' クエストマップ</h1>';
+    html += '<section class="card"><p>8つのクエストで、ことぽすとの使い方をひと通り体験できます。<strong>やってみるとクリア</strong>、クリアすると次のクエストへ進めます。</p>' +
+      '<div class="gb-track big"><span style="width:' + Math.round(st.n / st.all * 100) + '%"></span></div><p class="muted small">' + st.n + ' / ' + st.all + (st.done ? '　ALL CLEAR！' : '') + '</p></section>';
+    if (!db.pets.length) html += '<p class="muted small">ホームの「＋ ペットを登録する」から始めましょう。</p>';
+    html += '<ol class="tour-list">' + QUESTS.map((m) => {
+      const ok = st.ok(m.n), now = st.cur && st.cur.n === m.n;
+      return '<li class="tour-item' + (ok ? ' done' : now ? ' now' : ' locked') + '"><span class="ti-ic" aria-hidden="true">' + (ok ? ic('check') : now ? m.n : ic('lock')) + '</span><span class="ti-txt"><b>' + esc(m.title) + '</b><small>' + esc(m.desc) + '</small></span>' +
+        (now && db.pets.length ? questGoBtn(m, 'いく', 'btn primary small') : !ok ? '<span class="ti-lock">まだ</span>' : '') +
+        '<span class="sr-only">' + (ok ? '（クリア）' : now ? '（いまのクエスト）' : '（まだ）') + '</span></li>';
     }).join('') + '</ol>';
-    if (t.lock && !st.done) html += '<p class="muted small">上から順に見ると、鍵のかかった画面がひとつずつひらきます。緊急時・問診・もしもカード・記録・設定は、いつでも使えます。</p>' +
-      '<p class="small"><button type="button" class="link small" data-action="tourUnlockAll">ミッションをとばして、ぜんぶひらく</button></p>';
-    html += '<p class="small"><button type="button" class="link small" data-action="' + (st.hide ? 'tourShow' : 'tourHide') + '">' + (st.hide ? 'ホームに探検ミッションを出す' : 'ホームに探検ミッションを出さない') + '</button></p>';
+    if (st.lock) html += '<p class="muted small">はじめての方は、8つのクエストをクリアすると「体重」「ごはん」「予定」「受診の記録」「健康手帳」「飼い方のめやす」「きせかえ」がひらきます。緊急時・問診・もしもカード・記録・設定は、いつでも使えます。</p>' +
+      '<p class="small"><button type="button" class="link small" data-action="tourUnlockAll">チュートリアルをとばして、ぜんぶひらく</button></p>';
+    else html += '<p class="small"><button type="button" class="link small" data-action="' + (st.hide ? 'tourShow' : 'tourHide') + '">' + (st.hide ? 'ホームにクエストを出す' : 'ホームにクエストを出さない') + '</button></p>';
     return html;
   }
 
@@ -4065,17 +4129,12 @@
    * ============================================================ */
   const actions = {
     closeBanner: () => { $banner.hidden = true; },
-    tourGo: (el) => {
-      const to = el.dataset.to;
-      if (!TOUR.some((m) => m.v === to)) return;
-      if (!$sheet.hidden) closeSheet();
-      if (to === 'interview' && iv && iv.step === STEP_TITLES.length - 1 && iv.savedId) iv = null;
-      tourArrive = to;
-      go(to);
-    },
-    tourUnlockAll: () => { if (commit(() => { db.settings.tour.lock = false; })) { rerender(); toast('すべての画面をひらきました'); } },
-    tourHide: () => { if (commit(() => { db.settings.tour.hide = true; })) { rerender(); toast('探検ミッションは「設定」からいつでも開けます'); } },
-    tourShow: () => { if (commit(() => { db.settings.tour.hide = false; })) { rerender(); toast('ホームに探検ミッションを出しました'); } },
+    tourGo: (el) => questGo(+el.dataset.to),
+    questScroll: () => { const el = document.querySelector('#app .spot, #sheet .spot'); if (el) el.scrollIntoView({ block: 'center', behavior: M.reduced() ? 'auto' : 'smooth' }); },
+    questFinaleClose: () => { const b = document.querySelector('.quest-finale'); if (b) b.remove(); document.querySelectorAll('.confetti').forEach((x) => x.remove()); },
+    tourUnlockAll: () => { if (commit(() => { db.settings.tour.lock = false; })) { rerender(); questFollow = false; applyQuestSpot(); toast('すべての画面をひらきました'); } },
+    tourHide: () => { if (commit(() => { db.settings.tour.hide = true; })) { rerender(); questFollow = false; applyQuestSpot(); toast('使い方チュートリアルは「設定」からいつでも開けます'); } },
+    tourShow: () => { if (commit(() => { db.settings.tour.hide = false; })) { rerender(); toast('ホームにクエストを出しました'); } },
     newPet: () => openPetForm({}),
     editPet: (el) => openPetForm(getPet(el.dataset.id)),
     deletePet: (el) => {
@@ -4158,6 +4217,7 @@
       const log = { id: uid(), petId: pet.id, category: cat, datetime: nowLocal(), memo: '', value: '', createdAt: new Date().toISOString() };
       const wasPerfect = dailyState(pet).perfect;
       if (!commit(() => { db.logs.push(log); })) return;
+      questDone(2);
       combo = Date.now() - lastQuickAt < 120000 ? combo + 1 : 1;
       lastQuickAt = Date.now();
       if (cat !== 'ingest' && REACT[cat]) avReact = { petId: pet.id, text: REACT[cat], kind: REACT_KIND[cat] || 'joy', until: Date.now() + 5000 };
@@ -4190,7 +4250,7 @@
       if (!db.pets.length) return openPetForm({});
       openLogForm(logFilter.petId !== 'all' && currentView === 'logs' ? { petId: logFilter.petId } : {});
     },
-    editLog: (el) => { const l = db.logs.find((x) => x.id === el.dataset.id); if (!l) return; if (l.category === 'ingest' && !el.dataset.basic) openIngestSheet(l); else openLogForm(Object.assign({}, l)); },
+    editLog: (el) => { const l = db.logs.find((x) => x.id === el.dataset.id); if (!l) return; if (currentView === 'logs') setTimeout(() => questDone(3), 0); if (l.category === 'ingest' && !el.dataset.basic) openIngestSheet(l); else openLogForm(Object.assign({}, l)); },
     editCard: () => { const p = activePet(); if (p) openSheet('もしもカードを編集', cardFormHtml(p)); },
     cardImage: () => { cardImage(); },
     sendCard: () => openSendCard(),
@@ -4264,7 +4324,7 @@
     ivRestart: () => { iv = newInterview(); ivClearDraft(); render(); },
     ivResume: () => { const d = ivDraft(); if (!d) return; iv = { step: d.step, a: d.a }; render(); },
     ivDiscard: () => { ivClearDraft(); iv = newInterview(); render(); toast('下書きを消しました'); },
-    ivSymptom: (el) => {
+    ivSymptom: (el) => { setTimeout(() => questDone(4), 0);
       const v = el.dataset.value;
       iv.fresh = false;
       const i = iv.a.symptoms.indexOf(v);
@@ -4336,8 +4396,8 @@
     toggleResearch: () => { if (commit(() => { db.settings.research = researchAgreed() ? { agreed: false, at: null, v: RESEARCH_TERMS_V } : { agreed: true, at: new Date().toISOString(), v: RESEARCH_TERMS_V }; })) { rerender(); toast(researchAgreed() ? 'ご協力ありがとうございます。いつでもやめられます。' : '協力をやめました。'); } },
     toggleHaptic: () => { if (commit(() => { db.settings.haptic = hapticOn() ? 'off' : 'on'; })) { rerender(); if (hapticOn()) M.haptic('success'); } },
     toggleSound: () => { if (commit(() => { db.settings.sound = soundOn() ? 'off' : 'on'; })) { rerender(); if (soundOn()) M.sound('tick', true); } },
-    dailyIcs: () => { const i = document.getElementById('dailyTime'); const t = i && /^\d\d:\d\d$/.test(i.value) ? i.value : '20:00'; commit(() => { db.settings.dailyTime = t; }); downloadIcs(dailyReminderObj(t)); },
-    dailyGoogle: () => { const i = document.getElementById('dailyTime'); const t = i && /^\d\d:\d\d$/.test(i.value) ? i.value : '20:00'; commit(() => { db.settings.dailyTime = t; }); window.open(googleCalendarUrl(dailyReminderObj(t)), '_blank', 'noopener'); },
+    dailyIcs: () => { setTimeout(() => questDone(8), 0); const i = document.getElementById('dailyTime'); const t = i && /^\d\d:\d\d$/.test(i.value) ? i.value : '20:00'; commit(() => { db.settings.dailyTime = t; }); downloadIcs(dailyReminderObj(t)); },
+    dailyGoogle: () => { setTimeout(() => questDone(8), 0); const i = document.getElementById('dailyTime'); const t = i && /^\d\d:\d\d$/.test(i.value) ? i.value : '20:00'; commit(() => { db.settings.dailyTime = t; }); window.open(googleCalendarUrl(dailyReminderObj(t)), '_blank', 'noopener'); },
     jumpTo: (el) => { const t = document.getElementById(el.dataset.id); if (t) t.scrollIntoView({ behavior: M.reduced() ? 'auto' : 'smooth', block: 'start' }); },
     setFilter: (el) => { logFilter[el.dataset.kind] = el.dataset.value; render(); },
     petTap: (el) => {
@@ -4413,9 +4473,9 @@
     const nav = e.target.closest('[data-nav]');
     if (nav && tourLocked(nav.dataset.nav)) {
       e.preventDefault();
-      const st = tourState();
+      const st = questState();
       M.shake(nav);
-      toast('「' + tourName(nav.dataset.nav) + '」は、探検ミッションを進めるとひらきます', st.next ? [{ label: '次のミッションへ', fn: () => { tourArrive = st.next.v; go(st.next.v); } }] : []);
+      toast('「' + viewName(nav.dataset.nav) + '」は、使い方チュートリアルのクエストをクリアするとひらきます', st.cur ? [{ label: 'クエストへ', fn: () => questGo(st.cur.n) }] : []);
       return;
     }
     if (nav) {
@@ -4528,6 +4588,7 @@
     if (el.dataset.iv && iv) {
       const key = el.dataset.iv;
       iv.a[key] = el.type === 'checkbox' ? el.checked : el.value;
+      questDone(4);
       if (el.type === 'radio') {
         if (key === 'petId') commit(() => { db.settings.activePetId = el.value; });
         rerender();
