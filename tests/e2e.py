@@ -285,7 +285,7 @@ def run(device_name):
 
         # v1.26 絵文字をやめて単色SVGにそろえた
         check(f'[{tag}] 「そのほか」のタイル6つがすべて単色アイコン', page.locator('.more-tile .mtile .tile-ic svg').count() == 6)
-        check(f'[{tag}] レベル・きせかえ・じまんも単色アイコン', page.locator('.streak-chip svg').count() == 1 and page.locator('.icon-pill svg').count() == 2)
+        check(f'[{tag}] レベルも単色アイコン（きせかえ・じまんは「うちの子」へ移した・ADR-054）', page.locator('.streak-chip svg').count() == 1 and page.locator('.icon-pill').count() == 0)
         home_txt = page.inner_text('#app')
         bad = [e for e in '🩺🪪📘🏥🍚⏰👪📗🎨📸🔔🧰🚨🔥' if e in home_txt]
         check(f'[{tag}] ホームに絵文字のアイコンが残っていない', not bad, str(bad))
@@ -753,7 +753,8 @@ def run(device_name):
         page.wait_for_timeout(200)
         mc = page.inner_text('.moshimo')
         check(f'[{tag}] #1 カードに持病・なし・薬・暮らし・連絡先', all(x in mc for x in ['心臓の雑音を指摘', 'なし', 'ピモベンダン', '室内のみ', '090-1111-2222']), mc[:300])
-        page.click('[data-action=sendCard]')
+        page.click('[data-action=cardMore]')  # ADR-054：送る・印刷は「そのほか」のシートの中
+        page.click('#sheet [data-action=sendCard]')
         page.click('form[data-form=sendcard] button[type=submit]')
         page.wait_for_selector('#sheet input.share-url')
         card_url = page.input_value('#sheet input.share-url')
@@ -1311,8 +1312,8 @@ def run_v11(device_name):
         cats = page.eval_on_selector_all('#sheet .quick-btn', 'b => b.map(x => x.dataset.cat)')
         page.keyboard.press('Escape')
         check(f'[{tag}] 爬虫類のワンタップに脱皮・温度', 'shed' in cats and 'temp' in cats and 'walk' not in cats, str(cats))
-        check(f'[{tag}] ホームに飼い方タイル', page.locator('.tile[data-nav=guide]').count() == 1)
-        page.click('.tile[data-nav=guide]')
+        check(f'[{tag}] ホームの「そのほか」に飼い方のめやす', page.locator('.mtile[data-nav=guide]').count() == 1)
+        page.click('.mtile[data-nav=guide]')
         page.wait_for_function('() => document.body.dataset.view === "guide"')
         g = page.inner_text('#app')
         check(f'[{tag}] 飼い方：ペットの品種を最初に表示', 'ヒョウモントカゲモドキ（レオパ）について' in g and 'ホットスポット30〜32℃' in g and 'パキスタン' in g)
@@ -1343,7 +1344,8 @@ def run_v11(device_name):
         page.click('.av-btn'); page.wait_for_timeout(150)
         b1 = page.inner_text('#avBubble')
         check(f'[{tag}] なでると反応する', b1 != b0 and page.locator('.av-btn .heart').count() == 1, b1)
-        page.click('.stage [data-nav=avatar]')
+        nav(page, 'pets')  # ADR-054：きせかえ・じまんは「うちの子」の画面（ホームに表示中の子）
+        page.click('.pet-card.is-active [data-nav=avatar]')
         page.wait_for_function('() => document.body.dataset.view === "avatar"')
         page.click('.sw[data-k=acc][data-v=crown]'); page.wait_for_timeout(120)
         page.click('.sw[data-k=accColor][data-v=pink]'); page.wait_for_timeout(120)
@@ -1359,7 +1361,8 @@ def run_v11(device_name):
         page.evaluate("""() => { const d = JSON.parse(localStorage.getItem('pawcare.v1')); const p = d.pets.find(x => x.id === d.settings.activePetId); p.avatar = { look: '../../evil', accColor: '<img src=x onerror=alert(1)>', acc: 'zzz' }; localStorage.setItem('pawcare.v1', JSON.stringify(d)); }""")
         page.goto(URL + '#/home'); page.reload(); wait_rendered(page)
         check(f'[{tag}] 壊れた着せかえ値でも既定の見た目で表示', page.locator('.stage .av img[src="img/avatars/reptile.webp"]').count() == 1 and page.locator('#app img[src=x]').count() == 0)
-        page.click('.stage [data-action=shareAvatar]')
+        nav(page, 'pets')
+        page.click('.pet-card.is-active [data-action=shareAvatar]')
         page.wait_for_selector('#sheet .share-img', timeout=8000)
         nat = page.evaluate("() => { const i = document.querySelector('#sheet .share-img'); return [i.naturalWidth, i.naturalHeight]; }")
         check(f'[{tag}] じまん画像（1080×1350）を作れる', nat == [1080, 1350], str(nat))
@@ -2209,6 +2212,45 @@ def run_words(device_name):
         ctx.close(); browser.close()
 
 
+def run_home(device_name):
+    """ホームともしもカードの整理（ADR-054・v2.12）"""
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'), args=['--no-sandbox'])
+        dev = dict(p.devices[device_name]); dev.pop('default_browser_type', None)
+        tag = device_name.split()[0]
+        ctx = browser.new_context(**dev, locale='ja-JP', timezone_id='Asia/Tokyo', service_workers='block')
+        page = ctx.new_page(); errors = []; attach_errors(page, errors, 'home')
+        page.goto(URL + '#/demo'); wait_rendered(page)
+        page.evaluate('location.hash = "#/home"'); page.wait_for_function("document.body.dataset.view === 'home'")
+        check(f'[{tag}] home きせかえ・じまんのボタンはホームにない', page.locator('.stage .icon-pill').count() == 0 and page.locator('#app [data-action=shareAvatar]').count() == 0)
+        mb = page.locator('.bento > .moshimo-block')
+        check(f'[{tag}] home もしもカードと、もしもの準備が1つのまとまり', mb.count() == 1 and mb.locator('.card-tile[data-nav=card]').count() == 1 and mb.locator('[data-action=openPrep]').count() <= 1)
+        w = page.evaluate("() => { const t = document.querySelector('.moshimo-block .card-tile'); return [t.offsetWidth, t.parentElement.offsetWidth]; }")
+        check(f'[{tag}] home もしもカードのタイルは横いっぱい', abs(w[0] - w[1]) <= 2, str(w))
+        more = [page.locator('.more-tile .mtile').nth(i).inner_text().strip() for i in range(page.locator('.more-tile .mtile').count())]
+        check(f'[{tag}] home 「そのほか」に飼い方のめやすが入り、6つ', len(more) == 6 and '飼い方のめやす' in more and page.locator('.guide-tile').count() == 0, str(more))
+        check(f'[{tag}] home 毎日のお知らせのさそいはホームに出さない（設定にある）', page.locator('#app .notice-row[data-action=dailyReminder]').count() == 0)
+        page.evaluate('location.hash = "#/pets"'); page.wait_for_function("document.body.dataset.view === 'pets'")
+        act = page.locator('.pet-card.is-active')
+        check(f'[{tag}] home うちの子の画面（表示中の子）に、きせかえ・じまんする', act.locator('[data-nav=avatar]').count() == 1 and act.locator('[data-action=shareAvatar]').count() == 1 and page.locator('.pet-card:not(.is-active) [data-action=shareAvatar]').count() == 0)
+        page.evaluate('location.hash = "#/card"'); page.wait_for_function("document.body.dataset.view === 'card'")
+        acts = page.locator('.card-actions')
+        check(f'[{tag}] card 主のボタンは「画像として保存」の1つだけ', acts.locator('.btn.primary').count() == 1 and acts.locator('.btn.primary[data-action=cardImage]').count() == 1)
+        check(f'[{tag}] card 副は「編集」「そのほか」。送る・印刷は画面に直接出さない',
+              acts.locator('.two-btn [data-action=editCard]').count() == 1 and acts.locator('.two-btn [data-action=cardMore]').count() == 1 and page.locator('#app [data-action=sendCard], #app [data-action=printView]').count() == 0)
+        tip = acts.locator('details.card-tip')
+        check(f'[{tag}] card 電波がないときの説明はたたんである', tip.count() == 1 and tip.get_attribute('open') is None)
+        page.click('[data-action=cardMore]'); page.wait_for_selector('#sheet:not([hidden])')
+        check(f'[{tag}] card 「そのほか」で、家族・預け先に送る／印刷が出る', page.locator('#sheet [data-action=sendCard]').count() == 1 and page.locator('#sheet [data-action=cardPrint]').count() == 1)
+        page.evaluate("() => { window.__printed = 0; window.print = () => { window.__printed++; }; }")
+        page.click('#sheet [data-action=cardPrint]'); page.wait_for_timeout(200)
+        check(f'[{tag}] card 印刷はシートを閉じてから', page.evaluate('window.__printed') == 1 and page.locator('#sheet').is_hidden())
+        check(f'[{tag}] card 健康手帳へのリンクは残す', page.locator('.card-actions [data-nav=book]').count() == 1)
+        js_err = [e for e in errors if 'Failed to load resource' not in e]
+        check(f'[{tag}] home JavaScriptエラーなし', not js_err, '; '.join(js_err[:5]))
+        ctx.close(); browser.close()
+
+
 ONLY = os.environ.get('E2E_ONLY', '')  # 例：E2E_ONLY=v2 で v2 のテストだけ
 for d in ['iPhone 13', 'Pixel 7']:
     if ONLY in ('', 'v1'):
@@ -2228,6 +2270,8 @@ for d in ['iPhone 13', 'Pixel 7']:
         run_privacy(d)
     if ONLY in ('', 'words'):
         run_words(d)
+    if ONLY in ('', 'home'):
+        run_home(d)
 
 fails = [r for r in results if not r[1]]
 print(f'\n合計 {len(results)} 件 / 成功 {len(results) - len(fails)} / 失敗 {len(fails)}')
