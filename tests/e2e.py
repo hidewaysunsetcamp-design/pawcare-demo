@@ -1442,9 +1442,8 @@ def run_v11(device_name):
         qtap(page, 'water'); page.wait_for_timeout(700)
         check(f'[{tag}] パーフェクト後はお祝いを繰り返さない', page.locator('#celebrate').count() == 0)
         hide_toast(page)
-        page.click('.notice-row[data-action=dailyReminder]') if page.locator('.notice-row[data-action=dailyReminder]').count() else page.click('text=⚙️')
-        if page.locator('#dailyTime').count() == 0:
-            page.goto(URL + '#/settings'); page.reload(); wait_rendered(page); page.click('[data-action=dailyReminder]')
+        # ADR-054：毎日のお知らせは設定（通知と表示）から
+        page.goto(URL + '#/settings'); page.reload(); wait_rendered(page); page.click('[data-action=dailyReminder]')
         page.fill('#dailyTime', '21:30')
         page.evaluate("() => { window.__opened = ''; window.open = (u) => { window.__opened = u; return null; }; }")
         page.click('[data-action=dailyGoogle]'); page.wait_for_timeout(100)
