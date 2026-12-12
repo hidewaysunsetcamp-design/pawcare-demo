@@ -392,3 +392,17 @@ body[data-view=emergency] .app-main { padding-top: calc(10px + env(safe-area-ins
 .set-group .sg-count { margin-left: auto; font-size: .8rem; font-weight: 700; color: var(--muted); }
 .set-group .sg-body { padding: 0 10px 10px; }
 .set-group .sg-body > .card { margin: 0 0 10px; box-shadow: none; border: 1px solid var(--line); }
+
+/* ホームの「もしもの備え」（ADR-054）：もしもカードと、もしもの準備を1つのまとまりに */
+.bento > .moshimo-block { grid-column: span 2; display: grid; gap: 8px; }
+.moshimo-block > * { margin: 0; }
+/* もしもカードのボタン：主1つ＋副2つ（編集・そのほか） */
+.card-actions .two-btn { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.card-actions .two-btn .btn { margin: 0; }
+.card-actions .card-tip { margin: 4px 0; }
+.block-link { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 44px; }
+.bento .moshimo-block .card-tile { width: 100%; }
+.card-actions .two-btn .btn { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.bento > .moshimo-block { grid-template-columns: 1fr; }
+.bento .moshimo-block > * { grid-column: 1 / -1; }
+.card-actions .two-btn .btn, .block-link { flex-direction: row; }
