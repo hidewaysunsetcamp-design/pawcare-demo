@@ -1332,3 +1332,16 @@ img[src^="blob:"] { filter: none !important; mix-blend-mode: normal !important; 
 .tour-item .ti-txt { flex: 1; display: grid; gap: 2px; min-width: 0; }
 .tour-item .ti-txt small { color: var(--muted, #777); line-height: 1.4; }
 .tour-item .btn { flex: none; }
+
+/* チュートリアルの鍵（v2.8・ADR-050） */
+.is-locked { position: relative; opacity: .55; filter: grayscale(.6); }
+.lock-badge { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: #6E6A5E; color: #fff; pointer-events: none; }
+.lock-badge svg { width: 13px; height: 13px; }
+.icon-pill .lock-badge, .mtile .lock-badge { top: -4px; right: -4px; }
+.locked-page { text-align: center; }
+.locked-page .lp-ic { display: flex; justify-content: center; margin: 0; }
+.locked-page .lp-ic svg { width: 44px; height: 44px; color: #6E6A5E; }
+.locked-page h1 { font-size: 1.2rem; margin: 6px 0 10px; }
+.locked-page .btn { margin-top: 10px; }
+.tour-item.locked { opacity: .6; }
+.tour-item .ti-lock { flex: none; font-size: .8rem; color: var(--muted, #777); padding: 4px 10px; border-radius: 99px; border: 1px dashed currentColor; }

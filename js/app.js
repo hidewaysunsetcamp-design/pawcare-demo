@@ -24,11 +24,14 @@
     { v: 'avatar', icon: 'palette', name: 'きせかえ', when: 'うちの子の写真や、すがたを変えたいとき' },
     { v: 'settings', icon: 'settings', name: '設定・バックアップ', when: '機種変更の前に、記録をバックアップしておくとき（他の端末とは自動で同期されません）' }
   ];
+  /* チュートリアルの鍵（ADR-050）：はじめての人は、前のミッションを見ると次の画面がひらく。
+     緊急時・問診・もしもカード・記録・設定は命やデータに関わるので、最初からひらいておく */
+  const TOUR_LOCKABLE = ['weight', 'nutrition', 'reminders', 'visits', 'book', 'guide', 'avatar'];
   let tourArrive = null; /* ミッションから開いた画面（その画面にだけ説明を出す） */
   function catIcon(cat) { return I ? I.forCat(cat) : ''; }
   /* 絵文字のかわりに使う単色アイコン（v1.26） */
   function ic(name, cls) { return I ? I.svg(name, cls) : ''; }
-  const APP_VERSION = '2.7.0';
+  const APP_VERSION = '2.8.0';
   const RESEARCH_TERMS_V = 1; // 研究・開発への協力の説明文の版。文を変えたら上げる（同意はやり直し）
   const STORAGE_KEY = 'pawcare.v1';
   const MS_ICONS = ['star', 'groom', 'paw', 'home', 'cake', 'sprout', 'car'];
@@ -196,7 +199,7 @@
     base.settings.owner = Object.assign(base.settings.owner, s.owner || {});
     const tr = (s.tour && typeof s.tour === 'object') ? s.tour : {};
     const trSeen = (tr.seen && typeof tr.seen === 'object') ? tr.seen : {};
-    base.settings.tour = { seen: {}, hide: tr.hide === true };
+    base.settings.tour = { seen: {}, hide: tr.hide === true, lock: tr.lock === true };
     TOUR.forEach((t) => { const x = trSeen[t.v]; if (typeof x === 'number' && isFinite(x) && x > 0) base.settings.tour.seen[t.v] = x; });
     base.settings.backupContact = Object.assign(base.settings.backupContact, s.backupContact || {});
     if (raw.game && Array.isArray(raw.game.medals)) base.game = { medals: raw.game.medals.filter((x) => typeof x === 'string').slice(0, 50), lv: Math.max(1, +raw.game.lv || 1) };
@@ -426,6 +429,7 @@
   /* 画面を描いたあとの小さな仕掛け（電話の帯の出し入れなど） */
   let dockObserver = null;
   function afterRender() {
+    decorateLocks();
     if (dockObserver) { dockObserver.disconnect(); dockObserver = null; }
     if (PH) PH.hydrate($app);
     if (currentView === 'emergency') { setupEmergency(); return; }
@@ -466,9 +470,10 @@
     if (CALM_VIEWS.indexOf(currentView) >= 0) stopCelebrations();
     else if (currentView !== lastView) { const c = document.getElementById('celebrate'); if (c) c.remove(); document.querySelectorAll('.confetti').forEach((x) => x.remove()); }
     if (tourArrive && tourArrive !== currentView) tourArrive = null;
-    tourMark(currentView);
-    let body = fn();
-    if (tourArrive === currentView && db.pets.length) {
+    if (!tourLocked(currentView)) tourMark(currentView);
+    const locked = tourLocked(currentView);
+    let body = locked ? lockedPageHtml(currentView) : fn();
+    if (!locked && tourArrive === currentView && db.pets.length) {
       /* 緊急時・問診などの落ち着いた画面では、中身を先に見せて説明は一番下に置く */
       body = CALM_VIEWS.indexOf(currentView) >= 0 ? body + tourBarHtml(currentView) : tourBarHtml(currentView) + body;
     }
@@ -1223,6 +1228,8 @@
         if (p) Object.assign(p, data, { updatedAt: new Date().toISOString() });
       } else {
         newId = uid();
+        /* はじめての人（この端末に何もない）だけ、チュートリアルの鍵をかける */
+        if (!db.pets.length && !db.logs.length) db.settings.tour = { seen: {}, hide: false, lock: true };
         db.pets.push(Object.assign({ id: newId, createdAt: new Date().toISOString() }, data));
         db.settings.activePetId = newId;
       }
@@ -1701,7 +1708,8 @@
       (storageOk ? '' : '<p class="error-text">現在このブラウザでは保存できない状態です。</p>') + '</section>';
     html += '<section class="card"><h2>' + ic('pin') + ' 使い方（探検ミッション）</h2><p>どの画面を、どんな時に使うかを一覧で見られます。見て回るだけでクリアです。</p>' +
       '<button type="button" class="btn ghost block" data-nav="tour">探検ミッションを開く</button>' +
-      (db.settings.tour && db.settings.tour.hide ? '<button type="button" class="btn ghost block" data-action="tourShow">ホームに探検ミッションを出す</button>' : '') + '</section>';
+      (db.settings.tour && db.settings.tour.hide ? '<button type="button" class="btn ghost block" data-action="tourShow">ホームに探検ミッションを出す</button>' : '') +
+      (db.settings.tour && db.settings.tour.lock ? '<button type="button" class="btn ghost block" data-action="tourUnlockAll">ミッションをとばして、ぜんぶひらく</button>' : '') + '</section>';
 
     if (POST && POST.enabled() && activePet()) {
       const ap = activePet();
@@ -3858,7 +3866,40 @@
     if (!storageOk || !db.pets.length || !TOUR.some((m) => m.v === v)) return;
     const t = db.settings.tour;
     if (t && t.seen && t.seen[v]) return;
-    commit(() => { if (!db.settings.tour) db.settings.tour = { seen: {}, hide: false }; db.settings.tour.seen[v] = Date.now(); });
+    const before = TOUR_LOCKABLE.filter((x) => tourLocked(x));
+    if (!commit(() => { if (!db.settings.tour) db.settings.tour = { seen: {}, hide: false, lock: false }; db.settings.tour.seen[v] = Date.now(); })) return;
+    const opened = before.filter((x) => !tourLocked(x));
+    /* 緊急時・問診などの画面では、お知らせを出さない（次へのボタンは画面の下にある） */
+    if (opened.length && CALM_VIEWS.indexOf(v) < 0) {
+      const to = opened[0];
+      setTimeout(() => { if (CALM_VIEWS.indexOf(currentView) < 0) toastWhenFree('「' + tourName(to) + '」がひらきました！', [{ label: '見に行く', fn: () => { tourArrive = to; go(to); } }]); }, 350);
+    }
+  }
+  function tourLocked(v) {
+    const t = db.settings.tour;
+    if (!t || !t.lock || TOUR_LOCKABLE.indexOf(v) < 0 || !db.pets.length) return false;
+    const i = TOUR.findIndex((m) => m.v === v);
+    return TOUR.slice(0, i).some((m) => !t.seen[m.v]);
+  }
+  function tourName(v) { const m = TOUR.find((x) => x.v === v); return m ? m.name : ''; }
+  function lockedPageHtml(v) {
+    const st = tourState();
+    return '<section class="card locked-page"><p class="lp-ic" aria-hidden="true">' + ic('lock') + '</p><h1>「' + esc(tourName(v)) + '」はまだひらいていません</h1>' +
+      '<p>探検ミッションを順番に進めると、ひらきます。見て回るだけで進めます。</p>' +
+      (st.next ? '<p class="muted small">次のミッション：「' + esc(st.next.name) + '」</p>' + tourGoBtn(st.next, '次のミッションへ ›', 'btn primary block') : '') +
+      '<button type="button" class="btn ghost block" data-nav="tour">ミッションの一覧</button>' +
+      '<p class="muted small">緊急時・問診・もしもカード・記録・設定は、いつでも使えます。</p></section>';
+  }
+  /* 画面の中の「まだひらいていない画面への入口」に鍵の印をつける */
+  function decorateLocks() {
+    $app.querySelectorAll('[data-nav]').forEach((el) => {
+      const lk = tourLocked(el.dataset.nav);
+      el.classList.toggle('is-locked', lk);
+      const b = el.querySelector(':scope > .lock-badge');
+      if (lk && !b) el.insertAdjacentHTML('beforeend', '<span class="lock-badge" aria-hidden="true">' + ic('lock') + '</span>');
+      else if (!lk && b) b.remove();
+      if (lk) el.setAttribute('aria-disabled', 'true'); else el.removeAttribute('aria-disabled');
+    });
   }
   function tourNextAfter(v) {
     const t = db.settings.tour || { seen: {} };
@@ -3881,7 +3922,7 @@
   }
   function tourTileHtml() {
     const st = tourState();
-    if (st.hide) return '';
+    if (st.hide && !(db.settings.tour && db.settings.tour.lock && !st.done)) return '';
     const pct = Math.round(st.n / st.all * 100);
     if (st.done) {
       return '<section class="tile wide tour-tile done"><h3>' + ic('crown') + ' 探検ミッション クリア！<span class="daily-count">' + st.n + ' / ' + st.all + '</span></h3>' +
@@ -3902,9 +3943,12 @@
     if (!db.pets.length) html += '<p class="muted small">先にペットを登録すると、ミッションを始められます。</p>';
     html += '<ol class="tour-list">' + TOUR.map((m) => {
       const ok = !!t.seen[m.v];
-      return '<li class="tour-item' + (ok ? ' done' : '') + '"><span class="ti-ic" aria-hidden="true">' + ic(ok ? 'check' : m.icon) + '</span><span class="ti-txt"><b>' + esc(m.name) + '</b><small>' + esc(m.when) + '</small></span>' +
-        (db.pets.length ? tourGoBtn(m, ok ? 'もう一度' : '見る', 'btn ' + (ok ? 'ghost' : 'primary') + ' small') : '') + (ok ? '<span class="sr-only">（見ました）</span>' : '') + '</li>';
+      const lk = tourLocked(m.v);
+      return '<li class="tour-item' + (ok ? ' done' : '') + (lk ? ' locked' : '') + '"><span class="ti-ic" aria-hidden="true">' + ic(ok ? 'check' : lk ? 'lock' : m.icon) + '</span><span class="ti-txt"><b>' + esc(m.name) + '</b><small>' + esc(m.when) + '</small></span>' +
+        (lk ? '<span class="ti-lock">まだ</span><span class="sr-only">（まだひらいていません）</span>' : db.pets.length ? tourGoBtn(m, ok ? 'もう一度' : '見る', 'btn ' + (ok ? 'ghost' : 'primary') + ' small') : '') + (ok ? '<span class="sr-only">（見ました）</span>' : '') + '</li>';
     }).join('') + '</ol>';
+    if (t.lock && !st.done) html += '<p class="muted small">上から順に見ると、鍵のかかった画面がひとつずつひらきます。緊急時・問診・もしもカード・記録・設定は、いつでも使えます。</p>' +
+      '<p class="small"><button type="button" class="link small" data-action="tourUnlockAll">ミッションをとばして、ぜんぶひらく</button></p>';
     html += '<p class="small"><button type="button" class="link small" data-action="' + (st.hide ? 'tourShow' : 'tourHide') + '">' + (st.hide ? 'ホームに探検ミッションを出す' : 'ホームに探検ミッションを出さない') + '</button></p>';
     return html;
   }
@@ -4029,6 +4073,7 @@
       tourArrive = to;
       go(to);
     },
+    tourUnlockAll: () => { if (commit(() => { db.settings.tour.lock = false; })) { rerender(); toast('すべての画面をひらきました'); } },
     tourHide: () => { if (commit(() => { db.settings.tour.hide = true; })) { rerender(); toast('探検ミッションは「設定」からいつでも開けます'); } },
     tourShow: () => { if (commit(() => { db.settings.tour.hide = false; })) { rerender(); toast('ホームに探検ミッションを出しました'); } },
     newPet: () => openPetForm({}),
@@ -4366,6 +4411,13 @@
       return;
     }
     const nav = e.target.closest('[data-nav]');
+    if (nav && tourLocked(nav.dataset.nav)) {
+      e.preventDefault();
+      const st = tourState();
+      M.shake(nav);
+      toast('「' + tourName(nav.dataset.nav) + '」は、探検ミッションを進めるとひらきます', st.next ? [{ label: '次のミッションへ', fn: () => { tourArrive = st.next.v; go(st.next.v); } }] : []);
+      return;
+    }
     if (nav) {
       e.preventDefault();
       if (!$sheet.hidden) closeSheet();

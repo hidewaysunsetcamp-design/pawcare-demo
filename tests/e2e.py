@@ -116,6 +116,7 @@ def run(device_name):
         page.click('form[data-form=pet] button[type=submit]')
         page.wait_for_selector('.stage')
         check(f'[{tag}] ペット登録→ホームに表示', 'ポチ' in page.inner_text('.stage'))
+        skip_tutorial(page)  # はじめての人の鍵（v2.8）はこのテストでは外す
 
         # 2頭目：猫・品種「その他」
         page.click('[data-nav=pets]')
@@ -1008,6 +1009,7 @@ def run_v11(device_name):
         page.fill('textarea[name=memo]', '鶏肉アレルギー')
         page.click('form[data-form=pet] button[type=submit]')
         page.wait_for_selector('.stage')
+        skip_tutorial(page)
         qtap(page, 'food')
         hide_toast(page)
         pet_id = get_db(page)['pets'][0]['id']
@@ -2064,6 +2066,72 @@ def run_temp(device_name):
         ctx.close(); browser.close()
 
 
+def skip_tutorial(page):
+    """はじめての人は、探検ミッションで画面が1つずつひらく（v2.8）。ほかのテストのために全部ひらく"""
+    page.evaluate('location.hash = "#/tour"'); page.wait_for_function("document.body.dataset.view === 'tour'")
+    page.click('[data-action=tourUnlockAll]')
+    page.evaluate('location.hash = "#/home"'); page.wait_for_function("document.body.dataset.view === 'home'")
+
+
+def run_lock(device_name):
+    """チュートリアルの鍵（v2.8）：はじめての人は、ミッションを1つずつクリアすると画面がひらく。命に関わる画面は最初からひらいている"""
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'), args=['--no-sandbox'])
+        dev = dict(p.devices[device_name]); dev.pop('default_browser_type', None)
+        tag = device_name.split()[0]
+        ctx = browser.new_context(**dev, locale='ja-JP', timezone_id='Asia/Tokyo', service_workers='block')
+        page = ctx.new_page(); errors = []; attach_errors(page, errors, 'lock')
+        page.goto(URL + '#/home'); wait_rendered(page)
+        page.click('text=＋ ペットを登録する'); page.fill('input[name=name]', 'ミケ'); page.click('form[data-form=pet] button[type=submit]')
+        page.wait_for_function("document.body.dataset.view === 'home' && !!document.querySelector('.tour-tile')")
+        check(f'[{tag}] lock はじめての人はチュートリアルの鍵がかかる', get_db(page)['settings']['tour'].get('lock') is True)
+        check(f'[{tag}] lock ホームでまだの画面に鍵の印', page.locator('#app [data-nav=book].is-locked').count() >= 1 and page.locator('#app [data-nav=book] .lock-badge').count() >= 1)
+        page.click('#app [data-nav=book].is-locked >> nth=0', force=True)  # 鍵の入口は aria-disabled（読み上げで「使えない」と伝える）
+        page.wait_for_timeout(300)
+        check(f'[{tag}] lock 鍵の画面は押しても開かず、案内が出る', page.evaluate("document.body.dataset.view") == 'home' and 'ミッション' in page.inner_text('#toast'))
+        page.evaluate('location.hash = "#/book"'); page.wait_for_function("document.body.dataset.view === 'book'")
+        check(f'[{tag}] lock 直接開いても中身は出さず、次のミッションへ案内', page.locator('.locked-page').count() == 1 and page.locator('.locked-page [data-action=tourGo]').count() == 1 and '健康手帳' in page.inner_text('.locked-page'))
+        for v in ['emergency', 'interview', 'card', 'logs', 'settings']:
+            page.evaluate(f'location.hash = "#/{v}"'); page.wait_for_function(f"document.body.dataset.view === '{v}'")
+            check(f'[{tag}] lock 命に関わる画面などは最初から使える（{v}）', page.locator('.locked-page').count() == 0)
+        page.evaluate('location.hash = "#/weight"'); page.wait_for_function("document.body.dataset.view === 'weight'")
+        check(f'[{tag}] lock 1つ目（記録の一覧）を見たら、次の「体重」がひらく', page.locator('.locked-page').count() == 0)
+        page.evaluate('location.hash = "#/reminders"'); page.wait_for_function("document.body.dataset.view === 'reminders'")
+        check(f'[{tag}] lock 順番を飛ばしてはひらかない（予定はまだ）', page.locator('.locked-page').count() == 1)
+        page.evaluate('location.hash = "#/tour"'); page.wait_for_function("document.body.dataset.view === 'tour'")
+        check(f'[{tag}] lock ミッション一覧で、まだの所に鍵', page.locator('.tour-item.locked').count() >= 1 and page.locator('.tour-item.locked [data-action=tourGo]').count() == 0)
+        page.click('[data-action=tourGo][data-to=nutrition]')
+        page.wait_for_function("document.body.dataset.view === 'nutrition'")
+        ok_t = True
+        try:
+            page.wait_for_function("() => /「予定」がひらきました/.test(document.getElementById('toast').textContent)", timeout=12000)
+        except Exception:
+            ok_t = False
+        check(f'[{tag}] lock クリアすると「ひらきました」のお知らせ', ok_t, page.inner_text('#toast'))
+        # 緊急時の画面で次がひらいても、お知らせは出さない
+        page.evaluate("""() => { const k = 'pawcare.v1'; const d = JSON.parse(localStorage.getItem(k)); const t = Date.now();
+          ['logs','weight','nutrition','reminders','interview','visits','book','card'].forEach((v) => { d.settings.tour.seen[v] = t; }); localStorage.setItem(k, JSON.stringify(d)); }""")
+        page.goto(URL + '#/home'); page.reload(); wait_rendered(page)
+        page.evaluate('location.hash = "#/emergency"'); page.wait_for_function("document.body.dataset.view === 'emergency'")
+        page.wait_for_timeout(800)
+        check(f'[{tag}] lock 緊急時の画面では「ひらきました」を出さない', page.evaluate("() => document.getElementById('toast').hidden || !/ひらきました/.test(document.getElementById('toast').textContent)"))
+        # とばす
+        skip_tutorial(page)
+        check(f'[{tag}] lock 「ぜんぶひらく」で鍵がなくなる', get_db(page)['settings']['tour'].get('lock') is False and page.locator('#app .is-locked').count() == 0)
+        # サンプルで試す人・これまでの人には鍵をかけない
+        ctx2 = browser.new_context(**dev, locale='ja-JP', timezone_id='Asia/Tokyo', service_workers='block')
+        p2 = ctx2.new_page(); attach_errors(p2, errors, 'lock-demo')
+        p2.goto(URL + '#/demo'); wait_rendered(p2)
+        check(f'[{tag}] lock サンプルデータには鍵をかけない', p2.locator('#app .is-locked').count() == 0 and not get_db(p2)['settings']['tour'].get('lock'))
+        p2.evaluate("""() => { const k = 'pawcare.v1'; const d = JSON.parse(localStorage.getItem(k)); d.settings.tour = { seen: {}, hide: false, lock: 'yes' }; localStorage.setItem(k, JSON.stringify(d)); }""")
+        p2.reload(); wait_rendered(p2)
+        check(f'[{tag}] lock 保存データのおかしな値では鍵をかけない', p2.evaluate('window.__PAWCARE__.getDb().settings.tour.lock') is False)
+        ctx2.close()
+        js_err = [e for e in errors if 'Failed to load resource' not in e]
+        check(f'[{tag}] lock JavaScriptエラーなし', not js_err, '; '.join(js_err[:5]))
+        ctx.close(); browser.close()
+
+
 ONLY = os.environ.get('E2E_ONLY', '')  # 例：E2E_ONLY=v2 で v2 のテストだけ
 for d in ['iPhone 13', 'Pixel 7']:
     if ONLY in ('', 'v1'):
@@ -2079,6 +2147,8 @@ for d in ['iPhone 13', 'Pixel 7']:
         run_tour(d)
     if ONLY in ('', 'temp'):
         run_temp(d)
+    if ONLY in ('', 'lock'):
+        run_lock(d)
 
 fails = [r for r in results if not r[1]]
 print(f'\n合計 {len(results)} 件 / 成功 {len(results) - len(fails)} / 失敗 {len(fails)}')
