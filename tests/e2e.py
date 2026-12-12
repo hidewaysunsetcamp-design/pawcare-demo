@@ -2279,6 +2279,13 @@ def run_lp(device_name):
         gd = page.locator('#app details.pv-more')
         check(f'[{tag}] lp 飼い方：歴史と注記はたたみ、病院への相談は見える', gd.count() >= 2 and all(gd.nth(i).get_attribute('open') is None for i in range(gd.count())) and '動物病院に相談してください' in page.inner_text('#app'))
         js_err = [e for e in errors if 'Failed to load resource' not in e]
+        # ADR-056：動物ごとの基本の文は「です・ます」、1項目2文まで
+        bad = page.evaluate("""() => { const S = window.PAWCARE_CARE.SPECIES, out = [];
+          Object.keys(S).forEach(sp => Object.keys(S[sp]).forEach(k => { const t = S[sp][k];
+            if (k === 'humid' && !/。$/.test(t)) return;
+            if (t.split('。').filter(Boolean).length > 2) out.push(sp + '.' + k + ':3文');
+            if (!/(です|ます|ません|でした|ました|ください)(（[^）]*）)?。$/.test(t)) out.push(sp + '.' + k + ':です・ますでない'); })); return out; }""")
+        check(f'[{tag}] lp 飼い方：動物ごとの基本の文は、です・ますで2文まで', not bad, '; '.join(bad[:5]))
         check(f'[{tag}] lp JavaScriptエラーなし', not js_err, '; '.join(js_err[:5]))
         ctx.close(); browser.close()
 
