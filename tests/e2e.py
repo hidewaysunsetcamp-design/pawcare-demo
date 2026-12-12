@@ -90,7 +90,7 @@ def run(device_name):
         body = page.inner_text('body')
         check(f'[{tag}] アプリ画面が表示される（コード文字列ではない）', 'ことぽすと' in body and '<!DOCTYPE' not in body and '!doctype' not in body.lower())
         # v1.20 はじめての人はサービスの紹介ページに着地する
-        check(f'[{tag}] 初回は紹介ページ', page.evaluate('location.hash') == '#/about' and 'ちゃんと届ける' in body)
+        check(f'[{tag}] 初回は紹介ページ', page.evaluate('location.hash') == '#/about' and '先生へ。' in body)
         page.screenshot(path=f'{SHOT}/{tag}-01-welcome.png', full_page=True)
         page.evaluate('location.hash="#/home"')
         wait_rendered(page)
@@ -487,12 +487,12 @@ def run(device_name):
         # v1.20 紹介ページ・フッター・規約
         page.evaluate('location.hash="#/about"'); wait_rendered(page)
         ab = page.inner_text('#app')
-        check(f'[{tag}] 紹介ページに見出し・料金・無料の約束', 'ちゃんと届ける' in ab and '¥600' in ab and '緊急時の機能はずっと無料' in ab)
+        check(f'[{tag}] 紹介ページに見出し・料金・無料の約束', '先生へ。' in ab and '¥600' in ab and '緊急時の機能は無料' in ab and 'ずっと無料です' in ab)
         check(f'[{tag}] 紹介ページの有料プランは「準備中」のまま', ab.count('有料プランは準備中です') >= 2, ab.count('有料プランは準備中です'))
         check(f'[{tag}] 紹介ページで診断をしないと明示', '診断や治療は、動物病院にご相談ください' in page.locator('#app').text_content())
         page.evaluate('location.hash="#/legal"'); wait_rendered(page)
         lg = page.inner_text('#app')
-        check(f'[{tag}] 規約ページに5つの項目', all(x in lg for x in ['運営者情報', '利用規約', 'プライバシーポリシー', 'お問い合わせ', '特定商取引法に基づく表記']))
+        check(f'[{tag}] 規約ページの項目（見出しは4つ・ADR-055）', all(x in lg for x in ['運営者とお問い合わせ', '利用規約', 'プライバシーポリシー', 'お問い合わせ', '特定商取引法に基づく表記']) and page.locator('#app h2').count() == 4)
         check(f'[{tag}] 規約は下書きと明記', '下書き' in lg)
         check(f'[{tag}] 運営者の氏名・住所は未記入のまま（オーナーが入れる）', lg.count('（準備中）') >= 3, lg.count('（準備中）'))
         check(f'[{tag}] 全ページにフッターと運営情報への導線', page.locator('.pg-foot [data-nav=legal]').count() >= 3)
@@ -1317,11 +1317,12 @@ def run_v11(device_name):
         page.wait_for_function('() => document.body.dataset.view === "guide"')
         g = page.inner_text('#app')
         check(f'[{tag}] 飼い方：ペットの品種を最初に表示', 'ヒョウモントカゲモドキ（レオパ）について' in g and 'ホットスポット30〜32℃' in g and 'パキスタン' in g)
-        check(f'[{tag}] 飼い方：温度・湿度・ごはん・寝床・習性・歴史', all(k in g for k in ['温度', '湿度', 'ごはん', '寝床・住まい', '習性', '爬虫類と人の歴史']))
-        check(f'[{tag}] 飼い方：監修準備中と病院への相談の注記', '監修を準備中' in g and '動物病院に相談' in g)
+        check(f'[{tag}] 飼い方：温度・湿度・ごはん・すみか・くらし・歴史', all(k in g for k in ['温度', '湿度', 'ごはん', 'すみか', 'くらし', '爬虫類と人の歴史']))
+        gt = page.locator('#app').text_content()
+        check(f'[{tag}] 飼い方：病院への相談は見える場所、監修準備中はたたみの中（ADR-055）', '動物病院に相談してください' in g and '監修を準備中' in gt and '監修を準備中' not in g)
         page.select_option('select[data-guide=species]', 'cat'); page.wait_for_timeout(150)
         page.select_option('select[data-guide=breed]', 'スコティッシュ・フォールド'); page.wait_for_timeout(150)
-        g = page.inner_text('#app')
+        g = page.locator('#app').text_content()  # 歴史はたたみの中
         check(f'[{tag}] 飼い方：猫の品種に切り替え', '1961年' in g and 'リビアヤマネコ' in g)
         check(f'[{tag}] 飼い方：画面からはみ出さない', no_overflow(page) <= 0)
         # すべての動物・品種が表示できる（データ欠けの検出）
@@ -2250,6 +2251,38 @@ def run_home(device_name):
         ctx.close(); browser.close()
 
 
+def run_lp(device_name):
+    """紹介ページ・規約・飼い方のめやすの簡素化（ADR-055・v2.13）"""
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'), args=['--no-sandbox'])
+        dev = dict(p.devices[device_name]); dev.pop('default_browser_type', None)
+        tag = device_name.split()[0]
+        ctx = browser.new_context(**dev, locale='ja-JP', timezone_id='Asia/Tokyo', service_workers='block')
+        page = ctx.new_page(); errors = []; attach_errors(page, errors, 'lp')
+        page.goto(URL + '#/about'); wait_rendered(page)
+        ab = page.inner_text('#app')
+        check(f'[{tag}] lp 見出しは h1 と h2 だけ（h3 なし）・h2 は4つ', page.locator('#app h3').count() == 0 and page.locator('#app h1').count() == 1 and page.locator('#app h2').count() == 4)
+        check(f'[{tag}] lp 前の長い文はなくした', all(x not in ab for x in ['3つに絞りました', 'トップから見える場所に', '◆', '家族との共有を想定']))
+        check(f'[{tag}] lp 主のボタンは「無料ではじめる」・副は「サンプルで試す」', page.locator('.pg-hero .btn.primary').count() == 1 and 'サンプルで試す' in page.inner_text('.pg-hero'))
+        check(f'[{tag}] lp FAQ でも同期されない案内は残す', 'ほかの端末とは同期されません' in page.locator('#app').text_content())
+        page.evaluate('location.hash = "#/legal"'); page.wait_for_function("document.body.dataset.view === 'legal'")
+        lg = page.inner_text('#app')
+        check(f'[{tag}] lp 規約：第0条（医療ではありません）は見える場所に1つ', '第0条' in lg and '病気の診断や治療の指示は行いません' in lg)
+        terms = page.locator('#lg-terms details.pv-more')
+        check(f'[{tag}] lp 規約：条文6つ＋有料プランの条件は、最初はたたまれている', terms.count() == 7 and all(terms.nth(i).get_attribute('open') is None for i in range(terms.count())), str(terms.count()))
+        tc = page.locator('#lg-terms').text_content()
+        check(f'[{tag}] lp 規約：中身は残っている（準拠法・自動更新・30日前）', all(x in tc for x in ['日本法', '自動更新', '30日前']))
+        check(f'[{tag}] lp 規約：特商法の価格はそのまま', all(x in lg for x in ['月額600円', '年額6,000円', '月額980円', '年額9,800円']))
+        page.locator('#lg-terms summary:has-text("有料プランの利用条件")').click()
+        check(f'[{tag}] lp 規約：タップで開く', '自動更新' in page.inner_text('#lg-terms'))
+        page.evaluate('location.hash = "#/guide"'); page.wait_for_function("document.body.dataset.view === 'guide'")
+        gd = page.locator('#app details.pv-more')
+        check(f'[{tag}] lp 飼い方：歴史と注記はたたみ、病院への相談は見える', gd.count() >= 2 and all(gd.nth(i).get_attribute('open') is None for i in range(gd.count())) and '動物病院に相談してください' in page.inner_text('#app'))
+        js_err = [e for e in errors if 'Failed to load resource' not in e]
+        check(f'[{tag}] lp JavaScriptエラーなし', not js_err, '; '.join(js_err[:5]))
+        ctx.close(); browser.close()
+
+
 ONLY = os.environ.get('E2E_ONLY', '')  # 例：E2E_ONLY=v2 で v2 のテストだけ
 for d in ['iPhone 13', 'Pixel 7']:
     if ONLY in ('', 'v1'):
@@ -2271,6 +2304,8 @@ for d in ['iPhone 13', 'Pixel 7']:
         run_words(d)
     if ONLY in ('', 'home'):
         run_home(d)
+    if ONLY in ('', 'lp'):
+        run_lp(d)
 
 fails = [r for r in results if not r[1]]
 print(f'\n合計 {len(results)} 件 / 成功 {len(results) - len(fails)} / 失敗 {len(fails)}')
