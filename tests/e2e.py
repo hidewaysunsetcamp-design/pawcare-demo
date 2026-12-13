@@ -866,7 +866,7 @@ def run(device_name):
         check(f'[{tag}] ホームにレベル表示', 'Lv.' in gb, gb)
         page.click('.game-bar'); page.wait_for_timeout(200)
         gt = page.inner_text('#app')
-        check(f'[{tag}] がんばり画面：勲章とEXPのもらい方', '勲章' in gt and 'EXPのもらい方' in gt and 'ペットの健康状態を評価するものではありません' in gt)
+        check(f'[{tag}] がんばり画面：勲章とEXPのもらい方', '勲章' in gt and 'EXPのもらい方' in gt and '健康状態を評価' not in gt)
         exp_one = page.evaluate('''() => [...document.querySelectorAll('.exp-table td.num')].every((td) => { const r = document.createRange(); r.selectNodeContents(td); return r.getClientRects().length === 1; })''')
         check(f'[{tag}] EXPのもらい方：「10 EXP」が2行に割れない', exp_one and page.locator('.exp-table td.num').count() > 0)
         exp1 = page.evaluate('(() => { const t = document.querySelector(".gh-lv").textContent; return t; })()')

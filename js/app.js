@@ -3457,8 +3457,7 @@
     }).join('') + '</div></section>';
     html += '<section class="card"><h2>EXPのもらい方</h2><table class="shared-table exp-table"><thead><tr><th>やったこと</th><th>1回</th><th>いままで</th></tr></thead><tbody>' +
       g.items.map((i) => '<tr><td>' + esc(i[0]) + '</td><td class="num">' + i[2] + ' EXP</td><td class="num">' + i[1] + '回</td></tr>').join('') + '</tbody></table>' +
-      '<p class="muted small">EXPは記録した「日数」や「丁寧さ」で増えます。同じ日にたくさん記録しても増えすぎないようにしています。正確な記録ほど、先生に役立ちます。</p>' +
-      '<p class="disclaimer">EXP・レベル・勲章は飼い主さんの記録の習慣を表すもので、ペットの健康状態を評価するものではありません。</p></section>';
+      '<p class="muted small">EXPは記録した「日数」や「丁寧さ」で増えます。同じ日にたくさん記録しても増えすぎないようにしています。正確な記録ほど、先生に役立ちます。</p></section>';
     return html;
   }
   /* 新しく取った勲章・レベルアップをお知らせ（画面を描くたびに確認） */
