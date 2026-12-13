@@ -1400,7 +1400,7 @@ def run_v11(device_name):
         # ---------- v1.12 動きと手応え ----------
         page.goto(URL + '#/home'); page.reload(); wait_rendered(page)
         qtap(page, 'food'); page.wait_for_timeout(60)
-        check(f'[{tag}] ワンタップ記録で「＋1」がはじける', page.locator('.plus-one, .kp-stamp').count() >= 1)
+        check(f'[{tag}] ワンタップ記録ではんこのスタンプ（「+1」は出さない）', page.locator('.kp-stamp').count() >= 1 and page.locator('.plus-one').count() == 0)
         check(f'[{tag}] 記録のトーストにチェック', page.inner_text('#toast').startswith('✓'))
         hide_toast(page)
         check(f'[{tag}] もしもの準備に進み具合のバー', page.locator('.notice-row .progress').count() <= 1)
@@ -1436,7 +1436,7 @@ def run_v11(device_name):
         hide_toast(page)
         check(f'[{tag}] 1つ記録すると進み具合が進む', '1 / 2' in page.inner_text('.care') and page.locator('.care-row.done[data-cat=water]').count() == 1)
         qtap(page, 'temp'); page.wait_for_timeout(60)
-        check(f'[{tag}] 続けて記録するとコンボ', 'コンボ×2' in page.inner_text('.care-row[data-cat=temp]'))
+        check(f'[{tag}] 続けて記録してもコンボは出さない', 'コンボ' not in page.inner_text('body'))
         page.wait_for_selector('#celebrate', timeout=3000)
         check(f'[{tag}] 全部できたらパーフェクトのお祝い', 'パーフェクト' in page.inner_text('#celebrate'))
         page.wait_for_timeout(1000)

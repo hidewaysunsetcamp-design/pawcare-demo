@@ -837,7 +837,6 @@
 
   /* アバターのセリフ：記録の状況から決まった文を選ぶ（病気の判断はしない） */
   let avLineIdx = 0;
-  let combo = 0, lastQuickAt = 0;
   let avReact = null;
   function soundOn() { return db.settings.sound !== 'off'; }
   function hapticOn() { return db.settings.haptic !== 'off'; }
@@ -4254,15 +4253,13 @@
       const wasPerfect = dailyState(pet).perfect;
       if (!commit(() => { db.logs.push(log); })) return;
       questDone(2);
-      combo = Date.now() - lastQuickAt < 120000 ? combo + 1 : 1;
-      lastQuickAt = Date.now();
       if (cat !== 'ingest' && REACT[cat]) avReact = { petId: pet.id, text: REACT[cat], kind: REACT_KIND[cat] || 'joy', until: Date.now() + 5000 };
-      if (cat !== 'ingest') { M.sound(combo > 1 ? 'combo' : 'tick', soundOn(), combo); if (hapticOn()) M.haptic(combo > 1 ? 'combo' : 'success'); }
+      /* 演出ははんこ1つだけ（コンボ・「+1」は出さない・2026-12-13 オーナー指示） */
+      if (cat !== 'ingest') { M.sound('tick', soundOn()); if (hapticOn()) M.haptic('success'); }
       rerender();
       if (cat !== 'ingest') {
-        M.pop(document.querySelector('.care-row[data-cat="' + cat + '"]'), combo > 1 ? 'コンボ×' + combo : '+1');
         const st = dailyState(pet);
-        if (celebrationAllowed(pet) && !(!wasPerfect && st.perfect)) M.stamp(categoryOf(cat).label + '、記録したよ！' + (st.goal.indexOf(cat) >= 0 ? ' ' + st.done.length + '/' + st.goal.length : '') + (combo > 1 ? '　コンボ×' + combo : ''));
+        if (celebrationAllowed(pet) && !(!wasPerfect && st.perfect)) M.stamp(categoryOf(cat).label + '、記録したよ！' + (st.goal.indexOf(cat) >= 0 ? ' ' + st.done.length + '/' + st.goal.length : ''));
       }
       if (cat !== 'ingest' && !wasPerfect && dailyState(pet).perfect && !homeDangerBanner(pet)) { setTimeout(() => { if (celebrationAllowed(pet)) celebratePerfect(pet); }, 450); return; }
       if (cat === 'ingest') {
