@@ -138,16 +138,16 @@ html:not([data-theme=light]) .stage.v2 { background: radial-gradient(120% 90% at
 
 /* ---------- お祝いの肉球スタンプ（紙吹雪の代わり） ---------- */
 .kp-stamp { position: fixed; inset: auto; left: 50%; top: 40%; width: 0; height: 0; z-index: 90; pointer-events: none; overflow: visible; }
-.kp-stamp .ks-paw { position: absolute; left: -54px; top: -54px; width: 108px; height: 108px; border-radius: 50%; display: grid; place-items: center; color: var(--coral-dark);
-  background: radial-gradient(circle, #fff 0 58%, transparent 59%), conic-gradient(var(--coral), var(--sun), var(--coral)); animation: ks-in .55s var(--spring) both; box-shadow: 0 10px 30px rgba(232, 93, 61, .25); }
-.kp-stamp.big .ks-paw { left: -75px; top: -75px; width: 150px; height: 150px; }
-.kp-stamp .ks-paw svg { width: 56%; height: 56%; }
+.kp-stamp .ks-paw { position: absolute; left: -44px; top: -44px; width: 88px; height: 88px; border-radius: 50%; color: #e2533c; background: #fff;
+  box-shadow: 0 6px 22px rgba(232, 93, 61, .22); transform: rotate(-14deg); animation: ks-in .5s cubic-bezier(.2, 1.5, .4, 1) both; }
+.kp-stamp.big .ks-paw { left: -60px; top: -60px; width: 120px; height: 120px; }
+.kp-stamp .ks-paw svg { display: block; width: 100%; height: 100%; }
 .kp-stamp i { position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; border-radius: 50%; animation: ks-burst .7s var(--out) .12s both; }
-.kp-stamp .ks-msg { position: absolute; left: 0; top: 66px; transform: translateX(-50%); margin: 0; white-space: nowrap; background: var(--text); color: var(--bg); padding: 8px 14px; border-radius: 99px; font-weight: 900; font-size: .88rem; animation: ks-rise .5s var(--spring) .2s both; }
-.kp-stamp.big .ks-msg { top: 90px; }
+.kp-stamp .ks-msg { position: absolute; left: 0; top: 58px; transform: translateX(-50%); margin: 0; white-space: nowrap; background: var(--text); color: var(--bg); padding: 8px 14px; border-radius: 99px; font-weight: 900; font-size: .88rem; animation: ks-rise .5s var(--spring) .2s both; }
+.kp-stamp.big .ks-msg { top: 74px; }
 .kp-stamp.out { opacity: 0; transition: opacity .3s; }
 .kp-stamp.still .ks-paw, .kp-stamp.still .ks-msg { animation: none; }
-@keyframes ks-in { 0% { transform: scale(2.2) rotate(-25deg); opacity: 0; } 60% { transform: scale(.92) rotate(4deg); opacity: 1; } 100% { transform: scale(1) rotate(0); } }
+@keyframes ks-in { 0% { transform: scale(2.4) rotate(-30deg); opacity: 0; } 70% { transform: scale(.92) rotate(-12deg); opacity: 1; } 100% { transform: scale(1) rotate(-14deg); } }
 @keyframes ks-burst { from { transform: translate(0, 0) scale(.4); opacity: 1; } to { transform: translate(var(--x), var(--y)) scale(1); opacity: 0; } }
 @keyframes ks-rise { from { opacity: 0; transform: translate(-50%, 12px); } }
 

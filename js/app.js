@@ -27,7 +27,7 @@
   function catIcon(cat) { return I ? I.forCat(cat) : ''; }
   /* 絵文字のかわりに使う単色アイコン（v1.26） */
   function ic(name, cls) { return I ? I.svg(name, cls) : ''; }
-  const APP_VERSION = '2.14.0';
+  const APP_VERSION = '2.14.1';
   const RESEARCH_TERMS_V = 1; // 研究・開発への協力の説明文の版。文を変えたら上げる（同意はやり直し）
   const STORAGE_KEY = 'pawcare.v1';
   const MS_ICONS = ['star', 'groom', 'paw', 'home', 'cake', 'sprout', 'car'];
@@ -806,21 +806,21 @@
     const A = window.PAWCARE_AVATAR;
     const g = gameStats();
     const old = document.getElementById('celebrate'); if (old) old.remove();
+    document.querySelectorAll('.kp-stamp').forEach((x) => x.remove()); /* はんこは画面に1つだけ */
     const box = document.createElement('div');
     box.id = 'celebrate'; box.className = 'celebrate'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', '今日のお世話パーフェクト');
     box.innerHTML = '<div class="cel-inner"><div class="cel-av">' + A.html(pet, { size: 190, label: pet.name + 'のアバター' }) + '</div>' +
       '<div class="cel-card"><p class="cel-title">パーフェクト！</p><p class="cel-sub">' + esc(pet.name) + 'の今日のお世話、全部できたね</p>' +
       '<ul class="cel-done">' + dailyGoal(pet).map((c) => '<li>' + catIcon(c) + ' ' + esc(categoryOf(c).label) + '</li>').join('') + '</ul>' +
-      '<span class="paw-stamp" aria-hidden="true"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="5"/><ellipse cx="50" cy="62" rx="17" ry="14" fill="currentColor"/><ellipse cx="29" cy="42" rx="7" ry="9" fill="currentColor"/><ellipse cx="42" cy="30" rx="7" ry="9" fill="currentColor"/><ellipse cx="58" cy="30" rx="7" ry="9" fill="currentColor"/><ellipse cx="71" cy="42" rx="7" ry="9" fill="currentColor"/></svg></span></div>' +
-      '<div class="cel-stats"><div><span class="cel-n">+20</span><small>XP</small></div><div><span class="cel-n">' + ic('flame') + '' + g.streak.current + '</span><small>日連続</small></div><div><span class="cel-n">' + ic('star') + ' ' + g.perfectDays + '</span><small>パーフェクト</small></div></div>' +
+      '<span class="paw-stamp" aria-hidden="true">' + M.pawStamp + '</span></div>' +
+      '<div class="cel-stats"><div><b>+20</b> EXP</div><div>' + ic('flame') + '<b>' + g.streak.current + '</b>日連続</div><div>' + ic('star') + 'パーフェクト<b>' + g.perfectDays + '</b>回</div></div>' +
       '<button type="button" class="btn primary block cel-next">つづける</button></div>';
     document.body.appendChild(box);
     const close = () => { box.classList.add('out'); document.querySelectorAll('.confetti').forEach((x) => x.remove()); setTimeout(() => box.remove(), 220); };
     box.querySelector('.cel-next').addEventListener('click', close);
     box.querySelector('.cel-next').focus();
-    /* スタンプが押される瞬間（約0.86秒）に音と振動、少し遅れて紙吹雪 */
+    /* はんこが押される瞬間（約0.86秒）に音と振動。はんこはカードの右上の1つだけ（画面の真ん中には重ねない） */
     setTimeout(() => { if (!document.getElementById('celebrate') || !celebrationAllowed(pet)) return; M.sound('stamp', soundOn()); if (hapticOn()) M.haptic('stamp'); }, 860);
-    setTimeout(() => { if (document.getElementById('celebrate') && celebrationAllowed(pet)) M.confetti(); }, 900);
   }
   /* 毎日の「記録の時間」をカレンダーに登録（無料の通知のかわり） */
   function dailyReminderObj(time) {
@@ -3456,8 +3456,8 @@
       const ok = m.ok(g);
       return '<div class="medal' + (ok ? ' got' : '') + '"><span class="m-icon" aria-hidden="true">' + ic(m.icon) + '</span><span class="m-name">' + esc(m.name) + '</span><span class="m-how">' + (ok ? '獲得済み' : esc(m.how)) + '</span></div>';
     }).join('') + '</div></section>';
-    html += '<section class="card"><h2>EXPのもらい方</h2><table class="shared-table"><thead><tr><th>やったこと</th><th>1回あたり</th><th>いまの回数</th></tr></thead><tbody>' +
-      g.items.map((i) => '<tr><td>' + esc(i[0]) + '</td><td>' + i[2] + ' EXP</td><td>' + i[1] + '</td></tr>').join('') + '</tbody></table>' +
+    html += '<section class="card"><h2>EXPのもらい方</h2><table class="shared-table exp-table"><thead><tr><th>やったこと</th><th>1回</th><th>いままで</th></tr></thead><tbody>' +
+      g.items.map((i) => '<tr><td>' + esc(i[0]) + '</td><td class="num">' + i[2] + ' EXP</td><td class="num">' + i[1] + '回</td></tr>').join('') + '</tbody></table>' +
       '<p class="muted small">EXPは記録した「日数」や「丁寧さ」で増えます。同じ日にたくさん記録しても増えすぎないようにしています。正確な記録ほど、先生に役立ちます。</p>' +
       '<p class="disclaimer">EXP・レベル・勲章は飼い主さんの記録の習慣を表すもので、ペットの健康状態を評価するものではありません。</p></section>';
     return html;
@@ -4003,13 +4003,14 @@
     const box = document.createElement('div');
     box.className = 'quest-finale'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'チュートリアル クリア');
     box.innerHTML = '<div class="qf-inner"><p class="qf-kicker">ALL CLEAR</p>' + (pet && A ? '<div class="qf-av">' + A.html(pet, { size: 120, label: pet.name + 'のアバター' }) + '</div>' : '') +
-      '<h2>ことぽすと、使いこなせたね</h2><p>8つのクエストを全部クリア。すべての画面がひらきました。<br>勲章「ことぽすと博士」を獲得！</p>' +
+      '<span class="paw-stamp" aria-hidden="true">' + M.pawStamp + '</span><h2>ことぽすと、使いこなせたね</h2><p>8つのクエストを全部クリア。すべての画面がひらきました。<br>勲章「ことぽすと博士」を獲得！</p>' +
       (pet ? '<p class="qf-say">' + esc(pet.name) + '「ぼくの記録、よろしくね。」</p>' : '') +
       '<button type="button" class="btn primary block" data-action="questFinaleClose">はじめる</button></div>';
     document.body.appendChild(box);
     questFollow = false;
     box.querySelector('button').focus();
-    if (celebrationAllowed()) M.confetti();
+    /* はんこはダイアログの右上に1つだけ。押す瞬間に音と振動 */
+    setTimeout(() => { if (document.querySelector('.quest-finale') && celebrationAllowed()) { M.sound('stamp', soundOn()); if (hapticOn()) M.haptic('stamp'); } }, 860);
     rerender();
   }
   function questBarHtml() {

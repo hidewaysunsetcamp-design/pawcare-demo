@@ -46,8 +46,8 @@
     setTimeout(function () { b.remove(); el.classList.remove('popped'); }, 900);
   }
 
-  /* 4. お祝い：紙吹雪をやめ、肉球のスタンプが「ポン」と押されて小さな丸がはじける（v2 2026-12-07） */
-  var PAW = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 13.2c2.9 0 5.6 2.1 5.6 4.4 0 1.4-1 2.3-2.5 2.3-1 0-1.9-.5-3.1-.5s-2.1.5-3.1.5c-1.5 0-2.5-.9-2.5-2.3 0-2.3 2.7-4.4 5.6-4.4Z"/><ellipse cx="5.4" cy="10.4" rx="1.7" ry="2.1"/><ellipse cx="9.2" cy="7.6" rx="1.8" ry="2.3"/><ellipse cx="14.8" cy="7.6" rx="1.8" ry="2.3"/><ellipse cx="18.6" cy="10.4" rx="1.7" ry="2.1"/></svg>';
+  /* 4. お祝い：朱色のはんこ（丸＋肉球）を「ポン」と押す。パーフェクト画面のはんこと同じ形にそろえる（2026-12-13） */
+  var PAW_STAMP = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="5"/><ellipse cx="50" cy="62" rx="17" ry="14" fill="currentColor"/><ellipse cx="29" cy="42" rx="7" ry="9" fill="currentColor"/><ellipse cx="42" cy="30" rx="7" ry="9" fill="currentColor"/><ellipse cx="58" cy="30" rx="7" ry="9" fill="currentColor"/><ellipse cx="71" cy="42" rx="7" ry="9" fill="currentColor"/></svg>';
   function stamp(msg, big) {
     document.querySelectorAll('.kp-stamp').forEach(function (x) { x.remove(); });
     var box = document.createElement('div');
@@ -57,11 +57,11 @@
     if (!reduced()) {
       var colors = ['#FF7A59', '#F59E0B', '#3E7D63', '#5B9BD5', '#8B6FD6', '#E85D3D'];
       for (var i = 0; i < 10; i++) {
-        var a = i / 10 * Math.PI * 2, r = 70 + (i % 3) * 14;
+        var a = i / 10 * Math.PI * 2, r = (big ? 84 : 64) + (i % 3) * 12;
         bits += '<i style="background:' + colors[i % colors.length] + ';--x:' + Math.round(Math.cos(a) * r) + 'px;--y:' + Math.round(Math.sin(a) * r) + 'px"></i>';
       }
     }
-    box.innerHTML = '<div class="ks-paw">' + PAW + '</div>' + bits + (msg ? '<p class="ks-msg"></p>' : '');
+    box.innerHTML = bits + '<div class="ks-paw">' + PAW_STAMP + '</div>' + (msg ? '<p class="ks-msg"></p>' : '');
     if (msg) box.querySelector('.ks-msg').textContent = msg;
     document.body.appendChild(box);
     setTimeout(function () { box.classList.add('out'); }, big ? 1700 : 1150);
@@ -219,5 +219,5 @@
     }
   }
 
-  window.PAWCARE_MOTION = { silence: silence, hapticOn: function () { return true; }, sound: sound, haptic: haptic, shake: shake, pop: pop, confetti: confetti, stamp: stamp, withLoading: withLoading, sheetDrag: sheetDrag, closeSwipes: closeSwipes, enter: enter, reduced: reduced };
+  window.PAWCARE_MOTION = { silence: silence, hapticOn: function () { return true; }, sound: sound, haptic: haptic, shake: shake, pop: pop, confetti: confetti, stamp: stamp, pawStamp: PAW_STAMP, withLoading: withLoading, sheetDrag: sheetDrag, closeSwipes: closeSwipes, enter: enter, reduced: reduced };
 })();

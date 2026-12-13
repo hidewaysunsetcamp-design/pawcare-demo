@@ -867,6 +867,8 @@ def run(device_name):
         page.click('.game-bar'); page.wait_for_timeout(200)
         gt = page.inner_text('#app')
         check(f'[{tag}] がんばり画面：勲章とEXPのもらい方', '勲章' in gt and 'EXPのもらい方' in gt and 'ペットの健康状態を評価するものではありません' in gt)
+        exp_one = page.evaluate('''() => [...document.querySelectorAll('.exp-table td.num')].every((td) => { const r = document.createRange(); r.selectNodeContents(td); return r.getClientRects().length === 1; })''')
+        check(f'[{tag}] EXPのもらい方：「10 EXP」が2行に割れない', exp_one and page.locator('.exp-table td.num').count() > 0)
         exp1 = page.evaluate('(() => { const t = document.querySelector(".gh-lv").textContent; return t; })()')
         # 同じ日に記録を連打してもEXPが件数分は増えない
         before = page.evaluate('window.__PAWCARE__.getDb().logs.length')
@@ -1437,6 +1439,10 @@ def run_v11(device_name):
         check(f'[{tag}] 続けて記録するとコンボ', 'コンボ×2' in page.inner_text('.care-row[data-cat=temp]'))
         page.wait_for_selector('#celebrate', timeout=3000)
         check(f'[{tag}] 全部できたらパーフェクトのお祝い', 'パーフェクト' in page.inner_text('#celebrate'))
+        page.wait_for_timeout(1000)
+        check(f'[{tag}] パーフェクト画面のはんこは1つだけ', page.locator('#celebrate .paw-stamp').count() == 1 and page.locator('.kp-stamp').count() == 0)
+        one_line = page.evaluate('''() => [...document.querySelectorAll('#celebrate .cel-stats > div, #celebrate .cel-done li')].every((d) => { const lh = parseFloat(getComputedStyle(d).fontSize) * 2.2; return d.getBoundingClientRect().height - 24 < lh; })''')
+        check(f'[{tag}] パーフェクト画面の数字と単位は1行（+20 EXP など）', one_line and '+20 EXP' in page.inner_text('#celebrate .cel-stats'))
         page.click('#celebrate .cel-next'); page.wait_for_selector('#celebrate', state='detached', timeout=3000)
         check(f'[{tag}] パーフェクトがホームに表示', 'パーフェクト' in page.inner_text('.care'))
         hide_toast(page)
@@ -1594,6 +1600,7 @@ def run_v2(device_name):
         page.click('#sheet .quick-btn >> nth=0'); page.wait_for_timeout(250)
         check(f'[{tag}] v2 記録するとシートが閉じて肉球のスタンプ', page.locator('#sheet').is_hidden() and page.locator('.kp-stamp').count() >= 1)
         check(f'[{tag}] v2 紙ふぶきは使わない', page.locator('.confetti:not(.kp-stamp)').count() == 0)
+        check(f'[{tag}] v2 記録のスタンプは朱色のはんこ（丸＋肉球）', page.locator('.kp-stamp .ks-paw svg circle').count() >= 1)
         hide_toast(page)
 
         # 体重のあゆみ：タイル → 再生・止める・期間・できごと（自動＋書き足し）・シェア
