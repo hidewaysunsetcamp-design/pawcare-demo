@@ -1442,7 +1442,7 @@ def run_v11(device_name):
         page.wait_for_timeout(1000)
         check(f'[{tag}] パーフェクト画面のはんこは1つだけ', page.locator('#celebrate .paw-stamp').count() == 1 and page.locator('.kp-stamp').count() == 0)
         one_line = page.evaluate('''() => [...document.querySelectorAll('#celebrate .cel-stats > div, #celebrate .cel-done li')].every((d) => { const lh = parseFloat(getComputedStyle(d).fontSize) * 2.2; return d.getBoundingClientRect().height - 24 < lh; })''')
-        check(f'[{tag}] パーフェクト画面の数字と単位は1行（+20 EXP など）', one_line and '+20 EXP' in page.inner_text('#celebrate .cel-stats'))
+        check(f'[{tag}] パーフェクト画面の数字と単位は1行（+20 EXP など）', one_line and '+20 EXP' in (page.text_content('#celebrate .cel-stats') or ''))
         page.click('#celebrate .cel-next'); page.wait_for_selector('#celebrate', state='detached', timeout=3000)
         check(f'[{tag}] パーフェクトがホームに表示', 'パーフェクト' in page.inner_text('.care'))
         hide_toast(page)
