@@ -2293,6 +2293,12 @@ def run_lp(device_name):
             if (t.split('。').filter(Boolean).length > 2) out.push(sp + '.' + k + ':3文');
             if (!/(です|ます|ません|でした|ました|ください)(（[^）]*）)?。$/.test(t)) out.push(sp + '.' + k + ':です・ますでない'); })); return out; }""")
         check(f'[{tag}] lp 飼い方：動物ごとの基本の文は、です・ますで2文まで', not bad, '; '.join(bad[:5]))
+        # ADR-058：品種ごとの文も同じ決まり（「〜を。」のような短い呼びかけと、数字だけの項目はそのまま）
+        bad = page.evaluate("""() => { const B = window.PAWCARE_CARE.BREEDS, out = [];
+          Object.keys(B).forEach(sp => Object.keys(B[sp]).forEach(b => Object.keys(B[sp][b]).forEach(k => { if (k === 'origin') return; const t = B[sp][b][k];
+            const ss = t.split('。').filter(Boolean); if (ss.length > 2) out.push(b + '.' + k + ':3文');
+            ss.forEach(x => { const y = x.replace(/（[^）]*）$/, ''); if (/(る|た|だ|い|う|く|ぐ|む|ぶ|つ|ぬ)$/.test(y) && !/(ました|でした|ください|ましょう)$/.test(y)) out.push(b + '.' + k + ':' + y.slice(-8)); }); }))); return out; }""")
+        check(f'[{tag}] lp 飼い方：品種ごとの文も、です・ますで2文まで', not bad, '; '.join(bad[:5]))
         check(f'[{tag}] lp JavaScriptエラーなし', not js_err, '; '.join(js_err[:5]))
         ctx.close(); browser.close()
 
