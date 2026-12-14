@@ -26,6 +26,16 @@
   };
 
   var TBD = '<span class="tbd">（準備中）</span>';
+  /* クラウドファンディングの案内（募集期間中だけ・data.js の CROWDFUND） */
+  function crowdfundLp() {
+    var c = (global.PAWCARE_DATA || {}).CROWDFUND, n = new Date();
+    var today = n.getFullYear() + '-' + ('0' + (n.getMonth() + 1)).slice(-2) + '-' + ('0' + n.getDate()).slice(-2);
+    if (!c || !c.url || today > c.until) return '';
+    var d = c.until.split('-');
+    return '<div class="pg-crowdfund"><p class="pg-t">クラウドファンディング実施中</p>' +
+      '<p>' + Number(d[1]) + '月' + Number(d[2]) + '日まで。家族で使える「ファミリー」と、動物病院とつながる仕組みを作るためのものです。お礼に、プロ・ファミリーの利用分があります。</p>' +
+      '<a class="btn ghost" target="_blank" rel="noopener" href="' + esc(c.url) + '">応援する（CAMPFIRE）</a></div>';
+  }
   function val(v) { return v ? esc(v) : TBD; }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -103,7 +113,7 @@
 
     h += '<section class="pg-sec"><h2>料金</h2>' +
       plansCards() +
-      '<p class="pg-fine">' + esc(FREE_PROMISE) + '</p></section>';
+      '<p class="pg-fine">' + esc(FREE_PROMISE) + '</p>' + crowdfundLp() + '</section>';
 
     h += '<section class="pg-sec alt"><h2>よくある質問</h2><div class="pg-faq">' +
       FAQ.map(function (q) {

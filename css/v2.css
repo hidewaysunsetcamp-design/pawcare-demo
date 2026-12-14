@@ -406,3 +406,11 @@ body[data-view=emergency] .app-main { padding-top: calc(10px + env(safe-area-ins
 .bento > .moshimo-block { grid-template-columns: 1fr; }
 .bento .moshimo-block > * { grid-column: 1 / -1; }
 .card-actions .two-btn .btn, .block-link { flex-direction: row; }
+
+/* クラウドファンディングの案内（2026-12-14・募集期間中だけ） */
+.crowdfund { margin-top: 12px; padding: 12px; border-radius: 14px; background: var(--sun-soft); border: 1px solid color-mix(in srgb, var(--sun) 45%, transparent); }
+.crowdfund p { margin: 0 0 8px; }
+.pg-crowdfund { margin-top: 16px; padding: 14px 16px; border-radius: 16px; background: var(--sun-soft); border: 1px solid color-mix(in srgb, var(--sun) 45%, transparent); text-align: left; }
+.pg-crowdfund p { margin: 0 0 8px; }
+.crowdfund .btn { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 6px; }
+.crowdfund .btn svg { width: 18px; height: 18px; }
