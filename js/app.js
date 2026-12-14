@@ -27,7 +27,7 @@
   function catIcon(cat) { return I ? I.forCat(cat) : ''; }
   /* 絵文字のかわりに使う単色アイコン（v1.26） */
   function ic(name, cls) { return I ? I.svg(name, cls) : ''; }
-  const APP_VERSION = '2.15.0';
+  const APP_VERSION = '2.15.1';
   const RESEARCH_TERMS_V = 1; // 研究・開発への協力の説明文の版。文を変えたら上げる（同意はやり直し）
   const STORAGE_KEY = 'pawcare.v1';
   const MS_ICONS = ['star', 'groom', 'paw', 'home', 'cake', 'sprout', 'car'];
@@ -1735,7 +1735,7 @@
       '<p class="small">いまのプラン：<strong>無料</strong>（プロ 月600円・ファミリー 月980円は準備中）</p>' +
       '<p class="muted small">' + (!billingOpen() ? '有料プランは準備中です。いまの機能はログインなしでお使いいただけます。' : signedIn() ? esc(account().email) + '（' + (currentPlan() === 'free' ? '無料' : currentPlan() === 'pro' ? 'プロ' : 'ファミリー') + 'プラン）' : 'ログインしていません（無料プランでお使いいただけます）') + '</p>' +
       '<div class="form-actions">' + (billingOpen() ? '<button type="button" class="btn ghost block" data-nav="account">' + (signedIn() ? 'アカウントを見る' : 'メールでログイン') + '</button>' : '') +
-      '<button type="button" class="btn ghost block" data-nav="plans">料金プラン</button></div></section>';
+      '<button type="button" class="btn ghost block" data-nav="plans">料金プラン</button></div>' + crowdfundHtml() + '</section>';
     html += '<section class="card"><h2>' + ic('palette', 'h-ic') + ' 見た目</h2>' +
       '<p class="small">標準は暗い配色です。明るい配色にも切り替えられます。</p>' +
       '<div class="choice-list row three">' +
@@ -3591,6 +3591,14 @@
      上の「無料・プロ・ファミリー」は 1つを選ぶボタン（role="radiogroup" ＋ role="radio" ＋ aria-checked）で、
      めくると選択が、選ぶとスライドが動く。申し込みは選んだプランのものだけ下に出す。最初は今のプラン */
   let planSel = '';
+  /* クラウドファンディングの案内（募集期間中だけ）。ホームや緊急時の画面には出さない */
+  function crowdfundOpen() { const c = D.CROWDFUND; return !!(c && c.url && todayStr() <= c.until); }
+  function crowdfundHtml() {
+    if (!crowdfundOpen()) return '';
+    const c = D.CROWDFUND, d = c.until.split('-');
+    return '<div class="crowdfund"><p class="small"><strong>クラウドファンディング実施中</strong>（' + Number(d[1]) + '月' + Number(d[2]) + '日まで）。プロ・ファミリーのプランの利用分が、お礼（リターン）にあります。</p>' +
+      '<a class="btn ghost block" target="_blank" rel="noopener" href="' + esc(c.url) + '">' + ic('star') + ' 応援する（CAMPFIRE）</a></div>';
+  }
   function planIdx() {
     const cur = currentPlan();
     const id = PLANS.some((p) => p.id === planSel) ? planSel : (PLANS.some((p) => p.id === cur) ? cur : 'free');
@@ -3607,7 +3615,7 @@
         '<ul class="plan-items">' + p.items.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></article>').join('') + '</div>' +
       '<div class="plan-dots" aria-hidden="true">' + PLANS.map((p, i) => '<i class="' + (i === si ? 'on' : '') + '"></i>').join('') + '</div>' +
       '<div id="planBuy" class="plan-buy" aria-live="polite">' + planBuyHtml(PLANS[si].id) + '</div>' +
-      '<p class="notice-small">無料プランには広告（PRと表示）が出ます。広告の収益は、サーバーとAIの費用にあてています。有料プランでは広告を出しません。<br>プロ・ファミリーは準備中です（クラウドファンディングでの先行受付を予定しています）。価格は予定で、変わることがあります。<br>AIは病気の診断や治療の指示はしません。</p>';
+      '<p class="notice-small">無料プランには広告（PRと表示）が出ます。広告の収益は、サーバーとAIの費用にあてています。有料プランでは広告を出しません。<br>プロ・ファミリーは準備中です' + (crowdfundOpen() ? '（クラウドファンディングで先に受け付けています）' : '') + '。価格は予定で、変わることがあります。<br>AIは病気の診断や治療の指示はしません。</p>' + crowdfundHtml();
   }
   /* 選んだプランを画面に反映（描き直さない：めくっている途中の位置がとばないように） */
   function planShow(i, scroll) {

@@ -2299,6 +2299,20 @@ def run_lp(device_name):
             const ss = t.split('。').filter(Boolean); if (ss.length > 2) out.push(b + '.' + k + ':3文');
             ss.forEach(x => { const y = x.replace(/（[^）]*）$/, ''); if (/(る|た|だ|い|う|く|ぐ|む|ぶ|つ|ぬ)$/.test(y) && !/(ました|でした|ください|ましょう)$/.test(y)) out.push(b + '.' + k + ':' + y.slice(-8)); }); }))); return out; }""")
         check(f'[{tag}] lp 飼い方：品種ごとの文も、です・ますで2文まで', not bad, '; '.join(bad[:5]))
+        # クラウドファンディングの案内（募集期間中だけ・紹介ページ／プラン／設定。ホーム・緊急時には出さない）
+        cf = 'a[href="https://camp-fire.jp/projects/1003572/view"]'
+        page.goto(URL + '#/about'); wait_rendered(page)
+        lp_cf = page.locator('.pg-crowdfund ' + cf)
+        check(f'[{tag}] lp クラファンの案内が紹介ページにある（別タブで開く）', lp_cf.count() == 1 and lp_cf.get_attribute('target') == '_blank' and 'noopener' in (lp_cf.get_attribute('rel') or ''))
+        page.evaluate('location.hash = "#/plans"'); page.wait_for_timeout(400)
+        check(f'[{tag}] lp クラファンの案内がプランの画面にある', page.locator('.crowdfund ' + cf).count() == 1)
+        page.evaluate('location.hash = "#/settings"'); page.wait_for_timeout(400); open_settings(page)
+        check(f'[{tag}] lp クラファンの案内が設定（アカウントとプラン）にある', page.locator('.crowdfund ' + cf).count() == 1)
+        for h in ['#/home', '#/emergency']:
+            page.evaluate(f'location.hash = "{h}"'); page.wait_for_timeout(400)
+            check(f'[{tag}] lp クラファンの案内は {h} に出さない', page.locator(cf).count() == 0)
+        page.evaluate('window.PAWCARE_DATA.CROWDFUND.until = "2000-01-01"; location.hash = "#/plans"'); page.wait_for_timeout(400)
+        check(f'[{tag}] lp 募集が終わったらクラファンの案内は消える', page.locator(cf).count() == 0)
         check(f'[{tag}] lp JavaScriptエラーなし', not js_err, '; '.join(js_err[:5]))
         ctx.close(); browser.close()
 
