@@ -2327,16 +2327,21 @@ def run_count(device_name):
             ctx = browser.new_context(**dev, locale='ja-JP', timezone_id='Asia/Tokyo', service_workers='block')
             hits = []
             ctx.route(re.compile(r'cloudflareinsights\.com'), lambda r: (hits.append(r.request.url), r.abort()))
-            if token:
-                ctx.add_init_script("window.KP_ANALYTICS_TOKEN = 'test-token';")
+            if token is not None:
+                ctx.add_init_script("window.KP_ANALYTICS_TOKEN = " + json.dumps(token) + ";")
             return ctx, hits
-        # 1. トークンが空（いまの公開状態）：何も読み込まない
-        ctx, hits = mk(False); page = ctx.new_page(); errors = []; attach_errors(page, errors, 'count')
+        # 0. 本番のアドレス以外（localhost）では、本物のトークンでも数えない
+        ctx, hits = mk(None); page = ctx.new_page(); errors = []; attach_errors(page, errors, 'count')
+        page.goto(URL + '#/demo'); wait_rendered(page); page.wait_for_timeout(300)
+        check(f'[{tag}] count 本番のアドレス以外では数えない', page.locator('#kp-count').count() == 0 and not hits, str(hits))
+        ctx.close()
+        # 1. トークンが空：何も読み込まない
+        ctx, hits = mk(''); page = ctx.new_page(); attach_errors(page, errors, 'count')
         page.goto(URL + '#/demo'); wait_rendered(page); page.wait_for_timeout(300)
         check(f'[{tag}] count トークンが空なら、数える仕組みを読み込まない', page.locator('#kp-count').count() == 0 and not hits, str(hits))
         ctx.close()
         # 2. トークンあり：開いたときに1回だけ（spa:false）
-        ctx, hits = mk(True); page = ctx.new_page(); attach_errors(page, errors, 'count')
+        ctx, hits = mk('test-token'); page = ctx.new_page(); attach_errors(page, errors, 'count')
         page.goto(URL + '#/demo'); wait_rendered(page); page.wait_for_timeout(300)
         cfg = page.evaluate("(document.getElementById('kp-count') || {}).dataset ? JSON.parse(document.getElementById('kp-count').dataset.cfBeacon) : null")
         check(f'[{tag}] count トークンがあれば読み込む（画面の移動は数えない spa:false）', bool(cfg) and cfg.get('token') == 'test-token' and cfg.get('spa') is False, str(cfg))
@@ -2353,7 +2358,7 @@ def run_count(device_name):
         check(f'[{tag}] count 止めたあとは読み込まない', page.locator('#kp-count').count() == 0)
         ctx.close()
         # 4. 病院への共有リンク（中身がリンクに入っている）を開いたときは数えない
-        ctx, hits = mk(True); page = ctx.new_page(); attach_errors(page, errors, 'count')
+        ctx, hits = mk('test-token'); page = ctx.new_page(); attach_errors(page, errors, 'count')
         page.goto(URL + '#/view/abc'); page.wait_for_timeout(800)
         check(f'[{tag}] count 共有リンクを開いたときは数えない', page.locator('#kp-count').count() == 0 and not hits, str(hits))
         ctx.close()
