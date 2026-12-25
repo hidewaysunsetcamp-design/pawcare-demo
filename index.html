@@ -103,6 +103,7 @@
     /* 画面がちらつかないよう、保存済みの設定を描画前に読む（標準は明るい配色・v2） */
     var kpDark = false; try { var kpS = JSON.parse(localStorage.getItem('pawcare.v1') || '{}').settings; kpDark = !!(kpS && kpS.themeV === 2 && kpS.theme === 'dark'); } catch (e) {} if (!kpDark) document.documentElement.dataset.theme = 'light';
   </script>
+  <script src="js/analytics.js"></script>
   <script src="js/vendor/qrcode.js"></script>
   <script src="js/data.js"></script>
   <script src="js/triage.js"></script>
