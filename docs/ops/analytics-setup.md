@@ -1,5 +1,7 @@
 # 開いた人数を数える：Cloudflare の設定（オーナーの操作・約5分・無料）
 
+状態：**完了（2026-12-25・v2.16.1）**。トークンは js/analytics.js に入れてある。数字は Cloudflare の「Web Analytics」で見る。
+
 1. https://dash.cloudflare.com/ にログイン（サーバーで使っているアカウントでよい。なければ無料で作る）。
 2. 左のメニュー「Analytics & Logs」→「Web Analytics」→「Add a site」。
 3. 「Hostname」に `kotopost.jp` と入れて「Done」。

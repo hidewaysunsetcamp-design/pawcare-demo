@@ -4,8 +4,12 @@
  * spa:false：開いたときの1回だけ数える（画面の移動は数えない＝共有リンクの中身が送られない）。 */
 (function () {
   'use strict';
-  var TOKEN = window.KP_ANALYTICS_TOKEN || ''; // Cloudflare の「サイトのトークン」を入れる（公開してよい値）
+  // Cloudflare の「サイトのトークン」（公開してよい値。docs/ops/analytics-setup.md）
+  var override = 'KP_ANALYTICS_TOKEN' in window; // テスト用の差しかえ
+  var TOKEN = override ? window.KP_ANALYTICS_TOKEN : 'd4e14f67d8264690a2cd20d52df197a1';
   if (!TOKEN) return;
+  // 本番のアドレス（kotopost.jp）だけで数える。手元の確認（localhost）や旧アドレスでは数えない
+  if (!override && !/(^|\.)kotopost\.jp$/.test(location.hostname)) return;
   try {
     var raw = localStorage.getItem('pawcare.v1');
     var s = raw ? (JSON.parse(raw) || {}).settings : null;
