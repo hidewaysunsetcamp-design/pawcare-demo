@@ -2161,7 +2161,7 @@ def run_privacy(device_name):
         check(f'[{tag}] privacy 外部に送られるデータ：要点が見えて、詳しい説明は最初たたまれている',
               'あなたが送る操作をしたときだけ' in card.inner_text() and more.count() == 1 and more.get_attribute('open') is None and 'Googleカレンダー' not in card.inner_text())
         more.locator('summary').click()
-        check(f'[{tag}] privacy タップすると7つの場面が全部見える', more.get_attribute('open') is not None and card.locator('.pv-body li').count() == 7 and 'Anthropic' in card.inner_text())
+        check(f'[{tag}] privacy タップすると8つの場面が全部見える（開いた人数の数えを含む）', more.get_attribute('open') is not None and card.locator('.pv-body li').count() == 8 and 'Anthropic' in card.inner_text() and 'Cloudflare' in card.inner_text())
         rc = page.locator('.research-card')
         check(f'[{tag}] privacy 研究への協力：要点が見えて、4項目はタップで開く',
               'いつでもやめられます' in rc.inner_text() and rc.locator('details.pv-more .research-points li').count() == 4)
@@ -2317,6 +2317,51 @@ def run_lp(device_name):
         ctx.close(); browser.close()
 
 
+def run_count(device_name):
+    """開いた人数だけを数える（ADR-061・v2.16）：トークンがないと何も読み込まない／共有リンクでは数えない／設定で止められる"""
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'), args=['--no-sandbox'])
+        dev = dict(p.devices[device_name]); dev.pop('default_browser_type', None)
+        tag = device_name.split()[0]
+        def mk(token):
+            ctx = browser.new_context(**dev, locale='ja-JP', timezone_id='Asia/Tokyo', service_workers='block')
+            hits = []
+            ctx.route(re.compile(r'cloudflareinsights\.com'), lambda r: (hits.append(r.request.url), r.abort()))
+            if token:
+                ctx.add_init_script("window.KP_ANALYTICS_TOKEN = 'test-token';")
+            return ctx, hits
+        # 1. トークンが空（いまの公開状態）：何も読み込まない
+        ctx, hits = mk(False); page = ctx.new_page(); errors = []; attach_errors(page, errors, 'count')
+        page.goto(URL + '#/demo'); wait_rendered(page); page.wait_for_timeout(300)
+        check(f'[{tag}] count トークンが空なら、数える仕組みを読み込まない', page.locator('#kp-count').count() == 0 and not hits, str(hits))
+        ctx.close()
+        # 2. トークンあり：開いたときに1回だけ（spa:false）
+        ctx, hits = mk(True); page = ctx.new_page(); attach_errors(page, errors, 'count')
+        page.goto(URL + '#/demo'); wait_rendered(page); page.wait_for_timeout(300)
+        cfg = page.evaluate("(document.getElementById('kp-count') || {}).dataset ? JSON.parse(document.getElementById('kp-count').dataset.cfBeacon) : null")
+        check(f'[{tag}] count トークンがあれば読み込む（画面の移動は数えない spa:false）', bool(cfg) and cfg.get('token') == 'test-token' and cfg.get('spa') is False, str(cfg))
+        check(f'[{tag}] count 読み込みの通信が1回だけ起きる（テストの見張りが効いている）', len(hits) == 1, str(hits))
+        # 3. 設定で止める → 次に開いたときから読み込まない
+        page.evaluate('location.hash = "#/settings"'); page.wait_for_function("document.body.dataset.view === 'settings'"); open_settings(page)
+        card = page.locator('section.card:has(h2:has-text("外部に送られるデータ"))')
+        card.locator('details.pv-more summary').click()
+        btn = card.locator('[data-action="toggleCount"]')
+        check(f'[{tag}] count 設定に「数えに協力する」の切りかえがある（最初はオン）', btn.count() == 1 and btn.get_attribute('aria-pressed') == 'true')
+        btn.click(); page.wait_for_timeout(200)
+        check(f'[{tag}] count 止めると保存される', get_db(page)['settings'].get('count') == 'off')
+        page.goto(URL + '#/home'); page.reload(); wait_rendered(page); page.wait_for_timeout(300)
+        check(f'[{tag}] count 止めたあとは読み込まない', page.locator('#kp-count').count() == 0)
+        ctx.close()
+        # 4. 病院への共有リンク（中身がリンクに入っている）を開いたときは数えない
+        ctx, hits = mk(True); page = ctx.new_page(); attach_errors(page, errors, 'count')
+        page.goto(URL + '#/view/abc'); page.wait_for_timeout(800)
+        check(f'[{tag}] count 共有リンクを開いたときは数えない', page.locator('#kp-count').count() == 0 and not hits, str(hits))
+        ctx.close()
+        js_err = [e for e in errors if 'Failed to load resource' not in e and 'cloudflareinsights' not in e]
+        check(f'[{tag}] count JavaScriptエラーなし', not js_err, '; '.join(js_err[:5]))
+        browser.close()
+
+
 ONLY = os.environ.get('E2E_ONLY', '')  # 例：E2E_ONLY=v2 で v2 のテストだけ
 for d in ['iPhone 13', 'Pixel 7']:
     if ONLY in ('', 'v1'):
@@ -2340,6 +2385,8 @@ for d in ['iPhone 13', 'Pixel 7']:
         run_home(d)
     if ONLY in ('', 'lp'):
         run_lp(d)
+    if ONLY in ('', 'count'):
+        run_count(d)
 
 fails = [r for r in results if not r[1]]
 print(f'\n合計 {len(results)} 件 / 成功 {len(results) - len(fails)} / 失敗 {len(fails)}')

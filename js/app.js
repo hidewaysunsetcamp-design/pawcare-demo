@@ -27,7 +27,7 @@
   function catIcon(cat) { return I ? I.forCat(cat) : ''; }
   /* 絵文字のかわりに使う単色アイコン（v1.26） */
   function ic(name, cls) { return I ? I.svg(name, cls) : ''; }
-  const APP_VERSION = '2.15.1';
+  const APP_VERSION = '2.16.0';
   const RESEARCH_TERMS_V = 1; // 研究・開発への協力の説明文の版。文を変えたら上げる（同意はやり直し）
   const STORAGE_KEY = 'pawcare.v1';
   const MS_ICONS = ['star', 'groom', 'paw', 'home', 'cake', 'sprout', 'car'];
@@ -147,6 +147,7 @@
     base.settings.night = Object.assign(base.settings.night, s.night || {});
     base.settings.dailyTime = /^\d\d:\d\d$/.test(s.dailyTime || '') ? s.dailyTime : '';
     base.settings.sound = s.sound === 'off' ? 'off' : 'on';
+    base.settings.count = s.count === 'off' ? 'off' : 'on';
     base.settings.haptic = s.haptic === 'off' ? 'off' : 'on';
     /* v2（2026-12-07）：明るい配色を標準に。以前の標準（ダーク）は一度だけ明るい配色に切りかえ、選び直したダークは残す */
     base.settings.theme = (s.themeV === 2 && s.theme === 'dark') ? 'dark' : 'light';
@@ -1750,14 +1751,16 @@
       '<label class="btn ghost block file-btn">バックアップ・健康手帳ファイルを読み込む<input type="file" accept="application/json,.json" data-action-change="importJson"></label>' +
       '<button type="button" class="btn ghost block" data-action="exportAllCsv"' + (db.logs.length ? '' : ' disabled') + '>すべての記録をCSVで書き出す</button></div></section>';
 
-    html += '<section class="card"><h2>' + ic('note', 'h-ic') + ' 外部に送られるデータ</h2><p class="small">ふだんの記録は、この端末の中だけに残ります。外に出るのは、あなたが送る操作をしたときだけです。</p>' + privacyMore('<ul class="small">' +
+    html += '<section class="card"><h2>' + ic('note', 'h-ic') + ' 外部に送られるデータ</h2><p class="small">ふだんの記録は、この端末の中だけに残ります。記録の中身が外に出るのは、あなたが送る操作をしたときだけです。</p>' + privacyMore('<ul class="small">' +
       '<li><strong>AIにたのむ</strong>：たのんだときだけ、うちの子のプロフィールと最近60日の記録の抜粋が、ことぽすとのサーバーを通ってAIの会社（Anthropic）に送られます。ことぽすとのサーバーは保存しません。使わなければ送られません。</li>' +
       '<li><strong>クラウドバックアップ</strong>：記録を<strong>端末で暗号にしてから</strong>預けます。合言葉は端末の中だけにあるため、ことぽすとは中身を読めません。</li>' +
       '<li><strong>病院への共有リンク</strong>：選んだ情報がリンク自体に入ります。LINE・メールで送ると、その送信履歴にも残ります。</li>' +
       '<li><strong>Googleカレンダーに追加</strong>：ペット名・予定名・メモがGoogleに送られます。</li>' +
       '<li><strong>近くの動物病院を探す</strong>：Googleマップで検索します（検索語は「動物病院」などの固定の言葉だけです）。</li>' +
       '<li><strong>電話・共有ボタン</strong>：スマホの電話アプリや共有先のアプリに渡ります。</li>' +
-      '<li><strong>文字の形（フォント）</strong>：見出しの丸い文字をGoogle Fontsから読み込みます。このとき端末の通信情報（IPアドレスなど）がGoogleに渡りますが、記録の内容は送られません。</li></ul><p class="small">くわしくは <button type="button" class="link" data-nav="legal">プライバシーポリシー</button> をご覧ください。</p>', '7つの場面を見る') + '</section>';
+      '<li><strong>文字の形（フォント）</strong>：見出しの丸い文字をGoogle Fontsから読み込みます。このとき端末の通信情報（IPアドレスなど）がGoogleに渡りますが、記録の内容は送られません。</li>' +
+      '<li><strong>開いた人数を数える</strong>：アプリを開いたとき、ページの場所・端末の種類・読み込みの速さを Cloudflare に送り、何人が使っているかだけを数えます。名前・記録の中身・入力した内容は送りません。クッキーは使いません。病院への共有リンクを開いたときは数えません。</li></ul>' +
+      '<div class="row-between"><span class="small">開いた人数の数えに協力する</span><button type="button" class="btn ghost small" data-action="toggleCount" aria-pressed="' + (db.settings.count !== 'off') + '">' + (db.settings.count !== 'off' ? '協力する（オン）' : '協力しない（オフ）') + '</button></div><p class="small">くわしくは <button type="button" class="link" data-nav="legal">プライバシーポリシー</button> をご覧ください。</p>', '8つの場面を見る') + '</section>';
     html += '<section class="card"><h2>' + ic('home', 'h-ic') + ' ホーム画面に追加</h2><p class="muted small">iPhone（Safari）：共有ボタン →「ホーム画面に追加」<br>Android（Chrome）：右上メニュー →「ホーム画面に追加」または「アプリをインストール」</p></section>';
 
     html += '<section class="card"><h2>このアプリについて</h2><p class="small">ことぽすと デモ版 v' + APP_VERSION + '</p><p class="muted small">診断や緊急度の判定はしません。体調が不安なときは、動物病院に相談してください。</p>' +
@@ -4435,6 +4438,7 @@
     setTheme: (el) => { if (commit(() => { db.settings.theme = el.value === 'light' ? 'light' : 'dark'; })) { applyTheme(); rerender(); } },
     toggleResearch: () => { if (commit(() => { db.settings.research = researchAgreed() ? { agreed: false, at: null, v: RESEARCH_TERMS_V } : { agreed: true, at: new Date().toISOString(), v: RESEARCH_TERMS_V }; })) { rerender(); toast(researchAgreed() ? 'ご協力ありがとうございます。いつでもやめられます。' : '協力をやめました。'); } },
     toggleHaptic: () => { if (commit(() => { db.settings.haptic = hapticOn() ? 'off' : 'on'; })) { rerender(); if (hapticOn()) M.haptic('success'); } },
+    toggleCount: () => { if (commit(() => { db.settings.count = db.settings.count === 'off' ? 'on' : 'off'; })) { rerender(); toast(db.settings.count === 'off' ? '数えないようにしました。次に開いたときから送りません。' : '協力ありがとうございます。次に開いたときから数えます。'); } },
     toggleSound: () => { if (commit(() => { db.settings.sound = soundOn() ? 'off' : 'on'; })) { rerender(); if (soundOn()) M.sound('tick', true); } },
     dailyIcs: () => { setTimeout(() => questDone(8), 0); const i = document.getElementById('dailyTime'); const t = i && /^\d\d:\d\d$/.test(i.value) ? i.value : '20:00'; commit(() => { db.settings.dailyTime = t; }); downloadIcs(dailyReminderObj(t)); },
     dailyGoogle: () => { setTimeout(() => questDone(8), 0); const i = document.getElementById('dailyTime'); const t = i && /^\d\d:\d\d$/.test(i.value) ? i.value : '20:00'; commit(() => { db.settings.dailyTime = t; }); window.open(googleCalendarUrl(dailyReminderObj(t)), '_blank', 'noopener'); },
