@@ -52,9 +52,30 @@ def run(label, ctx_args):
         check(f'[{tag}] 準備中：JavaScriptエラーなし', not errors, '; '.join(errors[:5]))
         ctx.close()
 
-        # 代わりの窓口あり
+        # お手紙だけの形（既定・ADR-062）：病院だけのメモとエクセルの取り込みを出さない
         ctx = browser.new_context(**ctx_args, locale='ja-JP', timezone_id='Asia/Tokyo')
         ctx.add_init_script(FAKE)
+        page = ctx.new_page(); errors = []; attach_errors(page, errors, 'clinic-letter')
+        page.goto(BASE); ready(page); sign_in(page)
+        page.wait_for_function('() => document.body.dataset.view === "patients"')
+        check(f'[{tag}] お手紙だけ：メニューに「エクセルから取り込む」がない', page.locator('a[href="#/import"]').count() == 0)
+        go(page, '#/import', 'import')
+        check(f'[{tag}] お手紙だけ：取り込みの画面は使えない', page.locator('form[data-form=import]').count() == 0 and 'お手紙' in page.inner_text('#app'))
+        go(page, '#/patients', 'patients')
+        new_patient(page, '試験', '090-1111-2222', 'モモ')
+        page.locator('a[href*="/new"]').first.click()
+        page.wait_for_selector('form[data-form=visit]')
+        vf = page.inner_text('#app')
+        check(f'[{tag}] お手紙だけ：診察の画面に「病院だけのメモ」がない', page.locator('textarea[name=clinic_note]').count() == 0 and '病院だけのメモ' not in vf)
+        check(f'[{tag}] お手紙だけ：「カルテの代わりには使わない」と書いてある', 'カルテ（診療簿）の代わりには使わず' in vf)
+        check(f'[{tag}] お手紙だけ：お手紙の欄はある', page.locator('textarea[name=letter]').count() == 1)
+        check(f'[{tag}] お手紙だけ：JavaScriptエラーなし', not errors, '; '.join(errors[:5]))
+        ctx.close()
+
+        # 代わりの窓口あり（すべての機能：letterOnly=false）
+        ctx = browser.new_context(**ctx_args, locale='ja-JP', timezone_id='Asia/Tokyo')
+        ctx.add_init_script(FAKE)
+        ctx.add_init_script("window.KP_CLINIC_CONFIG = {url: '', anonKey: '', letterOnly: false};")
         page = ctx.new_page(); errors = []; attach_errors(page, errors, 'clinic')
         page.goto(BASE); ready(page)
         check(f'[{tag}] ログインの画面', page.locator('form[data-form=signin]').count() == 1)
