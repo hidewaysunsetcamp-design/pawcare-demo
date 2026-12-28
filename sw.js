@@ -51,7 +51,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
-  /* 病院の画面（clinic/）はカルテを扱うので、端末に残さない（いつもネットから読む） */
+  /* 病院の画面（clinic/）は患者さんの記録を扱うので、端末に残さない（いつもネットから読む） */
   if (new URL(req.url).pathname.indexOf('/clinic/') >= 0) return;
   /* ネットワーク優先：公開中の最新版を表示し、圏外のときだけキャッシュを使う */
   event.respondWith(

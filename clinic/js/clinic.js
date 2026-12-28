@@ -1,6 +1,6 @@
 /* ことぽすと for 病院：受付・診察室で使う画面（v2.3）。
  * 方針「飼い主の不安と、医師の負担を少なくする」。
- * - 病院の記録（カルテ）は Supabase に置き、読み書きはすべて記録つきの関数を通す（api.js）。
+ * - 病院の記録は Supabase に置き、読み書きはすべて記録つきの関数を通す（api.js）。
  * - 飼い主に届くのは「お手紙」だけ。病院だけのメモは届かない。
  * - 画面に出す文字はすべて esc() を通す。QR・リンクから来たデータは PAWCARE_SHARE.sanitize で確かめる。 */
 (function () {
@@ -14,6 +14,9 @@
   const $nav = document.querySelector('.c-nav');
   const $toast = document.getElementById('toast');
   const cfg = window.KP_CLINIC_CONFIG || {};
+  /* お手紙だけの形（ADR-062）：病院だけのメモとエクセルの取り込みを出さない。カルテ（診療簿）の代わりにはしない */
+  const LETTER_ONLY = cfg.letterOnly !== false;
+  const LETTER_NOTICE = '<p class="alert info letter-only">このしくみは、飼い主さんへの「お手紙」を送るためのものです。カルテ（診療簿）の代わりには使わず、カルテはこれまでどおり病院のしくみに書いてください。</p>';
   let API = window.PAWCARE_CLINIC_API || null;
   let me = null;
 
@@ -84,7 +87,7 @@
     document.getElementById('clinicName').textContent = me.clinic_name || '';
     $nav.innerHTML = '<a class="btn small" href="#/patients">' + ic('pets') + ' 患者さん</a>' +
       '<a class="btn small" href="#/scan">' + ic('camera') + ' QRで受付</a>' +
-      '<a class="btn small" href="#/import">エクセルから取り込む</a>' +
+      (LETTER_ONLY ? '' : '<a class="btn small" href="#/import">エクセルから取り込む</a>') +
       (me.role === 'director' ? '<a class="btn small" href="#/staff">スタッフを招待</a>' : '') +
       '<button type="button" class="btn small" data-action="signOut">ログアウト</button>';
     if (!location.hash || location.hash === '#/') location.hash = '#/patients';
@@ -310,7 +313,7 @@
     return '<article class="card visit-card" data-id="' + esc(v.visit_id) + '">' +
       '<div class="row"><h3>' + esc(ymd(v.date)) + '　' + esc(v.symptom || '（症状の記入なし）') + '</h3><span class="spacer"></span>' +
       (st.note ? '<span class="tag sent">' + esc(st.note) + '</span>' : '') + '</div>' +
-      (v.clinic_note ? '<div class="note-inner"><span class="label">病院だけのメモ（飼い主には届きません）</span><p class="pre">' + esc(v.clinic_note) + '</p></div>' : '') +
+      (v.clinic_note && !LETTER_ONLY ? '<div class="note-inner"><span class="label">病院だけのメモ（飼い主には届きません）</span><p class="pre">' + esc(v.clinic_note) + '</p></div>' : '') +
       (v.letter ? '<div class="note-letter"><span class="label">飼い主へのお手紙</span><p class="pre">' + esc(v.letter) + '</p></div>' : '') +
       ((v.meds || []).length ? '<ul class="meds">' + v.meds.map((m) => '<li>' + esc(medText(m)) + '</li>').join('') + '</ul>' : '') +
       (v.next_date ? '<p class="small">次の来院：' + esc(ymd(v.next_date)) + (v.next_label ? '（' + esc(v.next_label) + '）' : '') + '</p>' : '') +
@@ -368,7 +371,7 @@
       slot.innerHTML = '<div class="versions"><h4>直した履歴（新しい順）</h4>' + vs.map((x) => {
         const d = x.data || {};
         return '<details class="ver"' + '><summary>版' + esc(x.version) + '　' + esc(String(x.edited_at || '').slice(0, 16).replace('T', ' ')) + '</summary>' +
-          '<p>症状：' + esc(d.symptom || '') + '</p>' + (d.clinic_note ? '<p class="pre small">病院だけのメモ：' + esc(d.clinic_note) + '</p>' : '') +
+          '<p>症状：' + esc(d.symptom || '') + '</p>' + (d.clinic_note && !LETTER_ONLY ? '<p class="pre small">病院だけのメモ：' + esc(d.clinic_note) + '</p>' : '') +
           (d.letter ? '<p class="pre">' + esc(d.letter) + '</p>' : '') + ((d.meds || []).length ? '<p class="small">お薬：' + esc(d.meds.map(medText).join('、')) + '</p>' : '') + '</details>';
       }).join('') + '</div>';
       slot.querySelectorAll('details.ver').forEach((x) => { x.open = true; });
@@ -405,11 +408,13 @@
     const meds = (d.meds && d.meds.length ? d.meds : [{}]);
     $app.innerHTML = '<div class="row"><a class="btn small" href="#/patient/' + esc(pid) + '">← ' + esc(g.patient.name) + '</a></div>' +
       '<h1>' + (v ? '診察の記録を直す' : '診察を書く') + '　<small class="muted">' + esc(g.patient.name) + '</small></h1>' +
+      (LETTER_ONLY ? LETTER_NOTICE : '') +
       (draft ? '<p class="alert info">書きかけを戻しました。</p>' : '') +
       (v && v.sent && v.sent.kind !== 'withdraw' ? '<p class="alert warn">この記録はもう飼い主さんに送っています。直したら「訂正を送る」で知らせてください。</p>' : '') +
       '<form data-form="visit" class="card" novalidate data-draft="' + esc(dk) + '"><input type="hidden" name="patient_id" value="' + esc(pid) + '"><input type="hidden" name="visit_id" value="' + esc(v ? v.visit_id : '') + '">' +
       '<div class="grid2"><label>日付<input type="date" name="date" value="' + esc(d.date || today()) + '"></label><label>症状・来院の理由<input name="symptom" maxlength="200" value="' + esc(d.symptom || '') + '"></label></div>' +
-      '<label class="lbl-inner">病院だけのメモ（飼い主には届きません）<textarea name="clinic_note" maxlength="4000" rows="4">' + esc(d.clinic_note || '') + '</textarea></label>' +
+      (LETTER_ONLY ? '<input type="hidden" name="clinic_note" value="' + esc(d.clinic_note || '') + '">'
+        : '<label class="lbl-inner">病院だけのメモ（飼い主には届きません）<textarea name="clinic_note" maxlength="4000" rows="4">' + esc(d.clinic_note || '') + '</textarea></label>') +
       '<label class="lbl-letter">飼い主へのお手紙（送ると飼い主さんのアプリに届きます）<textarea name="letter" maxlength="4000" rows="4" placeholder="例：お薬を3日分お出ししました。吐いたらお電話ください。">' + esc(d.letter || '') + '</textarea></label>' +
       '<div class="row"><h3>お薬</h3><span class="spacer"></span><button type="button" class="btn small" data-action="copyMeds">前回の薬を同じ内容で書く</button></div>' +
       '<div class="med-rows">' + meds.map(medRowHtml).join('') + '</div><button type="button" class="btn small" data-action="addMed">＋ お薬を足す</button>' +
@@ -440,7 +445,7 @@
     finally { btn.disabled = false; }
   }
   async function deleteVisit(el) {
-    if (!confirm('この来院の記録を消しますか？\n記録は一覧から見えなくなります（カルテとして、消したことも含めて保管されます）。')) return;
+    if (!confirm('この来院の記録を消しますか？\n記録は一覧から見えなくなります（記録として、消したことも含めて保管されます）。')) return;
     try { await API.visitDelete(el.dataset.id); localStorage.removeItem(DRAFT_KEY); toast('消しました'); location.hash = '#/patient/' + current.pid; }
     catch (e) { toast(errText(e)); }
   }
@@ -474,6 +479,7 @@
   addRoute(/^\/import$/, async () => {
     setView('import');
     csvState = null;
+    if (LETTER_ONLY) { $app.innerHTML = '<h1>エクセルから取り込む</h1>' + LETTER_NOTICE + '<p class="muted">いまは、お手紙を送る試験だけを行っています。患者さんの一覧の取り込みは使えません。</p>'; return; }
     $app.innerHTML = '<h1>エクセルから取り込む</h1><section class="card"><form data-form="import" novalidate>' +
       '<p>エクセルの患者さんの一覧を「CSV」で保存して選んでください（ファイル → 名前を付けて保存 → CSV）。1回1000行まで。</p>' +
       '<label>CSVのファイル<input type="file" name="file" accept=".csv,text/csv"></label><div class="csv-step"></div></form></section>';
