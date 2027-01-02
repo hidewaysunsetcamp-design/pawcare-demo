@@ -27,7 +27,7 @@
   function catIcon(cat) { return I ? I.forCat(cat) : ''; }
   /* 絵文字のかわりに使う単色アイコン（v1.26） */
   function ic(name, cls) { return I ? I.svg(name, cls) : ''; }
-  const APP_VERSION = '2.16.2';
+  const APP_VERSION = '2.16.3';
   const RESEARCH_TERMS_V = 1; // 研究・開発への協力の説明文の版。文を変えたら上げる（同意はやり直し）
   const STORAGE_KEY = 'pawcare.v1';
   const MS_ICONS = ['star', 'groom', 'paw', 'home', 'cake', 'sprout', 'car'];
@@ -2104,7 +2104,7 @@
       '<label class="check"><input type="checkbox" name="lifeFood" checked> <span>暮らし（室内・同居動物・最近の変化）と食べているもの</span></label>' +
       '<label class="check"><input type="checkbox" name="prevVisit" checked> <span>前回の受診（30日以内）を含める</span></label>' +
       '<label>リンクの有効期間（目安）<select name="expiry">' + optionsHtml(D.SHARE_EXPIRY, '3') + '</select></label>' +
-      (POST && POST.enabled() ? '<label class="check post-link"><input type="checkbox" name="postLink" checked> <span>病院とつながる（先生からのお手紙が届きます）</span></label>' : '') +
+      (POST && POST.enabled() ? '<label class="check post-link"><input type="checkbox" name="postLink" checked> <span>病院とつながる（先生からのお手紙が届きます・無料）</span></label>' : '') +
       '<div class="alert warn"><strong>共有する前にご確認ください</strong><ul><li>リンクを知っている人は誰でも内容を見られます。病院以外には送らないでください。</li><li>データはリンクの中に入っていて、ことぽすとのサーバーには保存されません。</li><li>リンク自体に情報が入っているため、LINE・メール等で送るとその送信履歴や相手の端末の閲覧履歴にも情報が残ります。</li><li>有効期限は画面表示の目安です。期限後もリンク内のデータは消えず、技術的には読み取れます。送ったリンクは取り消せません。</li></ul></div>' +
       '<div class="form-actions"><button type="submit" class="btn primary block">リンクとQRコードを作る</button></div></form>');
   }
@@ -3507,6 +3507,10 @@
     { id: 'family', name: 'ファミリー', price: '月980円（税込）／年9,800円（税込）', note: '家族4人で、同じ子を一緒に見守る',
       items: ['プロのすべて', '家族4人で共有（自動で同期）', '服薬の担当を決める・家族へのお知らせ'] }
   ];
+  /* 病院からのお手紙の受け取りは、ずっと無料（ADR-063）。病院とつながる機能が出ているときだけ書く */
+  function planItems(p) {
+    return p.id === 'free' && POST && POST.enabled() ? p.items.concat(['病院からのお手紙の受け取り']) : p.items;
+  }
   /* プランごとの申し込みボタン。売るのは今のところプロだけ（ファミリーは同期の設計が先） */
   function planBuyHtml(id) {
     if (id === 'free') return '';
@@ -3615,7 +3619,7 @@
       '<div class="plan-track" id="planTrack" aria-label="プランの一覧（横にめくれます）">' + PLANS.map((p, i) =>
         '<article class="plan-slide plan plan-' + p.id + '" id="plan-' + p.id + '" aria-label="' + (i + 1) + ' / ' + PLANS.length + '　' + esc(p.name) + 'プラン">' +
         '<div class="pc-head"><h2>' + esc(p.name) + '</h2>' + tagOf(p) + '</div><p class="plan-price">' + esc(p.price) + '</p><p class="muted small">' + esc(p.note) + '</p>' +
-        '<ul class="plan-items">' + p.items.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></article>').join('') + '</div>' +
+        '<ul class="plan-items">' + planItems(p).map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></article>').join('') + '</div>' +
       '<div class="plan-dots" aria-hidden="true">' + PLANS.map((p, i) => '<i class="' + (i === si ? 'on' : '') + '"></i>').join('') + '</div>' +
       '<div id="planBuy" class="plan-buy" aria-live="polite">' + planBuyHtml(PLANS[si].id) + '</div>' +
       '<p class="notice-small">無料プランには広告（PRと表示）が出ます。広告の収益は、サーバーとAIの費用にあてています。有料プランでは広告を出しません。<br>プロ・ファミリーは準備中です' + (crowdfundOpen() ? '（クラウドファンディングで先に受け付けています）' : '') + '。価格は予定で、変わることがあります。<br>AIは病気の診断や治療の指示はしません。</p>' + crowdfundHtml();
