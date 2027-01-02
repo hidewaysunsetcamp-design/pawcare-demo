@@ -1,0 +1,67 @@
+<!DOCTYPE html><html lang="ja"><meta charset="utf-8">
+<!-- 操作動画（縦・約24秒）：ワンタップ記録 → 問診メモ → 病院でQR。node docs/pr/video/render.js howto-24s 1080 1920 -->
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;width:1080px;height:1920px;overflow:hidden;font-family:"Zen Maru Gothic",sans-serif;color:#173F30;background:#E3EDE6;position:relative}
+.cap{position:absolute;left:0;right:0;top:110px;text-align:center;opacity:0}
+.cap .n{display:inline-block;background:#1F5C46;color:#fff;font-weight:900;font-size:30px;padding:8px 26px;border-radius:99px}
+.cap h2{font-size:68px;line-height:1.22;margin:22px 60px 0;font-weight:900}
+.cap h2 em{font-style:normal;color:#C2553A}
+.phone{position:absolute;left:50%;top:470px;width:600px;height:1290px;margin-left:-300px;border-radius:64px;background:#173F30;padding:20px;box-shadow:0 36px 0 -14px rgba(23,63,48,.16)}
+.scr{position:relative;width:100%;height:100%;border-radius:46px;overflow:hidden;background:#fff}
+.scr img{position:absolute;left:0;top:0;width:100%;opacity:0}
+.tap{position:absolute;width:120px;height:120px;border-radius:50%;border:8px solid #C2553A;opacity:0;margin:-60px 0 0 -60px}
+.title{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.title h1{font-size:92px;line-height:1.2;margin:0 60px;font-weight:900}.title h1 em{font-style:normal;color:#1F5C46}
+.title p{font-size:36px;font-weight:700;margin:36px 0 0;color:#2b4d3f;line-height:1.6}
+.logo{display:flex;align-items:center;gap:20px;font-size:64px;font-weight:900;color:#1F5C46;margin-top:60px}
+.logo i{width:96px;height:96px;border-radius:26px;background:#1F5C46}
+.url{font-size:48px;font-weight:900;margin-top:40px;background:#fff;padding:18px 40px;border-radius:24px}
+.fine{font-size:28px;font-weight:700;color:#3E7D63;margin-top:34px;line-height:1.6}
+</style>
+<div class="title" id="t1"><h1>病院で<br><em>「いつから？」</em>に<br>すぐ答える</h1><p>うちの子の健康記録アプリ</p></div>
+<div class="cap" id="c1"><span class="n">1</span><h2>毎日の様子を<br><em>ワンタップ</em>で記録</h2></div>
+<div class="cap" id="c2"><span class="n">2</span><h2>気になる様子を選ぶと<br><em>問診メモ</em>ができる</h2></div>
+<div class="cap" id="c3"><span class="n">3</span><h2>病院では<br><em>QRを見せる</em>だけ</h2></div>
+<div class="phone" id="ph"><div class="scr">
+<img id="i1" src="howto/a1-home.jpg"><img id="i2" src="howto/a2-tap.jpg"><img id="i3" src="howto/a3-symptom.jpg"><img id="i4" src="howto/a4-when.jpg"><img id="i5" src="howto/a5-memo.jpg"><img id="i6" src="howto/a6-qr.jpg">
+<div class="tap" id="tp"></div></div></div>
+<div class="title" id="t2" style="opacity:0"><div class="logo"><i></i>ことぽすと</div><div class="url">kotopost.jp</div>
+<div class="fine">登録なし・無料ではじめられます<br>記録はあなたのスマホの中だけに保存</div></div>
+<script src="../vendor/gsap/gsap.min.js"></script>
+<script>
+const TL=window.TL=gsap.timeline({paused:true});
+const S=(id)=>'#'+id;
+gsap.set('#ph',{y:1500});
+TL.from('#t1 h1',{y:60,opacity:0,duration:.6,ease:'power3.out'})
+  .from('#t1 p',{opacity:0,duration:.4},'-=.2')
+  .to('#t1',{opacity:0,duration:.4},'+=2.0')
+  // 1 ワンタップ
+  .to('#c1',{opacity:1,duration:.4})
+  .to('#ph',{y:0,duration:.7,ease:'power3.out'},'<')
+  .set('#i1',{opacity:1},'<')
+  .set('#tp',{left:'43%',top:'38.5%'})
+  .to('#tp',{opacity:1,scale:.7,duration:.25},'+=1.0')
+  .set('#i2',{opacity:1})
+  .to('#tp',{opacity:0,scale:1.3,duration:.35})
+  .to({},{duration:2.4})
+  .to('#c1',{opacity:0,duration:.3})
+  // 2 問診メモ
+  .to('#c2',{opacity:1,duration:.4})
+  .set('#i3',{opacity:1},'<')
+  .to({},{duration:2.0})
+  .set('#i4',{opacity:1})
+  .to({},{duration:1.8})
+  .set('#i5',{opacity:1})
+  .to({},{duration:3.2})
+  .to('#c2',{opacity:0,duration:.3})
+  // 3 QR
+  .to('#c3',{opacity:1,duration:.4})
+  .set('#i6',{opacity:1},'<')
+  .from('#i6',{y:200,duration:.5,ease:'power2.out'},'<')
+  .to({},{duration:2.6})
+  .to(['#c3','#ph'],{opacity:0,duration:.4})
+  .to('#t2',{opacity:1,duration:.5})
+  .from('#t2 .logo',{y:40,duration:.5,ease:'power3.out'},'<')
+  .to({},{duration:3.4});
+</script>
